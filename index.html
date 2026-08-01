@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Bible Plan">
-<title>50-Year Bible Reading Plan</title>
+<title>Mark's Bible Reading Plan</title>
 <style>
   :root {
     --parchment:#f5ede0; --parchment-dark:#e8d9c4;
@@ -14,7 +14,7 @@
     --red:#8b2020; --olive:#5a6b3a;
     --purple:#7b3fa0; --blue:#1a5c8a; --rust:#8a3a1a;
     --hebrew:#2a6644;
-    --amber:#c1440e; --amber-bg:#f6ddc9;
+    --red-bg:#f5d6d6;
     --shadow:rgba(44,24,16,0.15);
   }
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -28,23 +28,6 @@
   .header-ornament{color:var(--gold);font-size:1.1rem;letter-spacing:0.5rem;opacity:0.7;display:block;margin-bottom:0.35rem;}
   h1{font-family:'Cinzel',serif;font-size:clamp(1.4rem,3vw,2.4rem);color:var(--gold-light);letter-spacing:0.05em;text-shadow:0 2px 8px rgba(0,0,0,0.5);}
   .subtitle{font-style:italic;color:var(--parchment-dark);opacity:0.8;margin-top:0.3rem;font-size:0.95rem;}
-
-  .download-banner{max-width:700px;margin:0.6rem auto 0;padding:0 1rem;}
-  .download-box{
-    background:rgba(201,146,74,0.12);border:1px solid rgba(201,146,74,0.4);
-    border-radius:8px;padding:0.7rem 1rem;
-    display:flex;align-items:center;gap:0.8rem;flex-wrap:wrap;
-  }
-  .download-box p{color:var(--parchment-dark);font-style:italic;font-size:0.85rem;flex:1;min-width:180px;line-height:1.4;}
-  .download-box p strong{color:var(--gold-light);font-style:normal;}
-  .btn-download{
-    background:var(--gold);color:var(--ink);border:none;
-    padding:0.5rem 1.2rem;border-radius:5px;
-    font-family:'Cinzel',serif;font-size:0.75rem;letter-spacing:0.05em;
-    cursor:pointer;white-space:nowrap;text-decoration:none;
-    display:inline-block;transition:background 0.2s;
-  }
-  .btn-download:hover{background:var(--gold-light);}
 
   .controls{max-width:700px;margin:0.7rem auto 0.5rem;padding:0 1rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;}
   .search-wrap{display:flex;gap:0.4rem;align-items:center;flex:1;min-width:180px;}
@@ -94,10 +77,18 @@
   .day-date{font-family:'Cinzel',serif;font-size:0.84rem;color:var(--ink);font-weight:600;}
   .today-badge{background:var(--red);color:white;font-family:'Cinzel',serif;font-size:0.52rem;letter-spacing:0.1em;padding:0.1rem 0.4rem;border-radius:3px;}
 
-  /* 3-column grid */
+  /* 3-column grid — column-major flow keeps DOM order 1-12 sequential
+     while still visually grouping L1-4 | L5-8 | L9-12 on wide screens */
+  .col-headers-row{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:0.05rem 0.5rem;
+  }
   .readings-grid{
     display:grid;
     grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(4,auto);
+    grid-auto-flow:column;
     gap:0.05rem 0.5rem;
   }
 
@@ -130,7 +121,7 @@
   .reading-item.lxx-ps input[type="checkbox"]{border-color:var(--blue);}
   .reading-item.lxx-rv input[type="checkbox"]{border-color:var(--rust);}
   .reading-item.heb    input[type="checkbox"]{border-color:var(--hebrew);}
-  .reading-item.l11    input[type="checkbox"]{border-color:var(--amber);}
+  .reading-item.l11    input[type="checkbox"]{border-color:var(--red);}
 
   .reading-label{font-size:0.82rem;color:var(--ink-light);cursor:pointer;user-select:none;line-height:1.25;}
 
@@ -163,8 +154,8 @@
   .lxx-ps .reading-label{color:var(--blue);}
   .lxx-rv .reading-label{color:var(--rust);}
   .heb    .reading-label{color:var(--hebrew);}
-  .l11    .reading-label{color:var(--amber);}
-  .list-num.l11-badge{color:var(--amber);background:var(--amber-bg);}
+  .l11    .reading-label{color:var(--red);}
+  .list-num.l11-badge{color:var(--red);background:var(--red-bg);}
 
   .day-card.completed .reading-label{text-decoration:line-through;color:var(--olive);}
 
@@ -183,12 +174,17 @@
     margin-bottom:0.2rem;
   }
   .notes-input{
-    display:block;width:100%;height:48px;resize:none;overflow-y:auto;
+    display:block;width:100%;resize:none;overflow-y:auto;
     box-sizing:border-box;
-    background:rgba(201,146,74,0.06);border:1px solid rgba(201,146,74,0.3);
-    border-radius:4px;padding:0.3rem 0.5rem;
-    font-family:'EB Garamond',Georgia,serif;font-size:0.8rem;color:var(--ink);
-    line-height:1.3;
+    height:226px;
+    padding:6px 8px 0 8px;
+    border:1px solid rgba(201,146,74,0.3);border-radius:4px;
+    font-family:'EB Garamond',Georgia,serif;font-size:0.85rem;color:var(--ink);
+    line-height:22px;
+    background-color:rgba(201,146,74,0.06);
+    background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 21px, rgba(201,146,74,0.4) 21px, rgba(201,146,74,0.4) 22px);
+    background-position:0 6px;
+    background-repeat:repeat-y;
   }
   .notes-input:focus{outline:none;border-color:var(--gold);}
   .notes-input::placeholder{color:var(--ink-light);opacity:0.5;font-style:italic;}
@@ -210,8 +206,8 @@
   .ring-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:'Cinzel',serif;font-size:0.48rem;color:var(--gold-light);text-align:center;line-height:1.2;pointer-events:none;}
 
   @media(max-width:500px){
-    .readings-grid{grid-template-columns:1fr;}
-    .col-header{display:none;}
+    .readings-grid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row;}
+    .col-headers-row{display:none;}
     h1{font-size:1.3rem;}
     .day-card{padding:0.55rem 0.7rem;}
   }
@@ -221,16 +217,9 @@
 
 <header>
   <span class="header-ornament">✦ ✦ ✦</span>
-  <h1>50-Year Bible Reading Plan</h1>
+  <h1>Mark's Bible Reading Plan</h1>
   <p class="subtitle">Twelve readings daily — through all of Scripture</p>
 </header>
-
-<div class="download-banner">
-  <div class="download-box">
-    <p><strong>Save to iCloud:</strong> Tap the button → in Safari tap Share → Save to Files → choose iCloud Drive. Always open from Files app in Safari.</p>
-    <a id="download-link" class="btn-download" download="bible-reading-plan.html">⬇ Save File</a>
-  </div>
-</div>
 
 <div class="controls">
   <div class="search-wrap">
@@ -248,7 +237,7 @@
 </div>
 
 <div class="legend">
-  <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div><span class="legend-label">List 11 Acts (Chronological)</span></div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div><span class="legend-label">List 11 NT Greek (Chronological)</span></div>
   <span style="color:var(--parchment-dark);font-size:0.75rem;font-style:italic;opacity:0.65;margin-left:0.3rem;">LXX:</span>
   <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div><span class="legend-label">Messianic</span></div>
   <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div><span class="legend-label">NT Psalm</span></div>
@@ -304,9 +293,15 @@ const LXX_DATA = {
 
 const COL_LABELS = ["Lists 1 – 4","Lists 5 – 8","Lists 9 – 12"];
 const DAYS_COUNT = PLAN.length;
-const ROW_HEIGHT = 228;
+const ROW_HEIGHT = 399;
 const BUFFER = 10;
-const today = new Date().toISOString().slice(0,10);
+function localDateStr(d){
+  const y=d.getFullYear();
+  const m=String(d.getMonth()+1).padStart(2,'0');
+  const day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+const today = localDateStr(new Date());
 
 const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const dows   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -376,7 +371,7 @@ async function pullSync(){
     if(!res.ok) return;
     const remote=await res.json();
     applyRemoteState(remote);
-    render(); updateStats();
+    render(); updateStats(); jumpToToday();
     pushSync();
   }catch(e){ /* offline or unreachable — local state stands, will retry later */ }
 }
@@ -475,26 +470,20 @@ function render(){
     </div>`;
     html+=`<button class="mark-all-btn" onclick="toggleDay(${i})">${complete?'Unmark':'Mark All'}</button>`;
 
-    html+=`<div class="readings-grid">`;
-
-    // Column headers
+    html+=`<div class="col-headers-row">`;
     for(let col=0;col<3;col++){
       html+=`<div class="col-header">${COL_LABELS[col]}</div>`;
     }
+    html+=`</div>`;
 
-    // Readings: row-major across 3 cols, 4 rows
-    // Row 0: L1(idx0) | L5(idx4) | L9(idx8)
-    // Row 1: L2(idx1) | L6(idx5) | L10(idx9)
-    // Row 2: L3(idx2) | L7(idx6) | L11(idx10)
-    // Row 3: L4(idx3) | L8(idx7) | L12(idx11)
-    for(let row=0;row<4;row++){
-      for(let col=0;col<3;col++){
-        const idx     = col*4 + row;       // data index 0-11
-        const listNum = idx + 1;           // display number 1-12
-        html += buildReadingItem(day.readings[idx], listNum, idx, i);
-      }
+    // Readings in natural 1-12 order. CSS grid-auto-flow:column groups
+    // them into L1-4 | L5-8 | L9-12 columns on wide screens; on narrow
+    // screens the grid collapses to one column so they stack 1,2,3...12.
+    html+=`<div class="readings-grid">`;
+    for(let idx=0;idx<12;idx++){
+      const listNum = idx + 1;
+      html += buildReadingItem(day.readings[idx], listNum, idx, i);
     }
-
     html+=`</div>`;
 
     const noteVal = escapeHtml(getNote(i));
@@ -553,12 +542,6 @@ function clearAll(){
   queueSync();
   render();
 }
-
-// Self-download link
-(function(){
-  const blob=new Blob([document.documentElement.outerHTML],{type:'text/html'});
-  document.getElementById('download-link').href=URL.createObjectURL(blob);
-})();
 
 (function seedCompletedThroughJul31(){
   if(localStorage.getItem('seed_through_2026-07-31')) return;
