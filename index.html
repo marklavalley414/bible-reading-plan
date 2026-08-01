@@ -316,13 +316,82 @@ function formatDate(iso){
   return `${dows[new Date(y,m-1,d).getDay()]}, ${months[m-1]} ${d}, ${y}`;
 }
 
-function getChecked(d,c){return localStorage.getItem(`c_${d}_${c}`)==='1';}
-function setChecked(d,c,v){if(v)localStorage.setItem(`c_${d}_${c}`,'1');else localStorage.removeItem(`c_${d}_${c}`);}
+function getChecked(d,c){const raw=localStorage.getItem(`c_${d}_${c}`);return !!raw && raw.split(':')[0]==='1';}
+function getCheckedTs(d,c){const raw=localStorage.getItem(`c_${d}_${c}`);if(!raw)return 0;const p=raw.split(':');return p[1]?parseInt(p[1],10):0;}
+function setChecked(d,c,v,ts){ts=ts||Date.now();localStorage.setItem(`c_${d}_${c}`,`${v?'1':'0'}:${ts}`);queueSync();}
 function isDayComplete(d){for(let i=0;i<12;i++)if(!getChecked(d,i))return false;return true;}
 
 function getNote(d){return localStorage.getItem(`n_${d}`)||'';}
-function setNote(d,v){if(v)localStorage.setItem(`n_${d}`,v);else localStorage.removeItem(`n_${d}`);}
+function getNoteTs(d){const raw=localStorage.getItem(`nt_${d}`);return raw?parseInt(raw,10):0;}
+function setNote(d,v,ts){ts=ts||Date.now();if(v)localStorage.setItem(`n_${d}`,v);else localStorage.removeItem(`n_${d}`);localStorage.setItem(`nt_${d}`,String(ts));queueSync();}
 function onNoteInput(d,v){setNote(d,v);}
+
+const SYNC_URL = 'https://bible-progress-sync.marklavalley.workers.dev/';
+const SYNC_KEY = 'ra0uxQWDkcZ-8a5Xpv3ex9YxE2bUXSJl';
+let syncTimer=null;
+function queueSync(){if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,1500);}
+
+function collectLocalState(){
+  const checks={}, notes={};
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key.startsWith('c_')){
+      const raw=localStorage.getItem(key);
+      const p=raw.split(':');
+      checks[key.slice(2)]={v:p[0]==='1',t:p[1]?parseInt(p[1],10):0};
+    }else if(key.startsWith('n_')){
+      const day=key.slice(2);
+      notes[day]={v:localStorage.getItem(key),t:getNoteTs(day)};
+    }
+  }
+  return {checks, notes};
+}
+
+function applyRemoteState(remote){
+  if(!remote) return;
+  if(remote.checks){
+    for(const key in remote.checks){
+      const entry=remote.checks[key];
+      const us=key.lastIndexOf('_');
+      const d=key.slice(0,us), c=key.slice(us+1);
+      if(entry.t > getCheckedTs(d,c)){
+        localStorage.setItem(`c_${key}`, `${entry.v?'1':'0'}:${entry.t}`);
+      }
+    }
+  }
+  if(remote.notes){
+    for(const day in remote.notes){
+      const entry=remote.notes[day];
+      if(entry.t > getNoteTs(day)){
+        if(entry.v) localStorage.setItem(`n_${day}`, entry.v); else localStorage.removeItem(`n_${day}`);
+        localStorage.setItem(`nt_${day}`, String(entry.t));
+      }
+    }
+  }
+}
+
+async function pullSync(){
+  try{
+    const res=await fetch(SYNC_URL,{headers:{'X-Auth-Key':SYNC_KEY}});
+    if(!res.ok) return;
+    const remote=await res.json();
+    applyRemoteState(remote);
+    render(); updateStats();
+    pushSync();
+  }catch(e){ /* offline or unreachable — local state stands, will retry later */ }
+}
+
+async function pushSync(){
+  const state=collectLocalState();
+  try{
+    await fetch(SYNC_URL,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Auth-Key':SYNC_KEY},
+      body:JSON.stringify(state)
+    });
+  }catch(e){ /* offline — next change or reconnect will retry */ }
+}
+window.addEventListener('online', pushSync);
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 const viewport    = document.getElementById('viewport');
@@ -474,7 +543,14 @@ function jumpToDate(){
 }
 function clearAll(){
   if(!confirm('Reset all checkboxes? This cannot be undone.'))return;
-  for(let i=0;i<DAYS_COUNT;i++)for(let j=0;j<12;j++)localStorage.removeItem(`c_${i}_${j}`);
+  const ts=Date.now();
+  const keys=[];
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key.startsWith('c_')) keys.push(key);
+  }
+  keys.forEach(key=>localStorage.setItem(key, `0:${ts}`));
+  queueSync();
   render();
 }
 
@@ -508,4 +584,5 @@ window.addEventListener('resize',render);
 render();
 jumpToToday();
 updateStats();
+pullSync();
 </script></body></html>
