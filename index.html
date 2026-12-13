@@ -211,6 +211,19 @@
     h1{font-size:1.3rem;}
     .day-card{padding:0.55rem 0.7rem;}
   }
+  #rows{padding-bottom:70vh;}
+  .month-bar{max-width:700px;margin:0 auto .5rem;padding:0 1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;color:var(--parchment);}
+  #month-label{font-family:'Cinzel',serif;min-width:9.5rem;text-align:center;color:var(--gold-light);}
+  #sync-status{font-size:.75rem;font-style:italic;opacity:.75;}
+  #calendar{max-width:700px;margin:0 auto .6rem;padding:0 1rem;max-height:50vh;overflow-y:auto;}
+  .cal-summary{color:var(--parchment-dark);font-size:.85rem;margin-bottom:.3rem;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+  .cal-dow{text-align:center;color:var(--gold);font-size:.7rem;}
+  .cal-day{background:var(--parchment);color:var(--ink);padding:.25rem 0;min-height:42px;}
+  .cal-day small{display:block;font-size:.6rem;}
+  .cal-day.part{background:var(--gold-light);}
+  .cal-day.done{background:var(--olive);color:#fff;}
+  .cal-day.now{outline:2px solid var(--red);}
 </style>
 </head>
 <body>
@@ -230,6 +243,16 @@
   <button class="btn-sec" onclick="clearAll()">Reset All</button>
 </div>
 
+<div class="month-bar">
+  <button class="btn-sec" onclick="changeMonth(-1)">‹ Earlier</button>
+  <span id="month-label"></span>
+  <button class="btn-sec" onclick="changeMonth(1)">Later ›</button>
+  <button onclick="toggleCalendar()">Review</button>
+  <button class="btn-sec" onclick="setPassphrase()">Sync setup</button>
+  <span id="sync-status"></span>
+</div>
+<div id="calendar" hidden></div>
+
 <div class="stats-bar">
   <div class="stat">Completed: <span id="stat-completed">0</span></div>
   <div class="stat">Remaining: <span id="stat-remaining">0</span></div>
@@ -247,9 +270,7 @@
 
 <div class="scroll-outer">
   <div id="viewport">
-    <div id="spacer-top"></div>
     <div id="rows"></div>
-    <div id="spacer-bottom"></div>
   </div>
 </div>
 
@@ -301,7 +322,7 @@ function localDateStr(d){
   const day=String(d.getDate()).padStart(2,'0');
   return `${y}-${m}-${day}`;
 }
-const today = localDateStr(new Date());
+let today = localDateStr(new Date());
 
 const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const dows   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -322,9 +343,10 @@ function setNote(d,v,ts){ts=ts||Date.now();if(v)localStorage.setItem(`n_${d}`,v)
 function onNoteInput(d,v){setNote(d,v);}
 
 const SYNC_URL = 'https://bible-progress-sync.marklavalley.workers.dev/';
-const SYNC_KEY = 'ra0uxQWDkcZ-8a5Xpv3ex9YxE2bUXSJl';
+const syncKey = () => localStorage.getItem('sync_passphrase') || '';
 let syncTimer=null;
-function queueSync(){if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,1500);}
+function queueSync(){if(syncTimer)clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500);}
+function setStatus(t){document.getElementById('sync-status').textContent=t;}
 
 function collectLocalState(){
   const checks={}, notes={};
@@ -365,35 +387,31 @@ function applyRemoteState(remote){
   }
 }
 
-async function pullSync(){
+async function syncNow(){
+  if(!syncKey()){setStatus('Sync is off on this device');return;}
   try{
-    const res=await fetch(SYNC_URL,{headers:{'X-Auth-Key':SYNC_KEY}});
-    if(!res.ok) return;
-    const remote=await res.json();
-    applyRemoteState(remote);
-    render(); updateStats(); jumpToToday();
-    pushSync();
-  }catch(e){ /* offline or unreachable — local state stands, will retry later */ }
+    const res=await fetch(SYNC_URL,{method:'POST',cache:'no-store',
+      headers:{'Content-Type':'application/json','X-Auth-Key':syncKey()},
+      body:JSON.stringify(collectLocalState())});
+    if(res.status===401){setStatus('Passphrase not accepted');return;}
+    if(!res.ok){setStatus('Sync failed, will retry');return;}
+    applyRemoteState(await res.json());
+    refresh(); setStatus('Synced');
+  }catch(e){ setStatus('Offline, will sync later'); }
 }
-
-async function pushSync(){
-  const state=collectLocalState();
-  try{
-    await fetch(SYNC_URL,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','X-Auth-Key':SYNC_KEY},
-      body:JSON.stringify(state)
-    });
-  }catch(e){ /* offline — next change or reconnect will retry */ }
+function setPassphrase(){
+  const v=prompt('Sync passphrase (the one you saved in Cloudflare):');
+  if(v===null)return;
+  localStorage.setItem('sync_passphrase',v.trim());
+  syncNow();
 }
-window.addEventListener('online', pushSync);
+window.addEventListener('online', syncNow);
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
-const viewport    = document.getElementById('viewport');
-const rowsEl      = document.getElementById('rows');
-const spacerTop   = document.getElementById('spacer-top');
-const spacerBottom= document.getElementById('spacer-bottom');
-let renderedStart=0, renderedEnd=0;
+const viewport = document.getElementById('viewport');
+const rowsEl   = document.getElementById('rows');
+let viewMonth = today.slice(0,7);
+let calendarOpen = false;
 
 function buildReadingItem(r, listNum, ci, dayIdx){
   const isLxx = r.startsWith('[LXX]');
@@ -432,33 +450,68 @@ function buildReadingItem(r, listNum, ci, dayIdx){
 }
 
 function render(){
-  const scrollTop  = viewport.scrollTop;
-  const viewHeight = viewport.clientHeight;
-  const startIdx = Math.max(0, Math.floor(scrollTop/ROW_HEIGHT)-BUFFER);
-  const endIdx   = Math.min(DAYS_COUNT-1, Math.ceil((scrollTop+viewHeight)/ROW_HEIGHT)+BUFFER);
-  if(startIdx===renderedStart && endIdx===renderedEnd) return;
-  renderedStart=startIdx; renderedEnd=endIdx;
-
-  spacerTop.style.height    = (startIdx*ROW_HEIGHT)+'px';
-  spacerBottom.style.height = Math.max(0,(DAYS_COUNT-endIdx-1)*ROW_HEIGHT)+'px';
-
   let html='';
-  let prevYear=null, prevMonth=null;
+  PLAN.forEach((day,i)=>{
+    if(!day.date.startsWith(viewMonth)) return;
+    html+=buildDay(day,i);
+  });
+  rowsEl.innerHTML=html;
+  renderCalendar();
+  updateStats();
+}
+function checkedCount(i){let n=0;for(let c=0;c<12;c++)if(getChecked(i,c))n++;return n;}
+function monthLabel(m){return `${months[+m.slice(5)-1]} ${m.slice(0,4)}`;}
+function renderCalendar(){
+  document.getElementById('month-label').textContent=monthLabel(viewMonth);
+  const box=document.getElementById('calendar');
+  box.hidden=!calendarOpen;
+  if(!calendarOpen) return;
+  const [y,m]=viewMonth.split('-').map(Number);
+  let cells=['S','M','T','W','T','F','S'].map(d=>`<span class="cal-dow">${d}</span>`).join('');
+  cells+='<span></span>'.repeat(new Date(y,m-1,1).getDay());
+  let done=0, part=0;
+  PLAN.forEach((day,i)=>{
+    if(!day.date.startsWith(viewMonth)) return;
+    const n=checkedCount(i);
+    if(n===12) done++; else if(n) part++;
+    const cls=n===12?'done':n?'part':'';
+    cells+=`<button class="cal-day ${cls}${day.date===today?' now':''}" onclick="showDate('${day.date}')">
+      ${+day.date.slice(8)}<small>${n?n+'/12':''}${getNote(i)?' ✎':''}</small></button>`;
+  });
+  box.innerHTML=`<div class="cal-summary">${done} days complete, ${part} partly read</div><div class="cal-grid">${cells}</div>`;
+}
+function toggleCalendar(){calendarOpen=!calendarOpen;renderCalendar();}
+function changeMonth(step){
+  const [y,m]=viewMonth.split('-').map(Number);
+  const next=localDateStr(new Date(y,m-1+step,1)).slice(0,7);
+  if(next<PLAN[0].date.slice(0,7) || next>PLAN[DAYS_COUNT-1].date.slice(0,7)) return;
+  viewMonth=next; render(); viewport.scrollTop=0;
+}
+function showDate(date){
+  const idx=PLAN.findIndex(d=>d.date===date);
+  if(idx<0){alert('That date is not in the plan.');return;}
+  viewMonth=date.slice(0,7);
+  document.getElementById('date-jump').value=date;
+  render();
+  const card=document.getElementById(`day-${idx}`);
+  viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+}
+// Update what is on screen without rebuilding it, so typing is never interrupted
+function refresh(){
+  rowsEl.querySelectorAll('.day-card').forEach(card=>{
+    const i=+card.id.slice(4);
+    for(let c=0;c<12;c++) document.getElementById(`cb-${i}-${c}`).checked=getChecked(i,c);
+    const done=isDayComplete(i);
+    card.classList.toggle('completed',done);
+    card.querySelector('.mark-all-btn').textContent=done?'Unmark':'Mark All';
+    const ta=document.getElementById(`note-${i}`);
+    if(ta!==document.activeElement && ta.value!==getNote(i)) ta.value=getNote(i);
+  });
+  renderCalendar(); updateStats();
+}
 
-  for(let i=startIdx;i<=endIdx;i++){
-    const day  = PLAN[i];
-    const yr   = day.date.slice(0,4);
-    const mo   = months[+day.date.slice(5,7)-1];
-
-    if(yr!==prevYear){
-      html+=`<div class="year-divider"><span>${yr}</span></div>`;
-      prevYear=yr; prevMonth=null;
-    }
-    if(mo!==prevMonth){
-      html+=`<div class="month-divider"><span>${mo} ${yr}</span></div>`;
-      prevMonth=mo;
-    }
-
+function buildDay(day,i){
+    let html='';
     const isToday  = day.date===today;
     const complete = isDayComplete(i);
 
@@ -493,45 +546,37 @@ function render(){
     </div>`;
 
     html+=`</div>`;
-  }
-
-  rowsEl.innerHTML=html;
-  updateStats();
+    return html;
 }
 
 function onCheck(d,c,v){
   setChecked(d,c,v);
   const card=document.getElementById(`day-${d}`);
-  if(card) card.classList.toggle('completed',isDayComplete(d));
-  updateStats();
+  refresh();
 }
 function toggleDay(d){
   const complete=isDayComplete(d);
   for(let i=0;i<12;i++) setChecked(d,i,!complete);
-  render(); updateStats();
+  refresh();
 }
 function updateStats(){
-  const todayIdx=PLAN.findIndex(d=>d.date===today);
-  let completed=0;
-  for(let i=0;i<=Math.min(todayIdx,DAYS_COUNT-1);i++) if(isDayComplete(i)) completed++;
+  let completed=0, readings=0, past=0;
+  PLAN.forEach((day,i)=>{
+    if(day.date>today) return;
+    past++;
+    const n=checkedCount(i); readings+=n; if(n===12) completed++;
+  });
   document.getElementById('stat-completed').textContent=completed;
-  document.getElementById('stat-remaining').textContent=Math.max(0,DAYS_COUNT-(todayIdx+1));
-  document.getElementById('stat-chapters').textContent=completed*12;
+  document.getElementById('stat-remaining').textContent=DAYS_COUNT-past;
+  document.getElementById('stat-chapters').textContent=readings;
   const circ=138.2;
   document.getElementById('ring-fill').style.strokeDashoffset=circ-(circ*completed/DAYS_COUNT);
   document.getElementById('ring-text').textContent=Math.round(completed/DAYS_COUNT*100)+'%';
 }
-function scrollToDay(idx){viewport.scrollTop=idx*ROW_HEIGHT; render();}
-function jumpToToday(){const idx=PLAN.findIndex(d=>d.date===today);if(idx>=0)scrollToDay(idx);}
-function jumpToDate(){
-  const val=document.getElementById('date-jump').value;
-  if(!val)return;
-  const idx=PLAN.findIndex(d=>d.date===val);
-  if(idx>=0)scrollToDay(idx);
-  else alert('Date not in plan range (Feb 23 2026 – Feb 2076)');
-}
+function jumpToToday(){showDate(today);}
+function jumpToDate(){const v=document.getElementById('date-jump').value;if(v)showDate(v);}
 function clearAll(){
-  if(!confirm('Reset all checkboxes? This cannot be undone.'))return;
+  if(!confirm('Erase EVERY checkmark, for all dates and on all devices? This cannot be undone.'))return;
   const ts=Date.now();
   const keys=[];
   for(let i=0;i<localStorage.length;i++){
@@ -543,29 +588,15 @@ function clearAll(){
   render();
 }
 
-(function seedCompletedThroughJul31(){
-  if(localStorage.getItem('seed_through_2026-07-31')) return;
-  const cutoff = '2026-07-31';
-  for(let i=0;i<DAYS_COUNT;i++){
-    if(PLAN[i].date > cutoff) break;
-    for(let c=0;c<12;c++) setChecked(i,c,true);
-  }
-  localStorage.setItem('seed_through_2026-07-31','1');
-})();
-
-(function unmarkAug1Correction(){
-  if(localStorage.getItem('unmark_2026-08-01_correction')) return;
-  const idx = PLAN.findIndex(d=>d.date==='2026-08-01');
-  if(idx>=0) for(let c=0;c<12;c++) setChecked(idx,c,false);
-  localStorage.setItem('unmark_2026-08-01_correction','1');
-})();
-
 const di=document.getElementById('date-jump');
-di.min=PLAN[0].date; di.max=PLAN[DAYS_COUNT-1].date; di.value=today;
-viewport.addEventListener('scroll',render);
-window.addEventListener('resize',render);
-render();
+di.min=PLAN[0].date; di.max=PLAN[DAYS_COUNT-1].date;
 jumpToToday();
-updateStats();
-pullSync();
+syncNow();
+// Coming back to an open page: move to the new day if needed, then sync
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible') return;
+  const now=localDateStr(new Date());
+  if(now!==today){today=now;jumpToToday();}
+  syncNow();
+});
 </script></body></html>
