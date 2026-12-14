@@ -691,6 +691,16 @@ fmtButtons.forEach(btn=>{
   });
 });
 document.addEventListener('selectionchange',showFormatState);
+// Command-B and Command-I. e.code is checked too, so they still work with the Greek keyboard selected.
+editorInput.addEventListener('keydown',e=>{
+  if(!(e.metaKey||e.ctrlKey&&!/Mac|iPad|iPhone/.test(navigator.userAgent))||e.altKey||e.shiftKey) return;
+  const k=e.key.toLowerCase();
+  const cmd=k==='b'||e.code==='KeyB'?'bold':k==='i'||e.code==='KeyI'?'italic':null;
+  if(!cmd) return;
+  e.preventDefault();  // so the browser does not toggle it a second time
+  document.execCommand(cmd);
+  showFormatState();
+});
 // Pasted or dragged text comes in plain, without styling from other pages
 editorInput.addEventListener('paste',e=>{
   e.preventDefault();
