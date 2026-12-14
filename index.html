@@ -255,6 +255,13 @@
   /* 16px or larger stops iPhone and iPad from zooming in when typing starts */
   #editor-input{height:204px;font-size:17px;touch-action:pan-y;overscroll-behavior:contain;background-attachment:local;}
   .notes-box .notes-input{cursor:pointer;}
+  div.notes-input{white-space:pre-wrap;overflow-wrap:anywhere;background-attachment:local;}
+  div.notes-input:empty::before{content:attr(data-placeholder);color:var(--ink-light);opacity:0.5;font-style:italic;}
+  #editor-input{cursor:text;-webkit-user-select:text;user-select:text;}
+  .editor-tools{display:flex;gap:0.4rem;}
+  .fmt-btn{min-width:44px;font-family:'EB Garamond',Georgia,serif;font-size:1.05rem;background:transparent;border:1px solid var(--gold);}
+  .fmt-btn.on{background:var(--ink);color:var(--parchment);}
+  #editor-title{flex:1;}
 </style>
 </head>
 <body>
@@ -302,8 +309,13 @@
 
 <div id="note-editor" hidden>
   <div class="editor-panel">
-    <div class="editor-bar"><span id="editor-title"></span><button onclick="closeNote()">Done</button></div>
-    <textarea class="notes-input" id="editor-input" autocapitalize="sentences"></textarea>
+    <div class="editor-bar"><span id="editor-title"></span>
+      <span class="editor-tools">
+        <button class="fmt-btn" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+        <button class="fmt-btn" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+      </span>
+      <button onclick="closeNote()">Done</button></div>
+    <div class="notes-input" id="editor-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes" autocapitalize="sentences"></div>
   </div>
 </div>
 
@@ -447,6 +459,65 @@ function setPassphrase(){
 window.addEventListener('online', syncNow);
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
+// Bold and italics are saved as invisible marks inside the note text, so syncing is unchanged
+// and a device still showing an older copy of this page sees plain words.
+const B_ON='\u2061', B_OFF='\u2062', I_ON='\u2063', I_OFF='\u2064';
+const MARKS=/[\u2061-\u2064]/g;
+function renderNote(v){
+  let b=false, it=false, html='';
+  v.split(/([\u2061-\u2064])/).forEach(part=>{
+    if(part===B_ON) b=true;
+    else if(part===B_OFF) b=false;
+    else if(part===I_ON) it=true;
+    else if(part===I_OFF) it=false;
+    else if(part){
+      let h=escapeHtml(part).replace(/\n/g,'<br>');
+      if(it) h=`<i>${h}</i>`;
+      if(b) h=`<b>${h}</b>`;
+      html+=h;
+    }
+  });
+  if(v.replace(MARKS,'').endsWith('\n')) html+='<br>';  // lets the cursor sit on the empty last line
+  return html;
+}
+function readNote(root){
+  let out='', b=false, it=false, needBreak=false;
+  const isBlock=n=>n.nodeName==='DIV'||n.nodeName==='P'||n.nodeName==='LI';
+  const isFiller=n=>{for(;n!==root;n=n.parentNode){if(isBlock(n))return true;if(n.nextSibling)return false;}return true;};
+  function add(text,bold,ital){
+    if(needBreak){out+='\n';needBreak=false;}
+    if(text!=='\n'){
+      if(bold!==b){out+=bold?B_ON:B_OFF;b=bold;}
+      if(ital!==it){out+=ital?I_ON:I_OFF;it=ital;}
+    }
+    out+=text;
+  }
+  function walk(node,bold,ital){
+    node.childNodes.forEach(n=>{
+      if(n.nodeType===3){
+        const t=n.nodeValue.replace(MARKS,'').replace(/\u00a0/g,' ');
+        if(t) add(t,bold,ital);
+      }else if(n.nodeName==='BR'){
+        if(!isFiller(n)) add('\n');
+      }else if(n.nodeType===1){
+        let nb=bold, ni=ital;
+        if(n.nodeName==='B'||n.nodeName==='STRONG') nb=true;
+        if(n.nodeName==='I'||n.nodeName==='EM') ni=true;
+        const w=n.style.fontWeight, f=n.style.fontStyle;
+        if(w) nb=w==='bold'||w==='bolder'||+w>=600;
+        if(f) ni=f!=='normal';
+        if(isBlock(n)){ if(needBreak||n.previousSibling) add('\n'); }
+        walk(n,nb,ni);
+        if(isBlock(n)) needBreak=!!n.nextSibling && !isBlock(n.nextSibling);
+      }
+    });
+  }
+  walk(root,false,false);
+  if(b) out+=B_OFF;
+  if(it) out+=I_OFF;
+  return out;
+}
+
 const viewport = document.getElementById('viewport');
 const rowsEl   = document.getElementById('rows');
 let viewMonth = today.slice(0,7);
@@ -525,8 +596,7 @@ function refresh(){
     const done=isDayComplete(i);
     card.classList.toggle('completed',done);
     card.querySelector('.mark-all-btn').textContent=done?'Unmark':'Mark All';
-    const ta=document.getElementById(`note-${i}`);
-    if(ta!==document.activeElement && ta.value!==getNote(i)) ta.value=getNote(i);
+    document.getElementById(`note-${i}`).innerHTML=renderNote(getNote(i));
   });
   renderCalendar(); updateStats();
 }
@@ -560,10 +630,9 @@ function buildDay(day,i){
     }
     html+=`</div>`;
 
-    const noteVal = escapeHtml(getNote(i));
     html+=`<div class="notes-box">
-      <label class="notes-label" for="note-${i}">Notes</label>
-      <textarea class="notes-input" id="note-${i}" placeholder="Thoughts on today's reading..." readonly onclick="openNote(${i})">${noteVal}</textarea>
+      <span class="notes-label">Notes</span>
+      <div class="notes-input" id="note-${i}" role="button" tabindex="0" data-placeholder="Thoughts on today's reading..." onclick="openNote(${i})">${renderNote(getNote(i))}</div>
     </div>`;
 
     html+=`</div>`;
@@ -582,12 +651,17 @@ function placeEditor(){
 function openNote(d){
   editingDay=d;
   document.getElementById('editor-title').textContent='Notes: '+formatDate(PLAN[d].date);
-  editorInput.value=getNote(d);
+  editorInput.innerHTML=renderNote(getNote(d));
   editor.hidden=false;
   placeEditor();
   editorInput.focus({preventScroll:true});  // must run during the tap so the keyboard opens
-  editorInput.setSelectionRange(editorInput.value.length,editorInput.value.length);
+  const range=document.createRange();
+  range.selectNodeContents(editorInput);
+  range.collapse(false);
+  const sel=getSelection(); sel.removeAllRanges(); sel.addRange(range);
   editorInput.scrollTop=editorInput.scrollHeight;
+  document.execCommand('styleWithCSS',false,false);
+  showFormatState();
 }
 function closeNote(){
   editorInput.blur();
@@ -597,10 +671,32 @@ function closeNote(){
 }
 editorInput.addEventListener('input',()=>{
   if(editingDay===null) return;
-  onNoteInput(editingDay,editorInput.value);
-  const ta=document.getElementById(`note-${editingDay}`);
-  if(ta) ta.value=editorInput.value;
+  const value=readNote(editorInput);
+  onNoteInput(editingDay,value);
+  const box=document.getElementById(`note-${editingDay}`);
+  if(box) box.innerHTML=renderNote(value);
+  showFormatState();
 });
+const fmtButtons=document.querySelectorAll('.fmt-btn');
+function showFormatState(){
+  if(editor.hidden) return;
+  fmtButtons.forEach(btn=>btn.classList.toggle('on',document.queryCommandState(btn.dataset.cmd)));
+}
+fmtButtons.forEach(btn=>{
+  btn.addEventListener('mousedown',e=>e.preventDefault());  // keeps the keyboard up and the words selected
+  btn.addEventListener('click',()=>{
+    editorInput.focus({preventScroll:true});
+    document.execCommand(btn.dataset.cmd);
+    showFormatState();
+  });
+});
+document.addEventListener('selectionchange',showFormatState);
+// Pasted or dragged text comes in plain, without styling from other pages
+editorInput.addEventListener('paste',e=>{
+  e.preventDefault();
+  document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));
+});
+editorInput.addEventListener('drop',e=>e.preventDefault());
 if(window.visualViewport){
   visualViewport.addEventListener('resize',placeEditor);
   visualViewport.addEventListener('scroll',placeEditor);
