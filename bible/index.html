@@ -106,6 +106,8 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 #card .rd.he{font-size:26px}
 .heb{font-family:Cardo,"Times New Roman",serif}
 .w{cursor:pointer}
+/* names of people and places */
+.nm{color:var(--mut)}
 .fns a.lem,.mg .h b{font-size:18px}
 .lx .le b{font-size:20px}
 .parse{color:var(--mut);font-size:14px}
@@ -157,7 +159,7 @@ async function showToc(){
   <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Old Testament</a><a href="#nt">New Testament</a><a href="#lex-ot">Hebrew lexicon</a><a href="#lex-nt">Greek lexicon</a></div>
   <h2 class="part" id="part-ot">Old Testament</h2>${list(ot)}
   <h2 class="part" id="part-nt">New Testament</h2>${list(nt)}
-  <div class="note"><p><b>How to use it.</b> Words found only once (in their Testament) are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other references. Tap the word in the note to see it used in one other reading, then tap the blue word in that reading for its gloss. In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
+  <div class="note"><p><b>How to use it.</b> Names of people and places are in a lighter gray. Words found only once (in their Testament) are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other references. Tap the word in the note to see it used in one other reading, then tap the blue word in that reading for its gloss. In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0).</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
   window.scrollTo(0,0);
