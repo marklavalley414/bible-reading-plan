@@ -108,7 +108,8 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .w{cursor:pointer}
 /* Old Testament verse numbers open the English (BSB) */
 .vt button.bsb{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font:700 15px/1.3 Cardo,serif;vertical-align:4px;direction:ltr}
-#card .en{font:21px/1.6 Cardo,serif;margin:12px 0 4px}
+#card .en{font:21px/1.6 Cardo,serif;margin:4px 0 8px}
+#card .ver{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--line);font-weight:700;color:var(--acc)}
 /* names of people and places */
 .nm{color:var(--mut)}
 .fns a.lem,.mg .h b{font-size:18px}
@@ -162,8 +163,8 @@ async function showToc(){
   <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Old Testament</a><a href="#nt">New Testament</a><a href="#lex-ot">Hebrew lexicon</a><a href="#lex-nt">Greek lexicon</a></div>
   <h2 class="part" id="part-ot">Old Testament</h2>${list(ot)}
   <h2 class="part" id="part-nt">New Testament</h2>${list(nt)}
-  <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in English. Names of people and places are in a lighter gray. Words found only once (in their Testament) are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other references. Tap the word in the note to see it used in one other reading, then tap the blue word in that reading for its gloss. In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
-  <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Standard Bible (public domain), BereanBible.com.</p>
+  <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. Names of people and places are in a lighter gray. Words found only once (in their Testament) are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other references. Tap the word in the note to see it used in one other reading, then tap the blue word in that reading for its gloss. In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
+  <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Standard Bible (public domain), BereanBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers and matched to the Hebrew verses automatically.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
   window.scrollTo(0,0);
 }
@@ -181,7 +182,7 @@ async function showChapter(i,c,vhi){
   const rows=vs.map(x=>{
     const mg=x.n.map(([k,h])=>`<div class="${k}">${h}</div>`).join('');
     const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}</span>`).join('')}</div>`:'';
-    return `<div class="vr${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in English">${x.v}</button>`:`<span class="vn">${x.v}</span>`} ${x.h}</div><div class="mg">${mg}</div>${fns}</div>`;
+    return `<div class="vr${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<span class="vn">${x.v}</span>`} ${x.h}</div><div class="mg">${mg}</div>${fns}</div>`;
   }).join('');
   const name=async j=>bookInfo(await getAux(testOfBook(j)),j);
   let pv='<span></span>', nx='<span></span>';
@@ -237,8 +238,12 @@ async function showWord(el){
 }
 function showEnglish(v){
   const x=shownVerses.find(r=>r.v===v); if(!x) return;
-  const body=(x.e||[]).map(([ref,text])=>`<div class="src">${esc(ref)}</div><div class="en">${esc(text)}</div>`).join('')||'<div class="en">No matching English verse.</div>';
-  openCard(`${top_(shownName+':'+v)}${body}<div class="hint">Berean Standard Bible (English verse numbers)</div>`,true);
+  const part=list=>list.map(([ref,text])=>`<div class="src">${esc(ref)}</div><div class="en">${esc(text)}</div>`).join('');
+  const none=shownName.startsWith('Ecclesiastes ')?'This copy of the Septuagint does not include Ecclesiastes.':'No matching Greek verse was found. The Septuagint may not have it.';
+  const caution=/^Exodus (3[5-9]|40)$/.test(shownName)&&(x.l||[]).length?'<div class="hint">Exodus 35–40 is arranged very differently in Greek, so this match may not be exact.</div>':'';
+  openCard(`${top_(shownName+':'+v)}
+    <div class="ver">Septuagint (Greek)</div>${part(x.l||[])||`<div class="hint">${none}</div>`}${caution}
+    <div class="ver">Berean Standard Bible (English)</div>${part(x.e||[])||'<div class="hint">No matching English verse.</div>'}`,true);
 }
 document.addEventListener('click',e=>{
   const n=e.target.closest('button.bsb');
