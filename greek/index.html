@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greek New Testament</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Greek NT">
+<meta name="claude:search" content="A Greek New Testament reader with every hapax legomenon glossed in the margin, footnotes for words used two to five times, one graded reading for each of those words, and a back lexicon. Readers move verse by verse, tap a footnote word to see it in a Septuagint or early Christian passage, and tap again for its gloss. Laid out like a printed reader's edition, in a clean white book style with blue rare words.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#16191d,#e9e6df);--mut:light-dark(#6b7076,#9aa0a6);--acc:light-dark(#0b4f8a,#7fb6ea);--na:light-dark(#2f7d4f,#7fcf9c);--line:light-dark(#e3e5e8,#262c33);--hi:light-dark(#fff4c2,#3a3416);--panel:light-dark(#f6f7f9,#171c22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.gk{font-family:Cardo,"Gentium Plus","Times New Roman",serif}
+html{scroll-padding-top:72px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px;border-radius:8px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header nav{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;padding:4px 12px}
+#where{font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#where small{font-weight:400;color:var(--mut);margin-left:6px}
+.navr{display:flex;align-items:center}
+.navr a{padding:10px 8px;font-weight:600}
+/* Phones: keep room for the book and chapter. The lexicon stays reachable from Contents. */
+@media(max-width:500px){header .navr a.gk,#where small{display:none}header nav{padding:4px 6px}header .navr a{padding:10px 6px}}
+</style>
+<header><nav>
+<div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a><a href="#toc" id="tocl" aria-label="Contents">Contents</a></div>
+<div id="where">Greek New Testament</div>
+<div class="navr"><button id="prev" aria-label="Previous chapter">‹</button><a href="#lex" class="gk">Greek NT</a><button id="next" aria-label="Next chapter">›</button></div>
+</nav></header>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:16px 16px 80px}
+.title{text-align:center;margin:18px 0 6px}
+.title h1{font:400 44px/1.05 Cardo,serif;margin:0}
+.title p{margin:6px 0 0;color:var(--mut)}
+.chs{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:12px 0 18px}
+.chs a{min-width:40px;min-height:40px;display:grid;place-items:center;border-radius:8px;font-variant-numeric:tabular-nums}
+.chs a.on{background:var(--acc);color:var(--bg)}
+h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
+.vr{display:grid;grid-template-columns:minmax(0,1fr) 17rem;column-gap:28px;padding:2px 0}
+.vr.p{margin-top:12px}
+.vt{font:20px/1.62 Cardo,serif}
+.vn{font:700 15px/1 Cardo,serif;color:var(--ink);margin-right:6px;vertical-align:1px}
+.vr.p .vn{font-size:19px}
+.vt i{font-style:italic}
+.hx{color:var(--acc)}
+.fm{font:700 11px/1 "Instrument Sans",sans-serif;color:var(--na);margin:0 2px 0 1px}
+.na{color:var(--na);font-size:10px}
+.mg{font-size:13px;line-height:1.35;color:var(--mut);padding-top:6px}
+.mg div{margin-bottom:4px}
+.mg .h b{font:400 15px Cardo,serif;color:var(--acc)}
+.mg .n{color:var(--na)}
+.mg .o{font-style:italic}
+.fns{grid-column:1;font-size:13px;color:var(--mut);margin:2px 0 6px 1.6em;line-height:1.5}
+.fns span{margin-right:14px;display:inline-block}
+.fns .fm{margin-right:3px}
+.fns a.lem{font:400 16px Cardo,serif}
+.vr.hi .vt{background:var(--hi);border-radius:4px}
+@media(max-width:900px){.vr{grid-template-columns:minmax(0,1fr)}.mg{padding:0 0 4px 1.6em;display:flex;flex-wrap:wrap;gap:0 14px}.vt{font-size:19px}}
+.pn{display:flex;justify-content:space-between;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+<main id="view"><p style="text-align:center;color:var(--mut);margin-top:40vh" id="loading">Loading the Greek New Testament…</p></main>
+
+<style>
+.toc h1{font:400 48px/1.05 Cardo,serif;text-align:center;margin:20px 0 4px}
+.toc>p{text-align:center;color:var(--mut);margin:0 0 22px}
+.bk{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}
+.bk b{display:block}.bk .gk{color:var(--mut)}
+.bk .chs{justify-content:flex-start;margin:0}
+.bk .chs a{min-width:36px;min-height:36px;border:1px solid var(--line)}
+.links{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:18px 0}
+.links a{padding:10px 16px;border:1px solid var(--line);border-radius:10px;font-weight:600}
+.note{max-width:760px;margin:22px auto;color:var(--mut);font-size:14px}
+@media(max-width:600px){.bk{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<style>
+.lexh h1{font:400 44px/1.05 Cardo,serif;text-align:center;margin:20px 0 4px}
+.lexh p{text-align:center;color:var(--mut);margin:0}
+.abc{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:16px auto;max-width:640px}
+.abc a{font:400 26px/1 Cardo,serif;min-width:44px;min-height:44px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line)}
+.lx{columns:2 22rem;column-gap:36px;font-size:15px}
+.lx h3{font:400 32px Cardo,serif;text-align:center;margin:18px 0 6px;break-after:avoid}
+.lx h3 a{color:var(--ink)}
+.le{break-inside:avoid;padding:3px 6px;margin:0 -6px;border-radius:6px}
+.le b{font:400 18px Cardo,serif;color:var(--acc)}
+.le .c{color:var(--mut)}.le .ln{color:var(--mut);font-size:13px}
+.le.hi{background:var(--hi)}
+</style>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:10;display:none;background:light-dark(rgba(16,20,24,.35),rgba(0,0,0,.55))}
+#sheet.on{display:grid;place-items:end center}
+#card{background:var(--bg);width:min(720px,100%);max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 20px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+@media(min-width:760px){#sheet.on{place-items:center}#card{border-radius:16px}}
+#card .top{display:flex;justify-content:space-between;align-items:center}
+#card .lem{font:400 32px/1.1 Cardo,serif}
+#card .src{color:var(--mut);font-size:14px}
+#card .rd{font:21px/1.6 Cardo,serif;margin:14px 0 8px}
+#card .rd a{text-decoration:underline;text-underline-offset:3px}
+#card .ref{color:var(--mut);font-size:14px}
+#card .hint{color:var(--mut);font-size:13px;margin-top:12px}
+#card .gl{font:22px/1.4 Cardo,serif;margin:12px 0 6px}
+</style>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Word study"><div id="card"></div></div>
+
+<script>
+{
+const EN=["Matthew","Mark","Luke","John","Acts","Romans","1 Corinthians","2 Corinthians","Galatians","Ephesians","Philippians","Colossians","1 Thessalonians","2 Thessalonians","1 Timothy","2 Timothy","Titus","Philemon","Hebrews","James","1 Peter","2 Peter","1 John","2 John","3 John","Jude","Revelation"];
+const $=id=>document.getElementById(id), view=$('view');
+const cache={}; let aux=null, curB=null, curC=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function getAux(){ if(!aux){ const r=await fetch('data/aux.json'); aux=await r.json(); aux.lxById={}; aux.lx.forEach(e=>aux.lxById[e.id]=e);} return aux; }
+async function getBook(i){ if(!cache[i]){ const r=await fetch('data/b'+i+'.json'); cache[i]=await r.json(); } return cache[i]; }
+function save(k,v){ try{localStorage.setItem(k,v)}catch(e){} }
+function load(k){ try{return localStorage.getItem(k)}catch(e){return null} }
+
+function chips(i,n,on){ let h=''; for(let c=1;c<=n;c++) h+=`<a href="#b${i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c}</a>`; return h; }
+
+async function showToc(){
+  const a=await getAux(); curB=null;
+  $('where').innerHTML='Contents'; document.title='Greek New Testament';
+  const last=load('gnt-last');
+  view.innerHTML=`<div class="toc"><h1 class="gk">Ἡ Καινὴ Διαθήκη</h1><p>Greek New Testament · SBLGNT with reader's helps</p>
+  <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#lex">Lexicon (words used 2–10×)</a></div>
+  ${a.books.map(b=>`<div class="bk"><div><b>${EN[b.i]}</b><span class="gk">${esc(b.t)}</span></div><div class="chs">${chips(b.i,b.n,0)}</div></div>`).join('')}
+  <div class="note"><p><b>How to use it.</b> Words found only once in the NT are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other NT references. Tap the word in the note to see it used in one reading (Septuagint, Apostolic Fathers, or NT) chosen so that most of the other words are familiar; tap the blue word in the reading for its gloss in the Lexicon. ◆ marks a place where NA28 differs from the SBLGNT; Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion). Double brackets ⟦ ⟧ mark passages generally judged to be later additions.</p>
+  <p>Text: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
+  window.scrollTo(0,0);
+}
+
+async function showChapter(i,c,vhi){
+  const [a,b]=await Promise.all([getAux(),getBook(i)]);
+  const n=a.books[i].n; c=Math.max(1,Math.min(n,c)); curB=i; curC=c;
+  const vs=b.ch[String(c)]||[];
+  $('where').innerHTML=`${EN[i]} ${c}<small class="gk">${esc(b.t)}</small>`;
+  document.title=`${EN[i]} ${c} · Greek NT`;
+  save('gnt-last',`b${i}-${c}`);
+  const rows=vs.map(x=>{
+    const mg=x.n.map(([t,h])=>`<div class="${t}">${h}</div>`).join('');
+    const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk" href="${f.t}">${f.lem}</a> — ${f.refs}</span>`).join('')}</div>`:'';
+    return `<div class="vr${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt"><span class="vn">${x.v}</span>${x.h}</div><div class="mg">${mg}</div>${fns}</div>`;
+  }).join('');
+  const pv=c>1?`<a href="#b${i}-${c-1}">‹ ${EN[i]} ${c-1}</a>`:(i>0?`<a href="#b${i-1}-${a.books[i-1].n}">‹ ${EN[i-1]}</a>`:'<span></span>');
+  const nx=c<n?`<a href="#b${i}-${c+1}">${EN[i]} ${c+1} ›</a>`:(i<26?`<a href="#b${i+1}-1">${EN[i+1]} ›</a>`:'<span></span>');
+  view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${EN[i]}</p></div>`:''}<div class="chs">${chips(i,n,c)}</div><h2 class="cn">${c}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
+  if(vhi){ const el=$(`v${i}-${c}-${vhi}`); if(el) el.scrollIntoView({block:'center'}); } else window.scrollTo(0,0);
+}
+
+async function showLex(hi){
+  const a=await getAux(); curB=null;
+  $('where').innerHTML='Lexicon';
+  document.title='Lexicon · Greek NT';
+  const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f\u0345]/g,'').toLowerCase();
+  const groups=[]; let last='';
+  a.lx.forEach(e=>{ const L=strip(e.l)[0]; if(L!==last){groups.push({L,items:[]});last=L;} groups[groups.length-1].items.push(e); });
+  view.innerHTML=`<div class="lexh"><h1>Lexicon</h1><p>Words used two to ten times in the New Testament · gloss, NT count, Louw-Nida entry</p></div>
+  <div class="abc" id="abc">${groups.map((g,k)=>`<a href="#lt${k}">${g.L.toUpperCase()}</a>`).join('')}</div>
+  <div class="lx">${groups.map((g,k)=>`<h3 id="lt${k}"><a href="#lex">${g.L.toUpperCase()}</a></h3>`+g.items.map(e=>`<div class="le${e.id===hi?' hi':''}" id="lx${e.id}"><b>${esc(e.l)}</b> ${e.g} <span class="c">(${e.n})</span>${e.ln?` <span class="ln">· ${esc(e.ln)}</span>`:''}</div>`).join('')).join('')}</div>`;
+  const tgt=hi!=null?$('lx'+hi):null;
+  if(tgt) tgt.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
+}
+
+function openCard(html){ $('card').innerHTML=html; $('sheet').classList.add('on'); }
+function closeCard(){ $('sheet').classList.remove('on'); }
+$('sheet').addEventListener('click',e=>{ if(e.target.id==='sheet'||e.target.closest('[data-close]')) history.back(); });
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('sheet').classList.contains('on')) history.back(); });
+
+async function showReading(id){
+  const a=await getAux(); const r=a.rd[id]; if(!r) return;
+  const src={LXX:'Septuagint',NT:'New Testament'}[r.src]||r.src;
+  openCard(`<div class="top"><span class="lem">${esc(r.l)}</span><button data-close aria-label="Close">✕</button></div>
+  <div class="src">${src} · ${r.ref}</div><div class="rd">${r.h}</div>
+  <div class="hint">Work out the word from the reading first. Still unsure? Tap the blue word for its gloss.</div>`);
+}
+async function showLexCard(id){
+  const a=await getAux(); const e=a.lxById[id]; if(!e) return;
+  openCard(`<div class="top"><span class="lem">${esc(e.l)}</span><button data-close aria-label="Close">✕</button></div>
+  <div class="gl">${e.g}</div><div class="src">${e.n} times in the NT${e.ln?' · '+esc(e.ln):''}</div>
+  <div class="hint"><a href="#lex" data-lex="${e.id}">Open in the full Lexicon</a></div>`);
+}
+document.addEventListener('click',e=>{ const l=e.target.closest('a[data-lex]'); if(l){ e.preventDefault(); closeCard(); location.hash='lex'; setTimeout(()=>showLex(+l.dataset.lex),0);} });
+
+let base=null, shown=null;
+async function route(){
+  const h=location.hash.slice(1); let m;
+  try{
+    if(h===shown){ closeCard(); return; }
+    if(m=h.match(/^rd(\d+(?:-\d+)?)$/)){ if(!base){ await showToc(); base=shown=''; } return showReading(m[1]); }
+    if(m=h.match(/^lx(\d+)$/)){
+      if($('sheet').classList.contains('on')||base&&base!=='lex'){ return showLexCard(+m[1]); }
+      closeCard(); base='lex'; shown=h; return showLex(+m[1]);
+    }
+    closeCard();
+    if(m=h.match(/^b(\d+)-(\d+)$/)){ base=shown=h; return showChapter(+m[1],+m[2]); }
+    if(m=h.match(/^v(\d+)-(\d+)-(\d+)$/)){ base=shown=h; return showChapter(+m[1],+m[2],+m[3]); }
+    if(m=h.match(/^lt(\d+)$/)){ if(base!=='lex'){ base='lex'; await showLex(); } const t=$('lt'+m[1]); if(t) t.scrollIntoView(); return; }
+    if(h==='lex'){ base=shown='lex'; return showLex(); }
+    base='toc'; shown=h; return showToc();
+  }catch(err){ view.innerHTML='<p style="text-align:center;margin-top:30vh">Could not load the text. Please reload the page.</p>'; }
+}
+$('prev').addEventListener('click',()=>{ if(curB==null)return; const a=aux; if(curC>1) location.hash=`b${curB}-${curC-1}`; else if(curB>0) location.hash=`b${curB-1}-${a.books[curB-1].n}`; });
+$('next').addEventListener('click',()=>{ if(curB==null)return; const a=aux; if(curC<a.books[curB].n) location.hash=`b${curB}-${curC+1}`; else if(curB<26) location.hash=`b${curB+1}-1`; });
+addEventListener('hashchange',route);
+route();
+}
+</script>
+</body>
+</html>
