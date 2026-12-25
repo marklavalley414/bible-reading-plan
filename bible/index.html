@@ -164,7 +164,7 @@ async function showToc(){
   <h2 class="part" id="part-ot">Old Testament</h2>${list(ot)}
   <h2 class="part" id="part-nt">New Testament</h2>${list(nt)}
   <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. Names of people and places are in a lighter gray. Words found only once (in their Testament) are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other references. Tap the word in the note to see it used in one other reading, then tap the blue word in that reading for its gloss. In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
-  <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Standard Bible (public domain), BereanBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
+  <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
   window.scrollTo(0,0);
 }
@@ -243,7 +243,7 @@ function showEnglish(v){
   const caution=/^Exodus (3[5-9]|40)$/.test(shownName)&&(x.l||[]).length?'<div class="hint">Exodus 35–40 is arranged very differently in Greek, so this match may not be exact.</div>':'';
   openCard(`${top_(shownName+':'+v)}
     <div class="ver">Septuagint (Greek)</div>${part(x.l||[])||`<div class="hint">${none}</div>`}${caution}
-    <div class="ver">Berean Standard Bible (English)</div>${part(x.e||[])||'<div class="hint">No matching English verse.</div>'}`,true);
+    <div class="ver">Berean Literal Bible (English)</div>${part(x.e||[])||'<div class="hint">No matching English verse.</div>'}`,true);
 }
 document.addEventListener('click',e=>{
   const n=e.target.closest('button.bsb');
