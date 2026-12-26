@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound test</title>
+<style>
+:root{color-scheme:light dark}
+body{font:18px/1.5 system-ui,sans-serif;max-width:34em;margin:0 auto;padding:20px}
+button{display:block;width:100%;font:600 20px system-ui,sans-serif;padding:16px;margin:12px 0;border-radius:12px;border:1px solid #888}
+pre{white-space:pre-wrap;font:15px/1.5 ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>Sound test</h1>
+<p>Tap each button in turn, waiting a few seconds after each. Note which ones you hear, then take a screenshot.</p>
+<button id="t1">1. Beep</button>
+<button id="t2">2. Voice, plain</button>
+<button id="t3">3. Voice, as the reader does it</button>
+<pre id="log"></pre>
+<script>
+const out=document.getElementById('log'), TTS=window.speechSynthesis;
+const note=t=>{ out.textContent+=t+'\n'; };
+const ios=navigator.userAgent.match(/OS (\d+[_\d]*) like|Version\/([\d.]+)/);
+note('Device: '+(/iPhone/.test(navigator.userAgent)?'iPhone':navigator.maxTouchPoints>1?'iPad':'computer')+' '+(ios?(ios[1]||ios[2]).replace(/_/g,'.'):''));
+note('Opened from Home Screen: '+(navigator.standalone?'yes':'no'));
+note('Speech: '+(TTS?'yes':'NO')+', playback setting: '+(navigator.audioSession?'yes':'no'));
+const voices=()=>{ const v=TTS?TTS.getVoices():[]; return v.length+' voices, '+v.filter(x=>/^en/.test(x.lang)).length+' English'; };
+document.getElementById('t1').onclick=()=>{
+  const ctx=new (window.AudioContext||window.webkitAudioContext)(), o=ctx.createOscillator(), g=ctx.createGain();
+  g.gain.value=.2; o.frequency.value=660; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+.7);
+  note('1 beep: sent');
+};
+let keep=[];
+function say(n,playback){
+  if(!TTS) return;
+  if(playback){ try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){ note(n+' setting failed'); } TTS.resume(); }
+  const u=new SpeechSynthesisUtterance('In the beginning God created the heavens and the earth.'), t0=Date.now();
+  u.lang='en-US'; keep.push(u);
+  let began=false;
+  u.onstart=()=>{ began=true; note(n+' voice: started after '+(Date.now()-t0)+' ms'); };
+  u.onend=()=>note(n+' voice: finished after '+((Date.now()-t0)/1000).toFixed(1)+' s');
+  u.onerror=e=>note(n+' voice: error "'+e.error+'"');
+  TTS.speak(u);
+  note(n+' voice: asked ('+voices()+')');
+  setTimeout(()=>{ if(!began) note(n+' voice: never started (speaking '+TTS.speaking+', pending '+TTS.pending+', paused '+TTS.paused+')'); },4000);
+}
+document.getElementById('t2').onclick=()=>say('2',false);
+document.getElementById('t3').onclick=()=>say('3',true);
+</script>
+</body>
+</html>
