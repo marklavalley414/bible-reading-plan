@@ -69,6 +69,10 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 #card th,#card td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}
 .fns a.lem{font:400 16px Cardo,serif}
 .vr.hi .vt{background:var(--hi);border-radius:4px}
+.vr.en{display:block;max-width:36em;margin:0 auto;padding:3px 0}
+.vr.en .vt{font:400 20px/1.6 Cardo,serif}
+h2.cn.en{font-size:24px}
+.title.psg h1{font-size:32px;line-height:1.2;text-wrap:balance}
 @media(max-width:900px){.vr{grid-template-columns:minmax(0,1fr)}.mg{padding:0 0 4px 1.6em;display:flex;flex-wrap:wrap;gap:0 14px}.vt{font-size:19px}}
 .pn{display:flex;justify-content:space-between;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
 </style>
@@ -187,24 +191,83 @@ function load(k){ try{return localStorage.getItem(k)}catch(e){return null} }
 function chips(i,n,on){ let h=''; for(let c=1;c<=n;c++) h+=`<a href="#b${i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c}</a>`; return h; }
 
 let curB=null, curC=null, curLex='ot', shownVerses=[], shownName='';
+// The English Bible (Berean Literal), books in English order; 39 is Matthew
+async function getEngAux(){
+  if(!auxes.eng) auxes.eng=getJSON('data/e-aux.json').catch(e=>{ delete auxes.eng; throw e; });
+  return auxes.eng;
+}
+async function getEng(i){ if(!cache['e'+i]) cache['e'+i]=await getJSON(`data/e${i}.json`); return cache['e'+i]; }
+const engChips=(i,n,on)=>{ let h=''; for(let c=1;c<=n;c++) h+=`<a href="#e${i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c}</a>`; return h; };
+const engRow=(i,c,[v,t],hit)=>`<div class="vr en${hit?' hi':''}" id="e${i}-${c}-${v}"><div class="vt"><span class="vn">${v}</span> ${t?esc(t):'<span class="gap">Not in the Greek text this translation follows.</span>'}</div></div>`;
+function englishPage(i){ curB=null; septuagintPage(null); curLex=testOfBook(i); $('lexl').setAttribute('href','#lex-'+curLex); }
+async function showEng(i,c,vhi){
+  const a=await getEngAux(); i=Math.max(0,Math.min(LAST,i));
+  const b=await getEng(i), info=a.books[i]; c=Math.max(1,Math.min(info.n,c)); englishPage(i);
+  $('where').innerHTML=`${info.en} ${c}<small>English</small>`;
+  document.title=`${info.en} ${c}`;
+  save('bible-last',`e${i}-${c}`);
+  let pv='<span></span>', nx='<span></span>';
+  if(c>1) pv=`<a href="#e${i}-${c-1}">‹ ${info.en} ${c-1}</a>`;
+  else if(i>0){ const p=a.books[i-1]; pv=`<a href="#e${i-1}-${p.n}">‹ ${p.en}</a>`; }
+  if(c<info.n) nx=`<a href="#e${i}-${c+1}">${info.en} ${c+1} ›</a>`;
+  else if(i<LAST){ nx=`<a href="#e${i+1}-1">${a.books[i+1].en} ›</a>`; }
+  const chs=`<div class="chs">${engChips(i,info.n,c)}</div>`;
+  view.innerHTML=`${c===1?`<div class="title"><h1>${info.en}</h1><p>Berean Literal Bible</p></div>`:''}${info.n>30?`<details class="allch"><summary>All ${info.n} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${c}</h2>${(b.ch[c]||[]).map(x=>engRow(i,c,x,x[0]===vhi)).join('')}<div class="pn">${pv}${nx}</div>`;
+  const el=vhi?$(`e${i}-${c}-${vhi}`):null;
+  if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
+}
+// One day's reading: each part is book.chapter.verse-book.chapter.verse, parts joined by _
+async function showEngPassage(spec){
+  const a=await getEngAux();
+  const parts=spec.split('_').map(p=>p.split('-').map(x=>x.split('.').map(Number)));
+  let html='', first=null, last=null, lastN=0; const names=[];
+  for(const [[b1,c1,v1],[b2,c2,v2]] of parts){
+    for(let i=b1;i<=b2;i++){
+      const b=await getEng(i), info=a.books[i];
+      for(let c=i===b1?c1:1; c<=(i===b2?c2:info.n); c++){
+        const vs=(b.ch[c]||[]).filter(([v])=>(i>b1||c>c1||v>=v1)&&(i<b2||c<c2||v<=v2));
+        if(!vs.length) continue;
+        html+=`<h2 class="cn en">${info.en} ${c}</h2>`+vs.map(x=>engRow(i,c,x)).join('');
+        if(!first) first=[i,c,vs[0][0]];
+        last=[i,c,vs[vs.length-1][0]]; lastN=b.ch[c][b.ch[c].length-1][0];
+      }
+    }
+    const from=a.books[b1], to=a.books[b2], end=(await getEng(b2)).ch[c2], whole=v1===1&&v2>=end[end.length-1][0];
+    names.push(whole&&b1===b2 ? (c1===c2?`${from.en} ${c1}`:`${from.en} ${c1}–${c2}`)
+      : `${from.en} ${c1}:${v1}${b1!==b2?' – '+to.en+' ':'–'}${b1!==b2||c1!==c2?c2+':':''}${Math.min(v2,end[end.length-1][0])}`);
+  }
+  if(!first) throw new Error(spec);
+  englishPage(first[0]);
+  $('where').innerHTML=`${a.books[first[0]].en} ${first[1]}<small>English</small>`;
+  document.title=names.join('; ');
+  save('bible-last','p'+spec);
+  const [li,lc,lv]=last;
+  const on=lv<lastN?`<a href="#e${li}-${lc}-${lv+1}">Keep reading ›</a>`
+    :lc<a.books[li].n?`<a href="#e${li}-${lc+1}">${a.books[li].en} ${lc+1} ›</a>`
+    :li<LAST?`<a href="#e${li+1}-1">${a.books[li+1].en} ›</a>`:'<span></span>';
+  view.innerHTML=`<div class="title psg"><h1>${names.join('; ')}</h1><p>Today’s reading · Berean Literal Bible</p></div>${html}<div class="pn"><a href="../">‹ Reading plan</a>${on}</div>`;
+  window.scrollTo(0,0);
+}
 // curS is the Septuagint book on screen
 let curS=null, lxxBook=null;
 const septuagintPage=i=>{ curS=i; if(i!=null) $('lexl').setAttribute('href','#lex-lxx'); };
 
 async function showToc(){
-  const [ot,nt,lx7]=await Promise.all([getAux('ot'),getAux('nt'),getLxxAux()]); curB=null; septuagintPage(null);
+  const [ot,nt,lx7,en]=await Promise.all([getAux('ot'),getAux('nt'),getLxxAux(),getEngAux()]); curB=null; septuagintPage(null);
   $('where').innerHTML='Contents'; document.title='Hebrew & Greek Bible';
   const last=load('bible-last');
   const list=(a,cls)=>a.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span></div><div class="chs">${chips(b.i,b.n,0)}</div></div>`).join('');
   view.innerHTML=`<div class="toc"><h1 class="gk">תָּנָ״ךְ · Ἡ Καινὴ Διαθήκη</h1><p>Hebrew Old Testament and Greek New Testament with reader's helps</p>
-  <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Old Testament</a><a href="#nt">New Testament</a><a href="#lxx">Septuagint (LXX)</a><a href="#lex-ot">Hebrew lexicon</a><a href="#" data-key>Parsing codes</a><a href="#lex-nt">Greek lexicon</a><a href="#lex-lxx">Septuagint lexicon</a></div>
+  <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Old Testament</a><a href="#nt">New Testament</a><a href="#lxx">Septuagint (LXX)</a><a href="#eng">English Bible</a><a href="#lex-ot">Hebrew lexicon</a><a href="#" data-key>Parsing codes</a><a href="#lex-nt">Greek lexicon</a><a href="#lex-lxx">Septuagint lexicon</a></div>
   <h2 class="part" id="part-ot">Old Testament</h2>${list(ot)}
   <h2 class="part" id="part-nt">New Testament</h2>${list(nt)}
+  <h2 class="part" id="part-eng">English Bible (Berean Literal)</h2>${en.books.map((b,i)=>`<div class="bk"><div><b>${b.en}</b></div><div class="chs">${engChips(i,b.n,0)}</div></div>`).join('')}
   <h2 class="part" id="part-lxx">Septuagint (LXX)</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
   <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap a highlighted verse number to see it in English and Hebrew. There, words used one to five times are blue and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are blue, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are blue and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
   <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off.</p>
   <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. This free copy of the Greek is missing some verses (for example Daniel 12:5–13 and parts of Wisdom); where it can, the page still gives the English. Verses are matched automatically.</p>
+  <p>English Bible: Berean Literal Bible, dedicated to the public domain (LiteralBible.com). Its Old Testament is still a draft. Words in [brackets] were added by the translators, and a small + after “you” means it is plural.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
   window.scrollTo(0,0);
 }
@@ -441,14 +504,24 @@ async function route(){
     if(m=h.match(/^b(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2]); }
     if(m=h.match(/^v(\d+)-(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2],+m[3]); }
     if(m=h.match(/^s(\d+)-(\d+)(?:-(\d+))?$/)){ base=shown=h; return await showLxx(+m[1],+m[2],m[3]==null?null:+m[3]); }
+    if(m=h.match(/^e(\d+)-(\d+)(?:-(\d+))?$/)){ base=shown=h; return await showEng(+m[1],+m[2],m[3]==null?null:+m[3]); }
+    if(m=h.match(/^p([\d._-]+)$/)){ base=shown=h; return await showEngPassage(m[1]); }
     if(m=h.match(/^lex-lxx(?:-(\d+))?$/)){ base=shown=h; return await showGreekLex(+(m[1]||0)); }
     if(m=h.match(/^lt(\d+)$/)){ if(base!=='lex'){ base='lex'; await showLex(curLex); } const t=$('lt'+m[1]); if(t) t.scrollIntoView(); return; }
     if(m=h.match(/^lex-(ot|nt)$/)){ base='lex'; shown=h; return await showLex(m[1]); }
-    if(h==='ot'||h==='nt'||h==='lxx'){ if(base!=='toc'){ await showToc(); base='toc'; } shown=h; $('part-'+h).scrollIntoView(); return; }
+    if(h==='ot'||h==='nt'||h==='lxx'||h==='eng'){ if(base!=='toc'){ await showToc(); base='toc'; } shown=h; $('part-'+h).scrollIntoView(); return; }
     base='toc'; shown=h; return await showToc();
   }catch(err){ shown=null; view.innerHTML='<p style="text-align:center;margin-top:30vh">Could not load the text. Please check your connection and reload the page.</p>'; }
 }
 async function step(d){
+  // on English pages the arrows move a chapter before or after what is on screen
+  const h=location.hash.slice(1), en=h.match(/^e(\d+)-(\d+)/), part=h.match(/^p([\d._-]+)$/);
+  if(en||part){
+    const a=await getEngAux(), ends=part?part[1].split(/[_-]/).map(x=>x.split('.').map(Number)):[[+en[1],+en[2]]];
+    let [i,c]=ends[d<0?0:ends.length-1]; c+=d;
+    if(c<1){ if(--i<0) return; c=a.books[i].n; } else if(c>a.books[i].n){ if(++i>LAST) return; c=1; }
+    location.hash=`e${i}-${c}`; return;
+  }
   if(curS!=null){
     const a=await getLxxAux(), b=a.books[curS], k=b.chs.indexOf(curC)+d;
     if(k>=0&&k<b.chs.length){ location.hash=`s${curS}-${b.chs[k]}`; return; }

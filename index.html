@@ -580,6 +580,33 @@ function hebrewLink(text){
   return `<a class="ch-link" href="bible/#v${i}-${c}-${v}">${text}</a>`;
 }
 
+// The English reading opens as exactly that passage in the reader's English Bible
+const ENG_NT={'Matt':39,'Rom':44,'1 Cor':45,'2 Cor':46,'Gal':47,'Eph':48,'Phil':49,'Col':50,'1 Th':51,'2 Th':52,'1 Tim':53,'2 Tim':54,'Phlm':56,'Heb':57,'1 Pet':59,'2 Pet':60,'Rev':65};
+NT_BOOKS.forEach((name,i)=>ENG_NT[name]=39+i);   // the plan uses both short and full names
+function engSpec(r){
+  if(r==='2 & 3 John') return '62.1.1-62.1.999_63.1.1-63.1.999';
+  const parts=r.split(';').map(part=>{
+    const [from,to]=part.split(/[–-]/).map(x=>x.trim());
+    const a=from.match(/^(.+?) (\d+)(?::(\d+))?$/), z=to===undefined?null:to.match(/^(?:(.+?) )?(?:(\d+):)?(\d+)$/);
+    if(!a||!(a[1] in ENG_NT)||(to!==undefined&&!z)) return null;
+    // Philemon, 2 and 3 John and Jude have one chapter, so a lone number in a range is a verse
+    const one=b=>[56,62,63,64].includes(b);
+    const b1=ENG_NT[a[1]], lone=one(b1)&&!a[3]&&to!==undefined, hasVerse=!!a[3]||lone;
+    const c1=lone?1:+a[2], v1=lone?+a[2]:a[3]?+a[3]:1;
+    let b2=b1, c2=c1, v2=hasVerse?v1:999;
+    if(z){
+      if(z[1]){ if(!(z[1] in ENG_NT)) return null; b2=ENG_NT[z[1]]; }
+      if(z[2]){ c2=+z[2]; v2=+z[3]; } else if(one(b2)){ c2=1; v2=+z[3]; } else if(hasVerse) v2=+z[3]; else c2=+z[3];
+    }
+    return `${b1}.${c1}.${v1}-${b2}.${c2}.${v2}`;
+  });
+  return parts.includes(null)?null:parts.join('_');
+}
+function englishLink(text){
+  const spec=engSpec(text);
+  return spec?`<a class="ch-link" href="bible/#p${spec}">${text}</a>`:text;
+}
+
 function buildReadingItem(r, listNum, ci, dayIdx){
   const day = PLAN[dayIdx];
   const thirteen = day.readings.length===13;
@@ -596,6 +623,7 @@ function buildReadingItem(r, listNum, ci, dayIdx){
   if(cls==='grk') text=chapterLink(text);
   if(hebrew) text=hebrewLink(text);
   if(sept||lxx) text=septLink(r,text);
+  if(cls==='eng') text=englishLink(text);
   if(listNum===11) text += `<span class="tag">${lxx?'LXX':'English'}</span>`;
   if(info && info.note) text += `<span class="lxx-note">${info.note}</span>`;
   if(sept) text += `<span class="tag">LXX</span><span class="lxx-note">${day.sept[1]}</span>`;
