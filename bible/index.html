@@ -361,11 +361,14 @@ async function showPassage(spec){
   <div class="hint"><a href="#v${b}-${c}-${v}">Open this verse in its chapter</a></div>`,true);
   $('card').scrollTop=0;
 }
+const VERB=/\b(Qal|Niphal|Piel|Pual|Hiphil|Hophal|Hithpael|Peal|Peil|Pael|Haphel|Aphel|Saphel|Shaphel|Polel|Poel|Poal|Polal|Pilpel|Polpal|Palel|Pulal|Pilel|Pealal|Hithpolel|Hithpoel|Hithpalpel|Hithpeel|Hithpaal|Ithpaal|Ithpeel|Ithpoel|Nithpael|Hothpaal|Tiphil|Hishtaphel|Ishtaphel)\b/;
 async function showWord(el){
   const from=el.closest('[data-passage]'), back=from?`<div class="hint"><a href="#" data-ps="${from.dataset.passage}">‹ Back to the passage</a></div>`:'';
-  const a=await getAux('ot'), id=+el.dataset.w, [lem,gloss,n]=a.all[id];
-  openCard(`${top_(lem)}<div class="gl">${gloss}</div><div class="parse"><bdi class="heb">${esc(el.textContent)}</bdi> · ${esc(a.pm[+el.dataset.m])}</div><div class="src">${n} times in the Old Testament</div>
-  ${a.lxById[id]?`<div class="hint"><a href="#lex-ot" data-lex="${id}">Open in the full Lexicon</a></div>`:''}${back}`,true);
+  const a=await getAux('ot'), id=+el.dataset.w, n=a.all[id][2];
+  // a verb the dictionary files under a noun or name is shown with its own entry
+  const vb=a.vb&&a.vb[id]&&VERB.test(a.pm[+el.dataset.m])?a.vb[id]:null, [lem,gloss]=vb||a.all[id];
+  openCard(`${top_(lem)}<div class="gl">${gloss}</div><div class="parse"><bdi class="heb">${esc(el.textContent)}</bdi> · ${esc(a.pm[+el.dataset.m])}</div>${vb?'':`<div class="src">${n} times in the Old Testament</div>`}
+  ${!vb&&a.lxById[id]?`<div class="hint"><a href="#lex-ot" data-lex="${id}">Open in the full Lexicon</a></div>`:''}${back}`,true);
 }
 async function showSeptuagint(k){
   const x=shownVerses[k]; if(!x) return;
