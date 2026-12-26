@@ -583,6 +583,8 @@ function hebrewLink(text){
 // The English reading opens as exactly that passage in the reader's English Bible
 const ENG_NT={'Matt':39,'Rom':44,'1 Cor':45,'2 Cor':46,'Gal':47,'Eph':48,'Phil':49,'Col':50,'1 Th':51,'2 Th':52,'1 Tim':53,'2 Tim':54,'Phlm':56,'Heb':57,'1 Pet':59,'2 Pet':60,'Rev':65};
 NT_BOOKS.forEach((name,i)=>ENG_NT[name]=39+i);   // the plan uses both short and full names
+['Genesis','Exodus','Leviticus','Numbers','Deuteronomy','Joshua','Judges','Ruth','1 Samuel','2 Samuel','1 Kings','2 Kings','1 Chronicles','2 Chronicles','Ezra','Nehemiah','Esther','Job','Psalms','Proverbs','Ecclesiastes','Song of Solomon','Isaiah','Jeremiah','Lamentations','Ezekiel','Daniel','Hosea','Joel','Amos','Obadiah','Jonah','Micah','Nahum','Habakkuk','Zephaniah','Haggai','Zechariah','Malachi']
+  .forEach((name,i)=>ENG_NT[name]=i);
 function engSpec(r){
   if(r==='2 & 3 John') return '62.1.1-62.1.999_63.1.1-63.1.999';
   const parts=r.split(';').map(part=>{
@@ -623,7 +625,7 @@ function buildReadingItem(r, listNum, ci, dayIdx){
   if(cls==='grk') text=chapterLink(text);
   if(hebrew) text=hebrewLink(text);
   if(sept||lxx) text=septLink(r,text);
-  if(cls==='eng') text=englishLink(text);
+  if(cls==='eng'||cls==='ot') text=englishLink(text);
   if(listNum===11) text += `<span class="tag">${lxx?'LXX':'English'}</span>`;
   if(info && info.note) text += `<span class="lxx-note">${info.note}</span>`;
   if(sept) text += `<span class="tag">LXX</span><span class="lxx-note">${day.sept[1]}</span>`;
