@@ -153,6 +153,16 @@ h2.cn.en{font-size:24px}
 /* Phones: keep room for the book and chapter. The lexicon stays reachable from Contents. */
 @media(max-width:500px){header .navr a.lexl,#where small{display:none}header nav{padding:4px 6px}header .navr a{padding:10px 6px}}
 </style>
+<style>
+/* Listen: a quiet speaker beside each chapter number */
+h2.cn.has{display:flex;justify-content:center;align-items:center;gap:4px}
+h2.cn.has::before{content:"";width:44px;flex:none}
+.listen{flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0;color:var(--mut)}
+.listen.on{color:var(--acc)}
+.listen svg,#lstop svg{width:22px;height:22px}
+#lstop{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;width:48px;height:48px;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--acc);display:none;place-items:center;padding:0}
+#lstop.on{display:grid}
+</style>
 </head>
 <body>
 <header><nav>
@@ -214,6 +224,7 @@ async function showEng(i,c,vhi){
   else if(i<LAST){ nx=`<a href="#e${i+1}-1">${a.books[i+1].en} ›</a>`; }
   const chs=`<div class="chs">${engChips(i,info.n,c)}</div>`;
   view.innerHTML=`${c===1?`<div class="title"><h1>${info.en}</h1><p>Berean Literal Bible</p></div>`:''}${info.n>30?`<details class="allch"><summary>All ${info.n} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${c}</h2>${(b.ch[c]||[]).map(x=>engRow(i,c,x,x[0]===vhi)).join('')}<div class="pn">${pv}${nx}</div>`;
+  listenFor(view.querySelector('h2.cn'),`${sing(info.en)}, chapter ${c}.`,(b.ch[c]||[]).map(x=>x[1]));
   const el=vhi?$(`e${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -221,6 +232,7 @@ async function showEng(i,c,vhi){
 async function showEngPassage(spec){
   const a=await getEngAux();
   const parts=spec.split('_').map(p=>p.split('-').map(x=>x.split('.').map(Number)));
+  const heard=[];
   let html='', first=null, last=null, lastN=0; const names=[];
   for(const [[b1,c1,v1],[b2,c2,v2]] of parts){
     for(let i=b1;i<=b2;i++){
@@ -229,6 +241,7 @@ async function showEngPassage(spec){
         const vs=(b.ch[c]||[]).filter(([v])=>(i>b1||c>c1||v>=v1)&&(i<b2||c<c2||v<=v2));
         if(!vs.length) continue;
         html+=`<h2 class="cn en">${sing(info.en)} ${c}</h2>`+vs.map(x=>engRow(i,c,x)).join('');
+        heard.push([`${sing(info.en)}, chapter ${c}.`,vs.map(x=>x[1])]);
         if(!first) first=[i,c,vs[0][0]];
         last=[i,c,vs[vs.length-1][0]]; lastN=b.ch[c][b.ch[c].length-1][0];
       }
@@ -247,6 +260,7 @@ async function showEngPassage(spec){
     :lc<a.books[li].n?`<a href="#e${li}-${lc+1}">${sing(a.books[li].en)} ${lc+1} ›</a>`
     :li<LAST?`<a href="#e${li+1}-1">${a.books[li+1].en} ›</a>`:'<span></span>';
   view.innerHTML=`<div class="title psg"><h1>${names.join('; ')}</h1><p>Today’s reading · Berean Literal Bible</p></div>${html}<div class="pn"><a href="../">‹ Reading plan</a>${on}</div>`;
+  view.querySelectorAll('h2.cn').forEach((h,k)=>listenFor(h,...heard[k]));
   window.scrollTo(0,0);
 }
 // curS is the Septuagint book on screen
@@ -295,6 +309,9 @@ async function showChapter(i,c,vhi){
   if(c<n) nx=`<a href="#b${i}-${c+1}">${sing(info.en)} ${c+1} ›</a>`;
   else if(i<LAST){ const q=await name(i+1); nx=`<a href="#b${i+1}-1">${q.en} ›</a>`; }
   view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
+  const head=view.querySelector('h2.cn'), said=`${sing(info.en)}, chapter ${c}.`;
+  if(he) listenFor(head,said,[...new Map(vs.flatMap(x=>x.e||[])).values()]);
+  else getEng(i).then(e=>listenFor(head,said,(e.ch[c]||[]).map(x=>x[1]))).catch(()=>{});
   const el=vhi?$(`v${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -321,6 +338,8 @@ async function showLxx(i,c,hk){
   else if(i<a.books.length-1){ const q=a.books[i+1]; nx=`<a href="#s${q.i}-${q.chs[0]}">${q.en} ›</a>`; }
   const chs=`<div class="chs">${lxxChips(info,c)}</div>`;
   view.innerHTML=`${at===0?`<div class="title"><h1>${esc(info.t)}</h1><p>${info.en} · Septuagint${info.note?` (${esc(info.note)})`:''}</p></div>`:''}${info.chs.length>30?`<details class="allch"><summary>All ${info.chs.length} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${chName(c)}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
+  const head=view.querySelector('h2.cn');
+  if(info.he) lxxEnglish(vs).then(t=>listenFor(head,`${sing(info.en)}, chapter ${chName(c)}.`,t)).catch(()=>{});
   const el=hk!=null?$(`s${i}-${c}-${hk}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -489,6 +508,91 @@ document.addEventListener('click',e=>{
   const w=e.target.closest('.w[data-w]');
   if(w&&!e.target.closest('a')&&!getSelection().toString()) showWord(w);
 });
+
+// Listen: the chapter is read aloud, verse by verse, by the voice built into the device
+const TTS=window.speechSynthesis;
+const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.500H4z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></svg>';
+const PAUSE='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.500" y="5" width="4" height="14" rx="1"/><rect x="13.500" y="5" width="4" height="14" rx="1"/></svg>';
+let playing=null, turn=0, awakeLock=null, stopButton=null;
+const spoken=t=>t.replace(/[\[\]\u207A]/g,'').replace(/YHWH/g,'Yahweh').replace(/LORD/g,'Lord');
+function paintListen(track,on){
+  track.btn.innerHTML=on?PAUSE:SPEAKER;
+  track.btn.classList.toggle('on',on);
+  track.btn.setAttribute('aria-label',on?'Pause reading':'Listen to this chapter');
+  if(stopButton) stopButton.classList.toggle('on',on);
+}
+async function keepAwake(){
+  try{ const lock=await navigator.wakeLock.request('screen'); if(playing) awakeLock=lock; else lock.release(); }catch(e){}
+}
+function hush(){
+  turn++;
+  if(TTS.speaking||TTS.pending) TTS.cancel();
+  if(playing){ paintListen(playing,false); playing=null; }
+  if(awakeLock){ awakeLock.release().catch(()=>{}); awakeLock=null; }
+}
+// Pausing remembers the verse, so the next tap goes on from the start of it
+function speak(track){
+  hush(); playing=track;
+  const mine=turn, from=track.at;
+  track.queue=track.parts.slice(from).map((text,k)=>{
+    const u=new SpeechSynthesisUtterance(text); u.lang='en-US';
+    u.onstart=()=>{ if(mine===turn) track.at=from+k; };
+    u.onerror=()=>{ if(mine===turn) hush(); };
+    if(from+k===track.parts.length-1) u.onend=()=>{ if(mine===turn){ track.at=0; hush(); } };
+    return u;
+  });
+  track.queue.forEach(u=>TTS.speak(u));
+  paintListen(track,true); keepAwake();
+}
+function listenFor(h2,name,texts){
+  const verses=texts.filter(Boolean);
+  if(!TTS||!h2||!verses.length) return;
+  if(!stopButton){
+    stopButton=document.createElement('button'); stopButton.id='lstop'; stopButton.type='button';
+    stopButton.innerHTML=PAUSE; stopButton.setAttribute('aria-label','Pause reading');
+    stopButton.onclick=hush; document.body.append(stopButton);
+  }
+  const btn=document.createElement('button'); btn.type='button'; btn.className='listen';
+  const track={btn,parts:[name,...verses].map(spoken),at:0};
+  paintListen(track,false);
+  btn.onclick=()=>playing===track?hush():speak(track);
+  h2.classList.add('has'); h2.append(btn);
+}
+// The English for a Septuagint chapter, found through the matching Hebrew verses.
+// Small breaks in the matching are filled; long stretches the Greek lacks are left out.
+async function lxxEnglish(rows){
+  const keys=rows.flatMap(r=>r.h||[]); if(!keys.length) return [];
+  const [ot,en]=await Promise.all([getAux('ot'),getEngAux()]), found=new Map();
+  for(const [b,c,v] of keys){
+    const row=(await getBook(b)).ch[String(c)].find(r=>r.v===v); if(!row) continue;
+    const name=ot.books[b].en, ei=en.books.findIndex(x=>x.en===name||(/^Song/.test(name)&&/^Song/.test(x.en)));
+    for(const [ref] of row.e){
+      const m=ref.match(/(\d+):(\d+)$/); if(!m||ei<0) continue;
+      const k=ei+'.'+m[1]; if(!found.has(k)) found.set(k,new Set()); found.get(k).add(+m[2]);
+    }
+  }
+  const texts=[];
+  for(const [k,set] of found){
+    const [ei,c]=k.split('.').map(Number), all=(await getEng(ei)).ch[c]||[];
+    const got=[...set].sort((x,y)=>x-y), want=new Set(got), end=all.length?all[all.length-1][0]:0;
+    const fill=(x,y)=>{ for(let u=x;u<=y;u++) want.add(u); };
+    got.forEach((v,j)=>{ if(got[j+1]-v<=6) fill(v+1,got[j+1]-1); });
+    if(got[0]<=4) fill(1,got[0]-1);
+    if(end-got[got.length-1]<=3) fill(got[got.length-1]+1,end);
+    texts.push(...all.filter(([v])=>want.has(v)).map(x=>x[1]));
+  }
+  return texts;
+}
+if(TTS){
+  TTS.cancel();
+  addEventListener('pagehide',hush);
+  // leaving the chapter stops the reading
+  new MutationObserver(()=>{ if(playing&&!playing.btn.isConnected) hush(); }).observe($('view')||document.querySelector('main'),{childList:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='visible'||!playing) return;
+    if(!TTS.speaking&&!TTS.pending) hush(); else keepAwake();
+  });
+}
 
 let base=null, shown=null;
 async function route(){
