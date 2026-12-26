@@ -524,15 +524,18 @@ function paintListen(track,on){
 async function keepAwake(){
   try{ const lock=await navigator.wakeLock.request('screen'); if(playing) awakeLock=lock; else lock.release(); }catch(e){}
 }
+// Safari mutes speech in Silent Mode unless the page says it is playing audio, as a music app does
+const audioMode=type=>{ try{ if(navigator.audioSession) navigator.audioSession.type=type; }catch(e){} };
 function hush(){
   turn++;
   if(TTS.speaking||TTS.pending) TTS.cancel();
-  if(playing){ paintListen(playing,false); playing=null; }
+  if(playing){ paintListen(playing,false); playing=null; audioMode('auto'); }
   if(awakeLock){ awakeLock.release().catch(()=>{}); awakeLock=null; }
 }
 // Pausing remembers the verse, so the next tap goes on from the start of it
 function speak(track){
   hush(); playing=track;
+  audioMode('playback'); TTS.resume();
   const mine=turn, from=track.at;
   track.queue=track.parts.slice(from).map((text,k)=>{
     const u=new SpeechSynthesisUtterance(text); u.lang='en-US';
