@@ -184,6 +184,7 @@ async function getLxxAux(){
 }
 async function getLxxBook(i){ if(!cache['l'+i]) cache['l'+i]=await getJSON(`data/l${i}.json`); return cache['l'+i]; }
 const chName=c=>c===0?'Prologue':c;
+const sing=n=>n==='Psalms'?'Psalm':n;
 const lxxChips=(b,on)=>b.chs.map(c=>`<a href="#s${b.i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c===0?'Pr':c}</a>`).join('');
 const bookInfo=(a,i)=>a.books[i<OT?i:i-OT];
 function save(k,v){ try{localStorage.setItem(k,v)}catch(e){} }
@@ -203,13 +204,13 @@ function englishPage(i){ curB=null; septuagintPage(null); curLex=testOfBook(i); 
 async function showEng(i,c,vhi){
   const a=await getEngAux(); i=Math.max(0,Math.min(LAST,i));
   const b=await getEng(i), info=a.books[i]; c=Math.max(1,Math.min(info.n,c)); englishPage(i);
-  $('where').innerHTML=`${info.en} ${c}<small>English</small>`;
-  document.title=`${info.en} ${c}`;
+  $('where').innerHTML=`${sing(info.en)} ${c}<small>English</small>`;
+  document.title=`${sing(info.en)} ${c}`;
   save('bible-last',`e${i}-${c}`);
   let pv='<span></span>', nx='<span></span>';
-  if(c>1) pv=`<a href="#e${i}-${c-1}">‹ ${info.en} ${c-1}</a>`;
+  if(c>1) pv=`<a href="#e${i}-${c-1}">‹ ${sing(info.en)} ${c-1}</a>`;
   else if(i>0){ const p=a.books[i-1]; pv=`<a href="#e${i-1}-${p.n}">‹ ${p.en}</a>`; }
-  if(c<info.n) nx=`<a href="#e${i}-${c+1}">${info.en} ${c+1} ›</a>`;
+  if(c<info.n) nx=`<a href="#e${i}-${c+1}">${sing(info.en)} ${c+1} ›</a>`;
   else if(i<LAST){ nx=`<a href="#e${i+1}-1">${a.books[i+1].en} ›</a>`; }
   const chs=`<div class="chs">${engChips(i,info.n,c)}</div>`;
   view.innerHTML=`${c===1?`<div class="title"><h1>${info.en}</h1><p>Berean Literal Bible</p></div>`:''}${info.n>30?`<details class="allch"><summary>All ${info.n} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${c}</h2>${(b.ch[c]||[]).map(x=>engRow(i,c,x,x[0]===vhi)).join('')}<div class="pn">${pv}${nx}</div>`;
@@ -227,23 +228,23 @@ async function showEngPassage(spec){
       for(let c=i===b1?c1:1; c<=(i===b2?c2:info.n); c++){
         const vs=(b.ch[c]||[]).filter(([v])=>(i>b1||c>c1||v>=v1)&&(i<b2||c<c2||v<=v2));
         if(!vs.length) continue;
-        html+=`<h2 class="cn en">${info.en} ${c}</h2>`+vs.map(x=>engRow(i,c,x)).join('');
+        html+=`<h2 class="cn en">${sing(info.en)} ${c}</h2>`+vs.map(x=>engRow(i,c,x)).join('');
         if(!first) first=[i,c,vs[0][0]];
         last=[i,c,vs[vs.length-1][0]]; lastN=b.ch[c][b.ch[c].length-1][0];
       }
     }
     const from=a.books[b1], to=a.books[b2], end=(await getEng(b2)).ch[c2], whole=v1===1&&v2>=end[end.length-1][0];
-    names.push(whole&&b1===b2 ? (c1===c2?`${from.en} ${c1}`:`${from.en} ${c1}–${c2}`)
-      : `${from.en} ${c1}:${v1}${b1!==b2?' – '+to.en+' ':'–'}${b1!==b2||c1!==c2?c2+':':''}${Math.min(v2,end[end.length-1][0])}`);
+    names.push(whole&&b1===b2 ? (c1===c2?`${sing(from.en)} ${c1}`:`${sing(from.en)} ${c1}–${c2}`)
+      : `${sing(from.en)} ${c1}:${v1}${b1!==b2?' – '+to.en+' ':'–'}${b1!==b2||c1!==c2?c2+':':''}${Math.min(v2,end[end.length-1][0])}`);
   }
   if(!first) throw new Error(spec);
   englishPage(first[0]);
-  $('where').innerHTML=`${a.books[first[0]].en} ${first[1]}<small>English</small>`;
+  $('where').innerHTML=`${sing(a.books[first[0]].en)} ${first[1]}<small>English</small>`;
   document.title=names.join('; ');
   save('bible-last','p'+spec);
   const [li,lc,lv]=last;
   const on=lv<lastN?`<a href="#e${li}-${lc}-${lv+1}">Keep reading ›</a>`
-    :lc<a.books[li].n?`<a href="#e${li}-${lc+1}">${a.books[li].en} ${lc+1} ›</a>`
+    :lc<a.books[li].n?`<a href="#e${li}-${lc+1}">${sing(a.books[li].en)} ${lc+1} ›</a>`
     :li<LAST?`<a href="#e${li+1}-1">${a.books[li+1].en} ›</a>`:'<span></span>';
   view.innerHTML=`<div class="title psg"><h1>${names.join('; ')}</h1><p>Today’s reading · Berean Literal Bible</p></div>${html}<div class="pn"><a href="../">‹ Reading plan</a>${on}</div>`;
   window.scrollTo(0,0);
@@ -277,10 +278,10 @@ async function showChapter(i,c,vhi){
   const [a,b]=await Promise.all([getAux(t),getBook(i)]);
   const info=bookInfo(a,i), n=info.n; c=Math.max(1,Math.min(n,c)); curB=i; curC=c; curLex=t; septuagintPage(null);
   const vs=b.ch[String(c)]||[], he=t==='ot';
-  shownVerses=vs; shownName=`${info.en} ${c}`;
-  $('where').innerHTML=`${info.en} ${c}<small class="gk">${esc(b.t)}</small>`;
+  shownVerses=vs; shownName=`${sing(info.en)} ${c}`;
+  $('where').innerHTML=`${sing(info.en)} ${c}<small class="gk">${esc(b.t)}</small>`;
   $('lexl').setAttribute('href','#lex-'+t);
-  document.title=`${info.en} ${c}`;
+  document.title=`${sing(info.en)} ${c}`;
   save('bible-last',`b${i}-${c}`);
   const rows=vs.map(x=>{
     const mg=x.n.map(([k,h])=>`<div class="${k}">${h}</div>`).join('');
@@ -289,9 +290,9 @@ async function showChapter(i,c,vhi){
   }).join('');
   const name=async j=>bookInfo(await getAux(testOfBook(j)),j);
   let pv='<span></span>', nx='<span></span>';
-  if(c>1) pv=`<a href="#b${i}-${c-1}">‹ ${info.en} ${c-1}</a>`;
+  if(c>1) pv=`<a href="#b${i}-${c-1}">‹ ${sing(info.en)} ${c-1}</a>`;
   else if(i>0){ const p=await name(i-1); pv=`<a href="#b${i-1}-${p.n}">‹ ${p.en}</a>`; }
-  if(c<n) nx=`<a href="#b${i}-${c+1}">${info.en} ${c+1} ›</a>`;
+  if(c<n) nx=`<a href="#b${i}-${c+1}">${sing(info.en)} ${c+1} ›</a>`;
   else if(i<LAST){ const q=await name(i+1); nx=`<a href="#b${i+1}-1">${q.en} ›</a>`; }
   view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
   const el=vhi?$(`v${i}-${c}-${vhi}`):null;
@@ -303,9 +304,9 @@ async function showLxx(i,c,hk){
   const info=a.books[i], b=await getLxxBook(i);
   if(!info.chs.includes(c)) c=info.chs[0];
   const vs=b.ch[String(c)]||[]; curB=null; curC=c; septuagintPage(i);
-  lxxBook=info; shownVerses=vs; shownName=`${info.en} ${chName(c)}`;
-  $('where').innerHTML=`${info.en} ${chName(c)}<small class="gk">${esc(info.t)}</small>`;
-  document.title=`${info.en} ${chName(c)} (LXX)`;
+  lxxBook=info; shownVerses=vs; shownName=`${sing(info.en)} ${chName(c)}`;
+  $('where').innerHTML=`${sing(info.en)} ${chName(c)}<small class="gk">${esc(info.t)}</small>`;
+  document.title=`${sing(info.en)} ${chName(c)} (LXX)`;
   save('bible-last',`s${i}-${c}`);
   const rows=vs.map((x,k)=>{
     const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('');
@@ -314,9 +315,9 @@ async function showLxx(i,c,hk){
   }).join('');
   const at=info.chs.indexOf(c);
   let pv='<span></span>', nx='<span></span>';
-  if(at>0) pv=`<a href="#s${i}-${info.chs[at-1]}">‹ ${info.en} ${chName(info.chs[at-1])}</a>`;
+  if(at>0) pv=`<a href="#s${i}-${info.chs[at-1]}">‹ ${sing(info.en)} ${chName(info.chs[at-1])}</a>`;
   else if(i>0){ const p=a.books[i-1]; pv=`<a href="#s${p.i}-${p.chs[p.chs.length-1]}">‹ ${p.en}</a>`; }
-  if(at<info.chs.length-1) nx=`<a href="#s${i}-${info.chs[at+1]}">${info.en} ${chName(info.chs[at+1])} ›</a>`;
+  if(at<info.chs.length-1) nx=`<a href="#s${i}-${info.chs[at+1]}">${sing(info.en)} ${chName(info.chs[at+1])} ›</a>`;
   else if(i<a.books.length-1){ const q=a.books[i+1]; nx=`<a href="#s${q.i}-${q.chs[0]}">${q.en} ›</a>`; }
   const chs=`<div class="chs">${lxxChips(info,c)}</div>`;
   view.innerHTML=`${at===0?`<div class="title"><h1>${esc(info.t)}</h1><p>${info.en} · Septuagint${info.note?` (${esc(info.note)})`:''}</p></div>`:''}${info.chs.length>30?`<details class="allch"><summary>All ${info.chs.length} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${chName(c)}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
@@ -384,10 +385,10 @@ async function showGreekPassage(spec){
   let name, text, href;
   if(t==='1'){
     const [a,book]=await Promise.all([getAux('nt'),getBook(+b)]), row=book.ch[c].find(r=>r.v===+v);
-    name=`${bookInfo(a,+b).en} ${c}:${v}`; href=`#v${b}-${c}-${v}`; text=markForms(row.h,forms,id);
+    name=`${sing(bookInfo(a,+b).en)} ${c}:${v}`; href=`#v${b}-${c}-${v}`; text=markForms(row.h,forms,id);
   }else{
     const [a,book]=await Promise.all([getLxxAux(),getLxxBook(+b)]), row=book.ch[c][+v];
-    name=`${a.books[+b].en} ${+c?c+':':''}${row.v} (Septuagint)`; href=`#s${b}-${c}-${v}`;
+    name=`${sing(a.books[+b].en)} ${+c?c+':':''}${row.v} (Septuagint)`; href=`#s${b}-${c}-${v}`;
     text=row.g.replace(/<sup[^>]*>.*?<\/sup>/g,'').replace(new RegExp(`class="w lw[^"]*" data-g="${id}"`,'g'),`class="lw tg" data-g="${id}"`);
   }
   openCard(`${top_(lem)}<div class="src">Practice passage · ${name}</div><div class="rd" lang="grc" data-passage="${spec}">${text}</div>
@@ -424,7 +425,7 @@ async function showPassage(spec){
   const [id,b,c,v]=spec.split('-').map(Number), [a,bk]=await Promise.all([getAux('ot'),getBook(b)]);
   const row=bk.ch[String(c)].find(r=>r.v===v), [lem]=a.all[id];
   const text=row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'').replace(new RegExp(`class="([^"]*)" data-w="${id}"`,'g'),`class="$1 tg" data-w="${id}"`);
-  openCard(`${top_(lem)}<div class="src">Practice passage · ${a.books[b].en} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl" data-passage="${spec}">${text}</div>
+  openCard(`${top_(lem)}<div class="src">Practice passage · ${sing(a.books[b].en)} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl" data-passage="${spec}">${text}</div>
   <div class="hint">Work out the highlighted word from the words around it. Tap any Hebrew word for its meaning.</div>
   <div class="hint"><a href="#v${b}-${c}-${v}">Open this verse in its chapter</a></div>`,true);
   $('card').scrollTop=0;
@@ -449,7 +450,7 @@ async function showSeptuagint(k){
       const parts=await Promise.all(x.h.map(async([b,c,v])=>{
         const row=(await getBook(b)).ch[String(c)].find(r=>r.v===v);
         const readAs=row.n.filter(n=>n[1].includes('read as')).map(n=>`<div class="hint">${n[1]}</div>`).join('');
-        return `<div class="src">${ot.books[b].en} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl">${row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'')}</div>${readAs}`;
+        return `<div class="src">${sing(ot.books[b].en)} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl">${row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'')}</div>${readAs}`;
       }));
       he=parts.join('')+'<div class="hint">Tap a Hebrew word for its meaning.</div>';
     }catch(e){ he='<div class="hint">Could not load the Hebrew. Please check your connection and try again.</div>'; }
