@@ -123,6 +123,15 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .allch summary{display:inline-block;cursor:pointer;color:var(--acc);font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 16px}
 .part{text-align:center;font:400 30px Cardo,serif;margin:30px 0 6px}
 @media(max-width:900px){.vt.he{font-size:24px}}
+/* Old Testament word helps: meanings in the margin, practice passages under the verse */
+.mg .rf{display:block;font-size:12px}
+.mg .ct{font-size:11px}
+.fns .more{font-size:11px}
+.fns a[data-ps]{display:inline-block;padding:2px 0}
+#card .rd .tg{background:var(--hi);border-radius:4px;padding:0 4px}
+@media(max-width:900px){.vr.ot .mg .h{flex-basis:100%}.vr.ot .mg .rf{display:inline;margin-left:6px}}
+/* iPad held upright: keep the Hebrew margin beside the verse */
+@media(min-width:700px) and (max-width:900px){.vr.ot{grid-template-columns:minmax(0,1fr) 12rem;column-gap:18px}.vr.ot .mg{display:block;padding:6px 0 0}.vr.ot .mg .rf{display:block;margin-left:0}}
 /* Phones: keep room for the book and chapter. The lexicon stays reachable from Contents. */
 @media(max-width:500px){header .navr a.lexl,#where small{display:none}header nav{padding:4px 6px}header .navr a{padding:10px 6px}}
 </style>
@@ -178,7 +187,7 @@ async function showToc(){
   <h2 class="part" id="part-ot">Old Testament</h2>${list(ot)}
   <h2 class="part" id="part-nt">New Testament</h2>${list(nt)}
   <h2 class="part" id="part-lxx">Septuagint (LXX)</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
-  <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap a highlighted verse number to see it in English and Hebrew. Names of people and places are in a lighter gray. Words found only once (in their Testament) are blue and glossed beside the verse. Words used two to five times carry a small letter; the note under the verse gives the word and its other references. Tap the word in the note to see it used in one other reading, then tap the blue word in that reading for its gloss. In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
+  <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap a highlighted verse number to see it in English and Hebrew. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are blue, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are blue and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
   <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. This free copy of the Greek is missing some verses (for example Daniel 12:5–13 and parts of Wisdom); where it can, the page still gives the English. Verses are matched automatically.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
@@ -197,8 +206,8 @@ async function showChapter(i,c,vhi){
   save('bible-last',`b${i}-${c}`);
   const rows=vs.map(x=>{
     const mg=x.n.map(([k,h])=>`<div class="${k}">${h}</div>`).join('');
-    const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}</span>`).join('')}</div>`:'';
-    return `<div class="vr${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<span class="vn">${x.v}</span>`} ${x.h}</div><div class="mg">${mg}</div>${fns}</div>`;
+    const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span>${f.p?`<a class="lem gk" href="#lx${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([b,c,v,label,more])=>`<a href="#" data-ps="${f.id}-${b}-${c}-${v}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}`:`<a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}`}</span>`).join('')}</div>`:'';
+    return `<div class="vr${he?' ot':''}${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<span class="vn">${x.v}</span>`} ${x.h}</div><div class="mg">${mg}</div>${fns}</div>`;
   }).join('');
   const name=async j=>bookInfo(await getAux(testOfBook(j)),j);
   let pv='<span></span>', nx='<span></span>';
@@ -240,7 +249,7 @@ async function showLex(t,hi){
   const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f\u0345\u0591-\u05c7\/]/g,'').toLowerCase();
   const groups=[]; let last='';
   a.lx.forEach(e=>{ const L=strip(e.l)[0]; if(L!==last){groups.push({L,items:[]});last=L;} groups[groups.length-1].items.push(e); });
-  view.innerHTML=`<div class="lexh"><h1>Lexicon</h1><p>Words used two to ten times in the ${t==='ot'?'Old':'New'} Testament · gloss and count</p></div>
+  view.innerHTML=`<div class="lexh"><h1>Lexicon</h1><p>Words used ${t==='ot'?'ten to fifty times in the Old':'two to ten times in the New'} Testament · gloss and count</p></div>
   <div class="abc"${t==='ot'?' dir="rtl"':''}>${groups.map((g,k)=>`<a href="#lt${k}">${g.L.toUpperCase()}</a>`).join('')}</div>
   <div class="lx">${groups.map((g,k)=>`<h3 id="lt${k}">${g.L.toUpperCase()}</h3>`+g.items.map(e=>`<div class="le${e.id===hi?' hi':''}" id="lx${e.id}"><b><bdi>${esc(e.l)}</bdi></b> ${e.g} <span class="c">(${e.n})</span>${e.ln?` <span class="ln">· ${esc(e.ln)}</span>`:''}</div>`).join('')).join('')}</div>`;
   const tgt=hi!=null?$('lx'+hi):null;
@@ -268,10 +277,20 @@ async function showLexCard(id){
   openCard(`${top_(e.l)}<div class="gl">${e.g}</div><div class="src">${e.n} times in the ${t==='ot'?'Old':'New'} Testament${e.ln?' · '+esc(e.ln):''}</div>
   ${a.lxById[id]?`<div class="hint"><a href="#lex-${t}" data-lex="${e.id}">Open in the full Lexicon</a></div>`:''}`);
 }
+async function showPassage(spec){
+  const [id,b,c,v]=spec.split('-').map(Number), [a,bk]=await Promise.all([getAux('ot'),getBook(b)]);
+  const row=bk.ch[String(c)].find(r=>r.v===v), [lem]=a.all[id];
+  const text=row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'').replace(new RegExp(`class="([^"]*)" data-w="${id}"`,'g'),`class="$1 tg" data-w="${id}"`);
+  openCard(`${top_(lem)}<div class="src">Practice passage · ${a.books[b].en} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl" data-passage="${spec}">${text}</div>
+  <div class="hint">Work out the highlighted word from the words around it. Tap any Hebrew word for its meaning.</div>
+  <div class="hint"><a href="#v${b}-${c}-${v}">Open this verse in its chapter</a></div>`,true);
+  $('card').scrollTop=0;
+}
 async function showWord(el){
+  const from=el.closest('[data-passage]'), back=from?`<div class="hint"><a href="#" data-ps="${from.dataset.passage}">‹ Back to the passage</a></div>`:'';
   const a=await getAux('ot'), id=+el.dataset.w, [lem,gloss,n]=a.all[id];
   openCard(`${top_(lem)}<div class="gl">${gloss}</div><div class="parse"><bdi class="heb">${esc(el.textContent)}</bdi> · ${esc(a.pm[+el.dataset.m])}</div><div class="src">${n} times in the Old Testament</div>
-  ${a.lxById[id]?`<div class="hint"><a href="#lex-ot" data-lex="${id}">Open in the full Lexicon</a></div>`:''}`,true);
+  ${a.lxById[id]?`<div class="hint"><a href="#lex-ot" data-lex="${id}">Open in the full Lexicon</a></div>`:''}${back}`,true);
 }
 async function showSeptuagint(k){
   const x=shownVerses[k]; if(!x) return;
@@ -308,6 +327,8 @@ document.addEventListener('click',e=>{
   if(n){ showEnglish(+n.dataset.verse); return; }
   const s=e.target.closest('button.sv');
   if(s){ showSeptuagint(+s.dataset.k); return; }
+  const ps=e.target.closest('a[data-ps]');
+  if(ps){ e.preventDefault(); showPassage(ps.dataset.ps); return; }
   const l=e.target.closest('a[data-lex]');
   if(l){ e.preventDefault(); closeCard(); const id=+l.dataset.lex, t=testOfId(id); location.hash='lex-'+t; setTimeout(()=>showLex(t,id),0); return; }
   const w=e.target.closest('.w[data-w]');
