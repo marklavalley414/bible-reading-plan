@@ -267,6 +267,7 @@
   .fmt-btn.on{background:var(--ink);color:var(--parchment);}
   #editor-title{flex:1;}
   .greek-link{background:#0b4f8a;border:1px solid #7fb6ea;color:#fff;padding:0.45rem 0.9rem;border-radius:4px;font-family:'Cinzel',serif;font-size:0.72rem;letter-spacing:0.05em;text-decoration:none;white-space:nowrap;}
+  .ch-link{color:inherit;text-decoration:none;}
   .reading-item.sept .reading-label{color:var(--purple);}
   .reading-item.sept input[type=checkbox]{border-color:var(--purple);}
   .reading-item.sept .list-num{background:var(--purple);color:#fff;}
@@ -557,6 +558,13 @@ const rowsEl   = document.getElementById('rows');
 let viewMonth = today.slice(0,7);
 let calendarOpen = false;
 
+// New Testament books in the order the reader numbers them (39 = Matthew)
+const NT_BOOKS=['Matthew','Mark','Luke','John','Acts','Romans','1 Corinthians','2 Corinthians','Galatians','Ephesians','Philippians','Colossians','1 Thessalonians','2 Thessalonians','1 Timothy','2 Timothy','Titus','Philemon','Hebrews','James','1 Peter','2 Peter','1 John','2 John','3 John','Jude','Revelation'];
+function chapterLink(r){
+  const m=r.match(/^(.+) (\d+)$/), i=m?NT_BOOKS.indexOf(m[1]):-1;
+  return i<0?r:`<a class="ch-link" href="bible/#b${39+i}-${m[2]}">${r}</a>`;
+}
+
 function buildReadingItem(r, listNum, ci, dayIdx){
   const day = PLAN[dayIdx];
   const thirteen = day.readings.length===13;
@@ -570,6 +578,7 @@ function buildReadingItem(r, listNum, ci, dayIdx){
   else if(listNum===11) cls = lxx ? (info ? info.cls : 'lxx-mp') : 'eng';
   else if([3,5,7,9].includes(listNum) && !r.startsWith('Proverbs')) cls='grk';
   let text = r.replace('[LXX] ','').replace('[HEB] ','');
+  if(cls==='grk') text=chapterLink(text);
   if(listNum===11) text += `<span class="tag">${lxx?'LXX':'English'}</span>`;
   if(info && info.note) text += `<span class="lxx-note">${info.note}</span>`;
   if(sept) text += `<span class="tag">LXX</span><span class="lxx-note">${day.sept[1]}</span>`;
@@ -793,7 +802,17 @@ function clearAll(){
 
 const di=document.getElementById('date-jump');
 di.min=PLAN[0].date; di.max=PLAN[DAYS_COUNT-1].date;
-jumpToToday();
+rowsEl.addEventListener('click',e=>{
+  const a=e.target.closest('.ch-link'); if(!a) return;
+  sessionStorage.setItem('plan_return',PLAN[+a.closest('.day-card').id.slice(4)].date);
+});
+function openingDay(){
+  const d=sessionStorage.getItem('plan_return'); sessionStorage.removeItem('plan_return');
+  if(d) showDate(d); else jumpToToday();
+}
+// Safari can bring the page back exactly as it was left; then there is nothing to restore
+window.addEventListener('pageshow',e=>{if(e.persisted){sessionStorage.removeItem('plan_return');refresh();syncNow();}});
+openingDay();
 syncNow();
 // Coming back to an open page: move to the new day if needed, then sync
 document.addEventListener('visibilitychange',()=>{
