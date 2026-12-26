@@ -224,7 +224,7 @@ async function showEng(i,c,vhi){
   else if(i<LAST){ nx=`<a href="#e${i+1}-1">${a.books[i+1].en} ›</a>`; }
   const chs=`<div class="chs">${engChips(i,info.n,c)}</div>`;
   view.innerHTML=`${c===1?`<div class="title"><h1>${info.en}</h1><p>Berean Literal Bible</p></div>`:''}${info.n>30?`<details class="allch"><summary>All ${info.n} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${c}</h2>${(b.ch[c]||[]).map(x=>engRow(i,c,x,x[0]===vhi)).join('')}<div class="pn">${pv}${nx}</div>`;
-  listenFor(view.querySelector('h2.cn'),`${sing(info.en)}, chapter ${c}.`,(b.ch[c]||[]).map(x=>x[1]));
+  listenFor(view.querySelector('h2.cn'),`${sing(info.en)}, chapter ${c}.`,(b.ch[c]||[]).map(x=>x[1]),[[i,c]]);
   const el=vhi?$(`e${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -241,7 +241,7 @@ async function showEngPassage(spec){
         const vs=(b.ch[c]||[]).filter(([v])=>(i>b1||c>c1||v>=v1)&&(i<b2||c<c2||v<=v2));
         if(!vs.length) continue;
         html+=`<h2 class="cn en">${sing(info.en)} ${c}</h2>`+vs.map(x=>engRow(i,c,x)).join('');
-        heard.push([`${sing(info.en)}, chapter ${c}.`,vs.map(x=>x[1])]);
+        heard.push([`${sing(info.en)}, chapter ${c}.`,vs.map(x=>x[1]),[[i,c]]]);
         if(!first) first=[i,c,vs[0][0]];
         last=[i,c,vs[vs.length-1][0]]; lastN=b.ch[c][b.ch[c].length-1][0];
       }
@@ -310,8 +310,8 @@ async function showChapter(i,c,vhi){
   else if(i<LAST){ const q=await name(i+1); nx=`<a href="#b${i+1}-1">${q.en} ›</a>`; }
   view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
   const head=view.querySelector('h2.cn'), said=`${sing(info.en)}, chapter ${c}.`;
-  if(he) listenFor(head,said,[...new Map(vs.flatMap(x=>x.e||[])).values()]);
-  else getEng(i).then(e=>listenFor(head,said,(e.ch[c]||[]).map(x=>x[1]))).catch(()=>{});
+  if(he) hebrewChapters(i,vs).then(ch=>listenFor(head,said,[...new Map(vs.flatMap(x=>x.e||[])).values()],ch)).catch(()=>{});
+  else getEng(i).then(e=>listenFor(head,said,(e.ch[c]||[]).map(x=>x[1]),[[i,c]])).catch(()=>{});
   const el=vhi?$(`v${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -339,7 +339,7 @@ async function showLxx(i,c,hk){
   const chs=`<div class="chs">${lxxChips(info,c)}</div>`;
   view.innerHTML=`${at===0?`<div class="title"><h1>${esc(info.t)}</h1><p>${info.en} · Septuagint${info.note?` (${esc(info.note)})`:''}</p></div>`:''}${info.chs.length>30?`<details class="allch"><summary>All ${info.chs.length} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${chName(c)}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
   const head=view.querySelector('h2.cn');
-  if(info.he) lxxEnglish(vs).then(t=>listenFor(head,`${sing(info.en)}, chapter ${chName(c)}.`,t)).catch(()=>{});
+  if(info.he) lxxEnglish(vs).then(r=>listenFor(head,`${sing(info.en)}, chapter ${chName(c)}.`,r.texts,r.chapters)).catch(()=>{});
   const el=hk!=null?$(`s${i}-${c}-${hk}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -526,15 +526,58 @@ async function keepAwake(){
 }
 // Safari mutes speech in Silent Mode unless the page says it is playing audio, as a music app does
 const audioMode=type=>{ try{ if(navigator.audioSession) navigator.audioSession.type=type; }catch(e){} };
+// iPad and iPhone play a recorded narrator, because their built-in speech stayed silent.
+// The recordings are OpenBible's Berean Standard Bible (public domain), streamed from their site.
+const RECORDED=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const BOOKS='Gen,Exo,Lev,Num,Deu,Jos,Jdg,Rut,1Sa,2Sa,1Ki,2Ki,1Ch,2Ch,Ezr,Neh,Est,Job,Psa,Pro,Ecc,Sng,Isa,Jer,Lam,Ezk,Dan,Hos,Jol,Amo,Oba,Jon,Mic,Nam,Hab,Zep,Hag,Zec,Mal,Mat,Mrk,Luk,Jhn,Act,Rom,1Co,2Co,Gal,Eph,Php,Col,1Th,2Th,1Ti,2Ti,Tts,Phm,Heb,Jas,1Pe,2Pe,1Jn,2Jn,3Jn,Jud,Rev'.split(',');
+const recording=([i,c])=>`https://openbible.com/audio/bsb_frederick_surrey/BSB_${String(i+1).padStart(2,'0')}_${BOOKS[i]}_${String(c).padStart(3,'0')}_FS.mp3`;
+const PLAYER=RECORDED?new Audio():null;
+function playPart(track){
+  PLAYER.src=recording(track.chapters[track.part]);
+  const from=track.time; if(from) PLAYER.addEventListener('loadedmetadata',()=>{ PLAYER.currentTime=from; },{once:true});
+  const mine=turn;
+  PLAYER.play().catch(()=>{ if(mine===turn) hush(); });
+}
+if(PLAYER){
+  PLAYER.addEventListener('ended',()=>{
+    if(!playing) return;
+    playing.time=0;
+    if(++playing.part<playing.chapters.length) playPart(playing); else { playing.part=0; hush(); }
+  });
+  // paused from the lock screen or by a phone call
+  PLAYER.addEventListener('pause',()=>{ if(playing&&PLAYER.paused&&!PLAYER.ended) hush(); });
+  PLAYER.addEventListener('error',()=>{ if(playing){ hush(); alert('The recording could not be loaded. Please check your connection and try again.'); } });
+}
+// The English chapters behind a Hebrew or Greek chapter, from how many of its verses fall in each.
+// A chapter touched by only a verse or two at its edge is left out.
+async function mainChapters(found){
+  const all=[];
+  for(const [k,set] of found){ const [i,c]=k.split('.').map(Number); all.push({i,c,n:set.size,len:((await getEng(i)).ch[c]||[]).length}); }
+  const total=all.reduce((sum,x)=>sum+x.n,0);
+  let keep=all.filter(x=>x.n*2>=x.len||x.n*2>=total);
+  if(!keep.length&&all.length) keep=[all.reduce((a,b)=>b.n>a.n?b:a)];
+  return keep.map(x=>[x.i,x.c]);
+}
+async function hebrewChapters(i,rows){
+  const [ot,en]=await Promise.all([getAux('ot'),getEngAux()]), found=new Map(), name=ot.books[i].en;
+  const ei=en.books.findIndex(x=>x.en===name||(/^Song/.test(name)&&/^Song/.test(x.en)));
+  for(const [ref] of rows.flatMap(x=>x.e||[])){
+    const m=ref.match(/(\d+):(\d+)$/); if(!m||ei<0) continue;
+    const k=ei+'.'+m[1]; if(!found.has(k)) found.set(k,new Set()); found.get(k).add(+m[2]);
+  }
+  return mainChapters(found);
+}
 function hush(){
   turn++;
-  if(TTS.speaking||TTS.pending) TTS.cancel();
+  if(playing&&playing.time!==undefined&&PLAYER){ if(!PLAYER.ended) playing.time=PLAYER.currentTime||playing.time; PLAYER.pause(); }
+  if(TTS&&(TTS.speaking||TTS.pending)) TTS.cancel();
   if(playing){ paintListen(playing,false); playing=null; audioMode('auto'); }
   if(awakeLock){ awakeLock.release().catch(()=>{}); awakeLock=null; }
 }
 // Pausing remembers the verse, so the next tap goes on from the start of it
 function speak(track){
   hush(); playing=track;
+  if(PLAYER){ audioMode('playback'); paintListen(track,true); playPart(track); return; }
   audioMode('playback'); TTS.resume();
   const mine=turn, from=track.at;
   track.queue=track.parts.slice(from).map((text,k)=>{
@@ -547,16 +590,16 @@ function speak(track){
   track.queue.forEach(u=>TTS.speak(u));
   paintListen(track,true); keepAwake();
 }
-function listenFor(h2,name,texts){
+function listenFor(h2,name,texts,chapters){
   const verses=texts.filter(Boolean);
-  if(!TTS||!h2||!verses.length) return;
+  if(!h2||(PLAYER?!chapters||!chapters.length:!TTS||!verses.length)) return;
   if(!stopButton){
     stopButton=document.createElement('button'); stopButton.id='lstop'; stopButton.type='button';
     stopButton.innerHTML=PAUSE; stopButton.setAttribute('aria-label','Pause reading');
     stopButton.onclick=hush; document.body.append(stopButton);
   }
   const btn=document.createElement('button'); btn.type='button'; btn.className='listen';
-  const track={btn,parts:[name,...verses].map(spoken),at:0};
+  const track=PLAYER?{btn,chapters,part:0,time:0}:{btn,parts:[name,...verses].map(spoken),at:0};
   paintListen(track,false);
   btn.onclick=()=>playing===track?hush():speak(track);
   h2.classList.add('has'); h2.append(btn);
@@ -564,7 +607,7 @@ function listenFor(h2,name,texts){
 // The English for a Septuagint chapter, found through the matching Hebrew verses.
 // Small breaks in the matching are filled; long stretches the Greek lacks are left out.
 async function lxxEnglish(rows){
-  const keys=rows.flatMap(r=>r.h||[]); if(!keys.length) return [];
+  const keys=rows.flatMap(r=>r.h||[]); if(!keys.length) return {texts:[],chapters:[]};
   const [ot,en]=await Promise.all([getAux('ot'),getEngAux()]), found=new Map();
   for(const [b,c,v] of keys){
     const row=(await getBook(b)).ch[String(c)].find(r=>r.v===v); if(!row) continue;
@@ -584,15 +627,15 @@ async function lxxEnglish(rows){
     if(end-got[got.length-1]<=3) fill(got[got.length-1]+1,end);
     texts.push(...all.filter(([v])=>want.has(v)).map(x=>x[1]));
   }
-  return texts;
+  return {texts,chapters:await mainChapters(found)};
 }
-if(TTS){
-  TTS.cancel();
+if(TTS||PLAYER){
+  if(TTS) TTS.cancel();
   addEventListener('pagehide',hush);
   // leaving the chapter stops the reading
   new MutationObserver(()=>{ if(playing&&!playing.btn.isConnected) hush(); }).observe($('view')||document.querySelector('main'),{childList:true});
   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState!=='visible'||!playing) return;
+    if(PLAYER||document.visibilityState!=='visible'||!playing) return;
     if(!TTS.speaking&&!TTS.pending) hush(); else keepAwake();
   });
 }
