@@ -182,7 +182,6 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .vrefs details[open]{flex-basis:100%}
 .vn2{color:var(--mut);font-size:12px;white-space:nowrap}
 .vw.mine .vn2{color:var(--acc)}
-.know{float:right;margin:0 0 4px 10px;padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:none;font:600 12px/1.5 -apple-system,system-ui,sans-serif;color:var(--mut);cursor:pointer}
 .known{color:var(--mut);font-size:13px;text-align:center;margin-top:18px}
 .known button{margin:3px 4px;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font:16px Cardo,serif;color:var(--mut);cursor:pointer}
 #card .rd .vred{font:inherit;color:light-dark(#c62828,#ff6b61);font-weight:700;padding:0;border:0;background:none;cursor:pointer}
@@ -673,19 +672,43 @@ function notedGreek(){
   }catch(e){}
   return found;
 }
-const LIST_SIZE=10;
-// Words marked "I know it", kept on this device: {word: the notes that already mentioned it then}.
-// Writing the word in another day's note brings it back.
-const getKnown=()=>{ try{ return JSON.parse(localStorage.getItem('vocab_known'))||{}; }catch(e){ return {}; } };
-const setKnown=k=>{ try{ localStorage.setItem('vocab_known',JSON.stringify(k)); }catch(e){} };
-const isKnown=(known,w)=>known[w.l]!==undefined&&!(w.days||[]).some(d=>!known[w.l].includes(d));
-// noted words first (the latest noted if there are more than fit), then the hardest of the rest
-function chooseWords(chapter,noted,known){
-  const mine=noted.filter(w=>!isKnown(known,w)).sort((x,y)=>y.t-x.t).slice(0,LIST_SIZE);
-  const taken=new Set(noted.map(w=>w.l));
-  const rest=chapter.filter(w=>!taken.has(w.l)&&known[w.l]===undefined)
-    .sort((x,y)=>(x.e||0)-(y.e||0)||x.n-y.n||x.v-y.v).slice(0,LIST_SIZE-mine.length);
-  return [...mine,...rest].sort((x,y)=>x.v-y.v);
+const LIST_SIZE=10, HARD_DAYS=30;
+// What the reader's tapping shows, kept on this device: {word: {shown, tap, known}} as dates (yyyy-mm-dd).
+// Tapping one of a word's references means it is not yet known. A word listed on one day and not
+// tapped that day is taken to be known, and is left off from the next day.
+const today=()=>new Date().toLocaleDateString('en-CA');
+const getWords=()=>{ try{ return JSON.parse(localStorage.getItem('vocab_words'))||{}; }catch(e){ return {}; } };
+const setWords=w=>{ try{ localStorage.setItem('vocab_words',JSON.stringify(w)); }catch(e){} };
+// decide about the words listed on earlier days
+function settle(){
+  const words=getWords(), now=today();
+  try{   // words marked with the former "I know it" button stay known
+    for(const l in JSON.parse(localStorage.getItem('vocab_known'))||{}) words[l]={...words[l],known:now};
+    localStorage.removeItem('vocab_known');
+  }catch(e){}
+  for(const w of Object.values(words)){
+    if(!w.shown||w.shown>=now) continue;
+    if(!(w.tap>=w.shown)) w.known=w.shown;
+    delete w.shown;
+  }
+  setWords(words); return words;
+}
+function markShown(list){
+  const words=getWords(), now=today();
+  for(const x of list){ if(x.mine) continue; const w=words[x.l]||(words[x.l]={}); w.shown=w.shown||now; }
+  setWords(words);
+}
+function markTapped(lemma){
+  const words=getWords(), w=words[lemma]||(words[lemma]={});
+  w.tap=today(); delete w.known; setWords(words);
+}
+// noted words first (the latest noted if there are more than fit), then ones tapped lately, then the hardest
+function chooseWords(chapter,noted,words){
+  const mine=[...noted].sort((x,y)=>y.t-x.t).slice(0,LIST_SIZE), taken=new Set(noted.map(w=>w.l));
+  const lately=w=>words[w.l]?.tap&&Date.now()-Date.parse(words[w.l].tap)<HARD_DAYS*864e5?1:0;
+  const rest=chapter.filter(w=>!taken.has(w.l)&&!words[w.l]?.known)
+    .sort((x,y)=>lately(y)-lately(x)||(x.e||0)-(y.e||0)||x.n-y.n||x.v-y.v).slice(0,LIST_SIZE-mine.length);
+  return [...mine,...rest].sort((x,y)=>x.v-y.v||chapter.findIndex(w=>w.l===x.l)-chapter.findIndex(w=>w.l===y.l));
 }
 let wordIndex=null; const occFiles={};
 // The noted words that occur in this chapter, and any note words that match nothing
@@ -723,11 +746,12 @@ async function showVocab(i,c){
   const info=bookInfo(a,i); c=Math.max(1,Math.min(info.n,c)); curB=i; curC=c; curLex='nt'; septuagintPage(null);
   const name=`${sing(info.en)} ${c}`;
   const mine=await notedInChapter(i,c).catch(()=>null);
-  const chapter=all[String(c)]||[], noted=mine?mine.here:[], known=getKnown();
+  const chapter=all[String(c)]||[], noted=mine?mine.here:[], words=settle();
   for(const w of noted) w.mine=true;
-  vocabList=chooseWords(chapter,noted,known);
+  vocabList=chooseWords(chapter,noted,words);
+  markShown(vocabList);
   const starred=vocabList.filter(w=>w.mine).length;
-  const dropped=[...new Set([...noted.filter(w=>isKnown(known,w)),...chapter.filter(w=>known[w.l]!==undefined&&!noted.some(x=>x.l===w.l))].map(w=>w.l))];
+  const dropped=chapter.filter(w=>words[w.l]?.known&&!noted.some(x=>x.l===w.l)).map(w=>w.l);
   const status=!mine?'Your notes could not be checked just now. Please reload the page.'
     :!mine.noted.size?'No Greek words found in your reading plan notes from the last 30 days on this device.'
     :`Greek words in your notes from the last 30 days: ${mine.noted.size}. On this list: ${starred}${starred?', marked ★':''}.`;
@@ -735,20 +759,17 @@ async function showVocab(i,c){
   $('lexl').setAttribute('href','#lex-nt');
   document.title=`${name} vocabulary`;
   view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
-  <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. Tap a reference to see the word in its verse.</p>
+  <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. Tap a reference if you don’t know a word. A word you don’t tap today is taken as known.</p>
   <p class="vnote">${status}</p>
-  ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><button type="button" class="know" data-know="${k}">I know it</button><bdi class="gk">${w.l}</bdi> — ${w.g} <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
-  ${dropped.length?`<p class="known">Left off because you know them (tap one to bring it back):<br>${dropped.map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}
+  ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi> <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
+  ${dropped.length?`<p class="known">Taken as known (tap one to bring it back):<br>${dropped.map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}
   ${mine&&mine.unknown.length?`<p class="vnote">In your notes but not matched to a New Testament word: <bdi>${mine.unknown.map(esc).join(', ')}</bdi></p>`:''}</div>`;
   window.scrollTo(0,0);
 }
-// "I know it" and its undo redraw the list where it is
+// bringing a word back redraws the list where it is
 document.addEventListener('click',async e=>{
-  const yes=e.target.closest('button[data-know]'), no=e.target.closest('button[data-unknow]');
-  if(!yes&&!no) return;
-  const known=getKnown();
-  if(yes){ const w=vocabList[+yes.dataset.know]; known[w.l]=w.days||[]; } else delete known[no.dataset.unknow];
-  setKnown(known);
+  const no=e.target.closest('button[data-unknow]'); if(!no) return;
+  markTapped(no.dataset.unknow);
   const y=scrollY; await showVocab(curB,curC); scrollTo(0,y);
 });
 // The verse as the chapter page shows it, with every form of the word made red and tappable
@@ -774,7 +795,10 @@ async function showVocabVerse(k,j){
 }
 document.addEventListener('click',e=>{
   const ref=e.target.closest('a[data-vr]');
-  if(ref){ e.preventDefault(); showVocabVerse(...ref.dataset.vr.split('-').map(Number)); return; }
+  if(ref){
+    e.preventDefault(); const at=ref.dataset.vr.split('-').map(Number);
+    markTapped(vocabList[at[0]].l); showVocabVerse(...at); return;
+  }
   if(e.target.closest('button.vred')){ const g=$('card').querySelector('.vgl'); if(g) g.hidden=false; }
 });
 
