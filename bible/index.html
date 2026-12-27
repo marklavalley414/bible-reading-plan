@@ -102,6 +102,14 @@ h2.cn.en{font-size:24px}
 .hard td.ds{font-size:16px;line-height:1.4;min-width:14em}
 .hard td .gk{font-size:18px}
 .hard tr.on td{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.hard .sorts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.hard .sorts span{color:var(--mut);margin-right:2px}
+.hard .sorts button{padding:4px 13px;border:1px solid var(--line);border-radius:999px;font-size:15px}
+.hard .sorts button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.hard th[data-sort]{cursor:pointer}
+.hard th.on{color:var(--acc)}
+.hard td .dif{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+@media (max-width:759px){.hard td .dif{display:inline;margin-left:10px}}
 .hard .note{color:var(--mut);font-size:14px;margin-top:18px;max-width:75ch}
 @media (min-width:760px){.hard thead th{position:sticky;top:53px}}
 /* Phones: the eight columns do not fit, so each chapter is stacked, with the numbers named */
@@ -374,24 +382,49 @@ async function rankLine(i,c){
     return d?`<p class="rank"><a href="#hard-${i}-${c}">Rank ${d.rank} of 260 · ${esc(d.tag)}</a></p>`:'';
   }catch(e){ return ''; }
 }
+// how the table is ranked: by difficulty, in Bible order, or by one of the counts (most first)
+let hardSort='rank', hardFlip=false;
+const HARD_SORTS=[['rank','Difficulty'],['bible','Bible order'],['n','Words'],['u','Uncommon'],['h','Hapax'],['l2','2×'],['l3','3×']];
+// the rows in the chosen order; "pos" is the number shown, shared by chapters that tie
+function hardOrder(all){
+  const k=hardSort, list=[...all], place=r=>r.b*1000+r.c, counted=k!=='rank'&&k!=='bible';
+  list.sort((x,y)=>counted?y[k]-x[k]||x.rank-y.rank:k==='bible'?place(x)-place(y):x.rank-y.rank);
+  list.forEach((r,j)=>{ r.pos=!counted?r.rank:j&&list[j-1][k]===r[k]?list[j-1].pos:j+1; });
+  return hardFlip?list.reverse():list;
+}
+function hardSays(){
+  const label=HARD_SORTS.find(s=>s[0]===hardSort)[1];
+  const how=hardSort==='rank'?(hardFlip?'easiest first':'hardest first')
+    :hardSort==='bible'?(hardFlip?'Bible order, backwards':'Bible order')
+    :`${label}: ${hardFlip?'fewest':'most'} first`;
+  return `${how.charAt(0).toUpperCase()+how.slice(1)}. Tap again to reverse.`;
+}
 async function showHard(i,c){
   const [d,a]=await Promise.all([getHard(),getAux('nt')]);
   curB=null; curLex='nt'; septuagintPage(null);
   $('where').innerHTML='Difficulty'; $('lexl').setAttribute('href','#lex-nt'); document.title='Chapter difficulty';
   const all=Object.entries(d).map(([k,r])=>{ const [b,n]=k.split('-').map(Number); return {...r,b:b+39,c:n,book:r.name.replace(/ \d+$/,'')}; }).sort((x,y)=>x.rank-y.rank);
   const books=[...new Set(all.map(r=>r.book))];
+  if(i!=null){ hardSort='rank'; hardFlip=false; }   // from a rank line: show it in its difficulty place
   view.innerHTML=`<div class="hard">${i!=null?`<p class="vback"><a href="#b${i}-${c}">‹ Back to ${bookInfo(a,i).en} ${c}</a></p>`:''}
   <h1>Chapter difficulty</h1><p class="sub">Every chapter of the Greek NT, hardest to easiest</p>
+  <div class="sorts" role="group" aria-label="Sort by"><span>Sort by</span>${HARD_SORTS.map(([k,l])=>`<button type="button" data-sort="${k}">${l}</button>`).join('')}</div>
   <div class="ctl"><label for="hbk">Book</label> <select id="hbk"><option value="">All books</option>${books.map(b=>`<option>${b}</option>`).join('')}</select> <span id="hcnt" aria-live="polite"></span></div>
-  <div class="tw"><table><thead><tr><th>#</th><th class="l">Chapter</th><th>Words</th><th>Uncom.</th><th>Hapax /100</th><th>2×</th><th>3×</th><th class="l">What makes it hard</th></tr></thead><tbody id="hrows"></tbody></table></div>
+  <div class="tw"><table><thead><tr><th data-sort="rank">#</th><th class="l" data-sort="bible">Chapter</th><th data-sort="n">Words</th><th data-sort="u">Uncom.</th><th data-sort="h">Hapax /100</th><th data-sort="l2">2×</th><th data-sort="l3">3×</th><th class="l">What makes it hard</th></tr></thead><tbody id="hrows"></tbody></table></div>
   <p class="note">Uncommon: share of words used fewer than 50 times in the NT. Hapax/100: words used only once, per 100 words. 2× and 3×: different words in the chapter used exactly two or three times in the whole NT. Proper names left out. Tap a chapter to read it; tap the gray line under a chapter number to come back here.</p></div>`;
   const sel=$('hbk');
   const draw=()=>{
-    const rs=all.filter(r=>!sel.value||r.book===sel.value);
-    $('hrows').innerHTML=rs.map(r=>`<tr id="h${r.b}-${r.c}"${r.b===i&&r.c===c?' class="on"':''}><td class="rk">${r.rank}</td><td class="l nm"><a href="#b${r.b}-${r.c}">${esc(r.name)}</a></td><td data-l="words">${r.n}</td><td data-l="uncommon">${r.u}%</td><td data-l="hapax/100">${r.h.toFixed(1)}</td><td data-l="used 2×">${r.l2}</td><td data-l="used 3×">${r.l3}</td><td class="l ds">${r.d}</td></tr>`).join('');
-    $('hcnt').textContent=sel.value?`${rs.length} chapters in ${sel.value}, ranked among all 260`:'260 chapters';
+    const rs=hardOrder(all).filter(r=>!sel.value||r.book===sel.value), other=hardSort!=='rank'&&hardSort!=='bible';
+    $('hrows').innerHTML=rs.map(r=>`<tr id="h${r.b}-${r.c}"${r.b===i&&r.c===c?' class="on"':''}><td class="rk">${r.pos}</td><td class="l nm"><a href="#b${r.b}-${r.c}">${esc(r.name)}</a>${other?`<small class="dif">difficulty ${r.rank}</small>`:''}</td><td data-l="words">${r.n}</td><td data-l="uncommon">${r.u}%</td><td data-l="hapax/100">${r.h.toFixed(1)}</td><td data-l="used 2×">${r.l2}</td><td data-l="used 3×">${r.l3}</td><td class="l ds">${r.d}</td></tr>`).join('');
+    $('hcnt').textContent=`${sel.value?`${rs.length} chapters in ${sel.value}, ranked among all 260`:'260 chapters'} · ${hardSays()}`;
+    view.querySelectorAll('.sorts button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.sort===hardSort)));
+    view.querySelectorAll('th[data-sort]').forEach(x=>x.classList.toggle('on',x.dataset.sort===hardSort));
   };
   sel.addEventListener('change',draw); draw();
+  view.querySelector('.hard').addEventListener('click',e=>{
+    const x=e.target.closest('[data-sort]'); if(!x) return;
+    hardFlip=x.dataset.sort===hardSort&&!hardFlip; hardSort=x.dataset.sort; draw();
+  });
   const row=i!=null?$(`h${i}-${c}`):null;
   if(row) row.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
