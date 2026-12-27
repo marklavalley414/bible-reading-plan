@@ -72,6 +72,52 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .vr.en{display:block;max-width:36em;margin:0 auto;padding:3px 0}
 .vr.en .vt{font:400 20px/1.6 Cardo,serif}
 h2.cn.en{font-size:24px}
+.prep h1{font:400 40px/1.05 Cardo,serif;text-align:center;margin:18px 0 4px}
+.prep .dn{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 4px}
+.prep .dn a{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:20px}
+.prep .dn b{font-size:18px;text-align:center}
+.prep .sum{text-align:center;color:var(--mut);margin:4px 0 18px}
+.prep h2{font:600 18px "Instrument Sans",sans-serif;margin:22px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+.prep h2 small{font-weight:400;color:var(--mut)}
+.prep ul{list-style:none;margin:0;padding:0}
+.prep li{margin:0 0 8px;line-height:1.5}
+.prep li .w{font:400 19px Cardo,serif;color:var(--acc)}
+.prep li .t{color:var(--mut)}
+#card .vpop mark{background:none;color:var(--acc);text-decoration:underline;text-underline-offset:4px}
+#card .vpop sup,#card .vpop .fm,#card .vpop .na{display:none}
+.rank{text-align:center;margin:-4px 0 14px;font-style:italic;font-size:14px;line-height:1.4}
+.rank a{color:var(--mut);border-bottom:1px dotted currentColor}
+.rank a:hover{text-decoration:none}
+.hard h1{font:400 clamp(28px,4.5vw,42px)/1.1 Cardo,serif;margin:14px 0 4px}
+.hard .sub{color:var(--mut);margin:0 0 16px}
+.hard .ctl{margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hard select{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hard #hcnt{color:var(--mut);font-size:15px}
+.hard table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.hard th{font-size:14px;font-weight:600;color:var(--mut);text-align:right;padding:8px;border-bottom:2px solid var(--line);vertical-align:bottom;background:var(--bg)}
+.hard td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top;font-size:17px}
+.hard th.l,.hard td.l{text-align:left}
+.hard td.rk{color:var(--mut)}
+.hard td.nm{font-weight:600;white-space:nowrap}
+.hard td.ds{font-size:16px;line-height:1.4;min-width:14em}
+.hard td .gk{font-size:18px}
+.hard tr.on td{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.hard .note{color:var(--mut);font-size:14px;margin-top:18px;max-width:75ch}
+@media (min-width:760px){.hard thead th{position:sticky;top:53px}}
+/* Phones: the eight columns do not fit, so each chapter is stacked, with the numbers named */
+@media (max-width:759px){
+.hard table,.hard tbody{display:block}
+.hard thead{display:none}
+.hard tr{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;row-gap:2px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.hard td{display:block;padding:0;border:0;text-align:left}
+.hard td.rk{width:26px}
+.hard td.nm{width:calc(100% - 38px)}
+.hard td[data-l]{font-size:14px;color:var(--mut)}
+.hard td[data-l]::after{content:" " attr(data-l)}
+.hard td.ds{width:100%;min-width:0;margin-top:3px}
+.hard tr.on{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.hard tr.on td{background:none}
+}
 .title.psg h1{font-size:32px;line-height:1.2;text-wrap:balance}
 @media(max-width:900px){.vr{grid-template-columns:minmax(0,1fr)}.mg{padding:0 0 4px 1.6em;display:flex;flex-wrap:wrap;gap:0 14px}.vt{font-size:19px}}
 .pn{display:flex;justify-content:space-between;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
@@ -304,9 +350,9 @@ async function showToc(){
   const last=load('bible-last');
   const list=(a,cls)=>a.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span></div><div class="chs">${chips(b.i,b.n,0)}</div></div>`).join('');
   view.innerHTML=`<div class="toc"><h1 class="gk">תָּנָ״ךְ · Ἡ Καινὴ Διαθήκη</h1><p>Hebrew Old Testament and Greek New Testament with reader's helps</p>
-  <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Hebrew OT</a><a href="#nt">Greek NT</a><a href="#lxx">Greek LXX</a><a href="#eng">English Bible</a><a href="#lex-ot">Hebrew OT Lexicon</a><a href="#" data-key>Parsing codes</a><a href="#lex-nt">Greek NT Lexicon</a><a href="#lex-lxx">Greek LXX Lexicon</a></div>
+  <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Hebrew OT</a><a href="#nt">Greek NT</a><a href="#lxx">Greek LXX</a><a href="#eng">English Bible</a><a href="#lex-ot">Hebrew OT Lexicon</a><a href="#" data-key>Parsing codes</a><a href="#lex-nt">Greek NT Lexicon</a><a href="#hard">Chapter Difficulty</a><a href="#prep">Word prep for tomorrow</a><a href="#lex-lxx">Greek LXX Lexicon</a></div>
   <h2 class="part" id="part-ot">Hebrew OT</h2>${list(ot)}
-  <h2 class="part" id="part-nt">Greek NT</h2>${list(nt)}
+  <h2 class="part" id="part-nt">Greek NT</h2><p class="vnote"><a href="#prep">Word prep for tomorrow</a> · <a href="#hard">Chapter Difficulty</a></p>${list(nt)}
   <h2 class="part" id="part-eng">English Bible (Berean Literal)</h2>${en.books.map((b,i)=>`<div class="bk"><div><b>${b.en}</b></div><div class="chs">${engChips(i,b.n,0)}</div></div>`).join('')}
   <h2 class="part" id="part-lxx">Greek LXX</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
   <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap a highlighted verse number to see it in English and Hebrew. There, words used one to five times are blue and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are blue, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are blue and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
@@ -317,6 +363,103 @@ async function showToc(){
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
   window.scrollTo(0,0);
 }
+
+// Chapter difficulty: data/difficulty.json, keyed "book-chapter" with books counted from Matthew = 0
+let hardData=null;
+const getHard=async()=>hardData||(hardData=await getJSON('data/difficulty.json'));
+// the small line under a chapter number
+async function rankLine(i,c){
+  try{
+    const d=(await getHard())[`${i-39}-${c}`];
+    return d?`<p class="rank"><a href="#hard-${i}-${c}">Rank ${d.rank} of 260 · ${esc(d.tag)}</a></p>`:'';
+  }catch(e){ return ''; }
+}
+async function showHard(i,c){
+  const [d,a]=await Promise.all([getHard(),getAux('nt')]);
+  curB=null; curLex='nt'; septuagintPage(null);
+  $('where').innerHTML='Difficulty'; $('lexl').setAttribute('href','#lex-nt'); document.title='Chapter difficulty';
+  const all=Object.entries(d).map(([k,r])=>{ const [b,n]=k.split('-').map(Number); return {...r,b:b+39,c:n,book:r.name.replace(/ \d+$/,'')}; }).sort((x,y)=>x.rank-y.rank);
+  const books=[...new Set(all.map(r=>r.book))];
+  view.innerHTML=`<div class="hard">${i!=null?`<p class="vback"><a href="#b${i}-${c}">‹ Back to ${bookInfo(a,i).en} ${c}</a></p>`:''}
+  <h1>Chapter difficulty</h1><p class="sub">Every chapter of the Greek NT, hardest to easiest</p>
+  <div class="ctl"><label for="hbk">Book</label> <select id="hbk"><option value="">All books</option>${books.map(b=>`<option>${b}</option>`).join('')}</select> <span id="hcnt" aria-live="polite"></span></div>
+  <div class="tw"><table><thead><tr><th>#</th><th class="l">Chapter</th><th>Words</th><th>Uncom.</th><th>Hapax /100</th><th>2×</th><th>3×</th><th class="l">What makes it hard</th></tr></thead><tbody id="hrows"></tbody></table></div>
+  <p class="note">Uncommon: share of words used fewer than 50 times in the NT. Hapax/100: words used only once, per 100 words. 2× and 3×: different words in the chapter used exactly two or three times in the whole NT. Proper names left out. Tap a chapter to read it; tap the gray line under a chapter number to come back here.</p></div>`;
+  const sel=$('hbk');
+  const draw=()=>{
+    const rs=all.filter(r=>!sel.value||r.book===sel.value);
+    $('hrows').innerHTML=rs.map(r=>`<tr id="h${r.b}-${r.c}"${r.b===i&&r.c===c?' class="on"':''}><td class="rk">${r.rank}</td><td class="l nm"><a href="#b${r.b}-${r.c}">${esc(r.name)}</a></td><td data-l="words">${r.n}</td><td data-l="uncommon">${r.u}%</td><td data-l="hapax/100">${r.h.toFixed(1)}</td><td data-l="used 2×">${r.l2}</td><td data-l="used 3×">${r.l3}</td><td class="l ds">${r.d}</td></tr>`).join('');
+    $('hcnt').textContent=sel.value?`${rs.length} chapters in ${sel.value}, ranked among all 260`:'260 chapters';
+  };
+  sel.addEventListener('change',draw); draw();
+  const row=i!=null?$(`h${i}-${c}`):null;
+  if(row) row.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
+}
+
+// Word prep: the words used 2 to 6 times in the day's four Greek NT chapters (data/word-prep.json)
+const PREP_AB=['Matt','Mk','Lk','Jn','Acts','Rom','1 Cor','2 Cor','Gal','Eph','Phil','Col','1 Thess','2 Thess','1 Tim','2 Tim','Tit','Phlm','Heb','Jas','1 Pet','2 Pet','1 Jn','2 Jn','3 Jn','Jude','Rev'];
+// the reading plan's four Greek NT lists (books counted from Matthew = 0) and where each stood on 26 Dec 2026
+const PREP_LISTS=[[[0,1,3],0,24],[[2,4,18,14,15,16],18,1],[[5,6,7,8,9,10,11,12,13,17],5,10],[[18,19,20,21,18,22,23,24,25,26],18,13]];
+let prepData=null;
+const getPrep=async()=>prepData||(prepData=await getJSON('data/word-prep.json'));
+const dayNum=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/864e5);
+function prepChapters(a,dn){
+  return PREP_LISTS.map(([books,book,chapter])=>{
+    const s=[]; books.forEach(i=>{ for(let c=1;c<=a.books[i].n;c++) s.push([i,c]); });
+    const at=s.findIndex(([i,c])=>i===book&&c===chapter)+dn-dayNum(2026,12,26);
+    return s[(at%s.length+s.length)%s.length];
+  });
+}
+async function showPrep(dn){
+  const [a,V]=await Promise.all([getAux('nt'),getPrep()]);
+  curB=null; curLex='nt'; septuagintPage(null);
+  const now=new Date(); if(dn==null) dn=dayNum(now.getFullYear(),now.getMonth()+1,now.getDate())+1;
+  const label=new Date(dn*864e5).toLocaleDateString(undefined,{timeZone:'UTC',weekday:'long',month:'long',day:'numeric'});
+  const tag=d=>'prep-'+new Date(d*864e5).toISOString().slice(0,10).replace(/-/g,'');
+  const chs=prepChapters(a,dn), seen=new Set();
+  for(let d=dn-7;d<dn;d++) prepChapters(a,d).forEach(([i,c])=>(V.ch[i+'-'+c]||[]).forEach(w=>seen.add(w)));
+  $('where').innerHTML='Word prep'; $('lexl').setAttribute('href','#lex-nt'); document.title='Word prep';
+  // a word's references; "only" keeps those in one chapter
+  const refs=(w,only)=>{
+    let book=-1;
+    return V.w[w][3].map((r,j)=>[r,j]).filter(([r])=>!only||(r[0]===only[0]&&r[1]===only[1])).map(([[b,c,v,n],j])=>{
+      const label=(b!==book?PREP_AB[b]+' ':'')+([17,23,24,25].includes(b)?v:c+':'+v); book=b;
+      return `<a href="#" data-pv="${w}-${j}">${label}</a>${n>1?` [${n}×]`:''}`;
+    }).join('; ');
+  };
+  const entry=w=>{ const [l,g,n]=V.w[w]; return `<span class="w">${l.charAt(0).toUpperCase()+l.slice(1)}</span> — ${g} (${n} — ${refs(w)})`; };
+  const review=[]; let sections='';
+  chs.forEach(([i,c])=>{
+    const fresh=[];
+    (V.ch[i+'-'+c]||[]).forEach(w=>{ if(seen.has(w)) review.push(`<li>${entry(w)}. <span class="t">This day: ${refs(w,[i,c])}</span></li>`); else fresh.push(`<li>${entry(w)}</li>`); });
+    sections+=`<h2><a href="#b${39+i}-${c}">${a.books[i].en} ${c}</a> <small>· ${fresh.length} words</small></h2><ul>${fresh.join('')||'<li class="t">No new words used 2–6 times.</li>'}</ul>`;
+  });
+  view.innerHTML=`<div class="prep"><h1>Word prep</h1>
+  <div class="dn"><a href="#${tag(dn-1)}" aria-label="Previous day">‹</a><b>${label}</b><a href="#${tag(dn+1)}" aria-label="Next day">›</a></div>
+  <p class="sum">${chs.map(([i,c])=>PREP_AB[i]+' '+c).join(' · ')} — words used 2–6 times in the NT. Tap a reference to read the verse.</p>
+  ${sections}
+  <h2>Words you met in the past week <small>· ${review.length}</small></h2><ul>${review.join('')||'<li class="t">None.</li>'}</ul></div>`;
+  window.scrollTo(0,0);
+}
+// the verse in a pop-up, with the word underlined
+async function prepVerse(w,j){
+  const V=await getPrep(), [b,c,v,,forms]=V.w[w][3][j], i=39+b, [a,bk]=await Promise.all([getAux('nt'),getBook(i)]);
+  const row=bk.ch[String(c)].find(r=>r.v===v); if(!row) return;
+  openCard(`${top_(`${sing(bookInfo(a,i).en)} ${c}:${v}`)}<div class="rd vpop">${row.h}</div>
+  <div class="hint"><a href="#v${i}-${c}-${v}">Go to ${PREP_AB[b]} ${c}:${v} in context</a></div>`,true);
+  const want=new Set(forms.map(f=>f.normalize('NFC'))), walker=document.createTreeWalker($('card').querySelector('.vpop'),NodeFilter.SHOW_TEXT), texts=[];
+  while(walker.nextNode()) texts.push(walker.currentNode);
+  for(const node of texts){
+    const parts=node.data.split(/([\p{L}\p{M}’ʼ᾽]+)/u);
+    if(!parts.some(p=>want.has(p.normalize('NFC')))) continue;
+    node.replaceWith(...parts.map(p=>{ if(!want.has(p.normalize('NFC'))) return p; const m=document.createElement('mark'); m.textContent=p; return m; }));
+  }
+  $('card').scrollTop=0;
+}
+document.addEventListener('click',e=>{
+  const ref=e.target.closest('a[data-pv]'); if(!ref) return;
+  e.preventDefault(); prepVerse(...ref.dataset.pv.split('-').map(Number));
+});
 
 async function showChapter(i,c,vhi){
   const t=testOfBook(i);
@@ -339,7 +482,8 @@ async function showChapter(i,c,vhi){
   else if(i>0){ const p=await name(i-1); pv=`<a href="#b${i-1}-${p.n}">‹ ${p.en}</a>`; }
   if(c<n) nx=`<a href="#b${i}-${c+1}">${sing(info.en)} ${c+1} ›</a>`;
   else if(i<LAST){ const q=await name(i+1); nx=`<a href="#b${i+1}-1">${q.en} ›</a>`; }
-  view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
+  const rank=t==='nt'?await rankLine(i,c):'';
+  view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rank}${rows}<div class="pn">${pv}${nx}</div>`;
   const head=view.querySelector('h2.cn');
   if(he) hebrewChapters(i,vs).then(ch=>listenFor(head,ch)).catch(()=>{});
   else listenBoth(head,i,c);
@@ -897,6 +1041,8 @@ async function route(){
     if(m=h.match(/^lex-lxx(?:-(\d+))?$/)){ base=shown=h; return await showGreekLex(+(m[1]||0)); }
     if(m=h.match(/^lt(\d+)$/)){ if(base!=='lex'){ base='lex'; await showLex(curLex); } const t=$('lt'+m[1]); if(t) t.scrollIntoView(); return; }
     if(m=h.match(/^lex-(ot|nt)$/)){ base='lex'; shown=h; return await showLex(m[1]); }
+    if(m=h.match(/^hard(?:-(\d+)-(\d+))?$/)){ base=shown=h; return await showHard(m[1]&&+m[1],m[2]&&+m[2]); }
+    if(m=h.match(/^prep(?:-(\d{4})(\d{2})(\d{2}))?$/)){ base=shown=h; return await showPrep(m[1]&&dayNum(+m[1],+m[2],+m[3])); }
     if(h==='ot'||h==='nt'||h==='lxx'||h==='eng'){ if(base!=='toc'){ await showToc(); base='toc'; } shown=h; $('part-'+h).scrollIntoView(); return; }
     base='toc'; shown=h; return await showToc();
   }catch(err){ shown=null; view.innerHTML='<p style="text-align:center;margin-top:30vh">Could not load the text. Please check your connection and reload the page.</p>'; }
