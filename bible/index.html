@@ -159,6 +159,12 @@ h2.cn.has{display:flex;justify-content:center;align-items:center;gap:4px}
 h2.cn.has::before{content:"";width:44px;flex:none}
 .listen{flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0;color:var(--mut)}
 .listen.on{color:var(--acc)}
+h2.cn.two{gap:14px}
+h2.cn.two::before{content:none}
+h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
+.listen[data-lang]::after{content:attr(data-lang);font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em}
+.gcredit{margin:28px 0 0;text-align:center;font:12px/1.5 -apple-system,system-ui,sans-serif;color:var(--mut)}
+.gcredit a{color:inherit}
 .listen svg,#lstop svg{width:22px;height:22px}
 #lstop{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;width:48px;height:48px;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--acc);display:none;place-items:center;padding:0}
 #lstop.on{display:grid}
@@ -311,7 +317,7 @@ async function showChapter(i,c,vhi){
   view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rows}<div class="pn">${pv}${nx}</div>`;
   const head=view.querySelector('h2.cn');
   if(he) hebrewChapters(i,vs).then(ch=>listenFor(head,ch)).catch(()=>{});
-  else listenFor(head,[[i,c]]);
+  else listenBoth(head,i,c);
   const el=vhi?$(`v${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -516,15 +522,15 @@ const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const PAUSE='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.500" y="5" width="4" height="14" rx="1"/><rect x="13.500" y="5" width="4" height="14" rx="1"/></svg>';
 const OT_BOOKS='Gen,Exo,Lev,Num,Deu,Jos,Jdg,Rut,1Sa,2Sa,1Ki,2Ki,1Ch,2Ch,Ezr,Neh,Est,Job,Psa,Pro,Ecc,Sng,Isa,Jer,Lam,Ezk,Dan,Hos,Jol,Amo,Oba,Jon,Mic,Nam,Hab,Zep,Hag,Zec,Mal'.split(',');
 // books are in English order: 0-38 Old Testament, 39-65 New Testament
-const recording=([i,c])=>i>=39?`audio/${i}-${c}.m4a`
-  :`https://openbible.com/audio/bsb_frederick_surrey/BSB_${String(i+1).padStart(2,'0')}_${OT_BOOKS[i]}_${String(c).padStart(3,'0')}_FS.mp3`;
+const recording=x=>{ if(typeof x==='string') return x; const [i,c]=x; return i>=39?`audio/${i}-${c}.m4a`
+  :`https://openbible.com/audio/bsb_frederick_surrey/BSB_${String(i+1).padStart(2,'0')}_${OT_BOOKS[i]}_${String(c).padStart(3,'0')}_FS.mp3`; };
 const PLAYER=new Audio();
 let playing=null, turn=0, stopButton=null;
 const audioMode=type=>{ try{ if(navigator.audioSession) navigator.audioSession.type=type; }catch(e){} };
 function paintListen(track,on){
   track.btn.innerHTML=on?PAUSE:SPEAKER;
   track.btn.classList.toggle('on',on);
-  track.btn.setAttribute('aria-label',on?'Pause reading':'Listen to this chapter');
+  track.btn.setAttribute('aria-label',on?'Pause reading':track.lang?'Listen in '+track.lang:'Listen to this chapter');
   if(stopButton) stopButton.classList.toggle('on',on);
 }
 // Pausing remembers the place, so the next tap goes on from there
@@ -551,8 +557,8 @@ PLAYER.addEventListener('ended',()=>{
 // paused from the lock screen or by a phone call
 PLAYER.addEventListener('pause',()=>{ if(playing&&PLAYER.paused&&!PLAYER.ended) hush(); });
 PLAYER.addEventListener('error',()=>{ if(playing){ hush(); alert('The recording could not be loaded. Please check your connection and try again.'); } });
-// chapters is a list of [English book, chapter]
-function listenFor(h2,chapters){
+// chapters is a list of [English book, chapter]; lang names the button when a chapter has two
+function listenFor(h2,chapters,lang){
   if(!h2||!chapters.length) return;
   if(!stopButton){
     stopButton=document.createElement('button'); stopButton.id='lstop'; stopButton.type='button';
@@ -560,10 +566,25 @@ function listenFor(h2,chapters){
     stopButton.onclick=hush; document.body.append(stopButton);
   }
   const btn=document.createElement('button'); btn.type='button'; btn.className='listen';
-  const track={btn,chapters,part:0,time:0};
+  const track={btn,chapters,part:0,time:0,lang};
+  if(lang) btn.dataset.lang=lang;
   paintListen(track,false);
   btn.onclick=()=>playing===track?hush():listen(track);
-  h2.classList.add('has'); h2.append(btn);
+  h2.classList.add('has'); if(lang==='Greek') h2.prepend(btn); else h2.append(btn);
+}
+// The Greek New Testament read aloud by Marilyn Phemister (Westcott-Hort text), streamed from
+// the Internet Archive. (c) 2001 Marilyn Phemister, free for non-commercial use: CC BY-NC 3.0 US.
+const GREEK_FILES='Matt,Mark,Luke,John,Acts,Roma,_1Co,_2Co,Gala,Ephe,Phil,Colo,_1Th,_2Th,_1Ti,_2Ti,Titu,Phlm,Hebr,Jame,_1Pe,_2Pe,_1Jn,_2Jn,_3Jn,Jude,Reve'.split(',');
+const ONE_CHAPTER=[56,62,63,64]; // Philemon, 2 and 3 John, Jude: their files are numbered 00
+const greekRecording=(i,c)=>`https://archive.org/download/AudiogreeknewtestamentOfWescott.hort.readByMarilynPhemister/${String(i-38).padStart(2,'0')}${GREEK_FILES[i-39]}${String(ONE_CHAPTER.includes(i)?0:c).padStart(2,'0')}.mp3`;
+const GREEK_CREDIT='<p class="gcredit">Greek reading: Marilyn Phemister © 2001, Westcott–Hort text (<a href="https://creativecommons.org/licenses/by-nc/3.0/us/" target="_blank" rel="noopener">CC BY-NC 3.0</a>), from the <a href="https://archive.org/details/AudiogreeknewtestamentOfWescott.hort.readByMarilynPhemister" target="_blank" rel="noopener">Internet Archive</a></p>';
+// a Greek New Testament chapter: Greek on the left of the number, English on the right
+function listenBoth(h2,i,c){
+  if(!h2) return;
+  listenFor(h2,[greekRecording(i,c)],'Greek');
+  listenFor(h2,[[i,c]],'English');
+  h2.classList.add('two');
+  view.querySelector('.pn').insertAdjacentHTML('beforebegin',GREEK_CREDIT);
 }
 // The English chapters behind a Hebrew or Greek chapter, from how many of its verses fall in each.
 // A chapter touched by only a verse or two at its edge is left out.
