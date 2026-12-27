@@ -697,6 +697,65 @@ function settle(){
   }
   setWords(words); return words;
 }
+// The word record is shared between devices through the reading plan's sync (same passphrase).
+// The server keeps only checks and notes, so each word is a note entry named "vw_<word>".
+const SYNC_URL='https://bible-progress-sync.marklavalley.workers.dev/';
+let shareState='off', shareTimer=null, remoteWords={}, vocabTurn=0;
+// later dates win; a tap on or after the day a word was taken as known cancels that
+function joinWord(a={},b={}){
+  const w={};
+  for(const k of ['shown','tap','known']){ const d=[a[k],b[k]].filter(Boolean).sort().pop(); if(d) w[k]=d; }
+  if(w.known&&w.tap>=w.known) delete w.known;
+  if(w.known&&w.shown<=w.known) delete w.shown;
+  return w;
+}
+async function syncCall(body){
+  const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),5000);
+  try{
+    const res=await fetch(SYNC_URL,{method:body?'POST':'GET',cache:'no-store',signal:stop.signal,
+      headers:{'X-Auth-Key':localStorage.getItem('sync_passphrase'),...(body?{'Content-Type':'application/json'}:{})},
+      body:body&&JSON.stringify(body)});
+    if(!res.ok) throw new Error(res.status);
+    return await res.json();
+  }finally{ clearTimeout(timer); }
+}
+function takeRemote(state){
+  const notes=state.notes||{}, words=getWords();
+  for(const [k,e] of Object.entries(notes)){
+    if(/^\d+$/.test(k)){   // a day's note, saved the way the reading plan saves it
+      if(e.t>(+localStorage.getItem('nt_'+k)||0)){
+        if(e.v) localStorage.setItem('n_'+k,e.v); else localStorage.removeItem('n_'+k);
+        localStorage.setItem('nt_'+k,String(e.t));
+      }
+    }else if(k.startsWith('vw_')){
+      try{ const l=k.slice(3); remoteWords[l]={...JSON.parse(e.v),t:e.t}; words[l]=joinWord(words[l],remoteWords[l]); }catch(err){}
+    }
+  }
+  setWords(words);
+}
+async function pullWords(){
+  if(!localStorage.getItem('sync_passphrase')){ shareState='off'; return; }
+  try{ takeRemote(await syncCall()); shareState='ok'; }
+  catch(e){ shareState=e.message==='401'?'key':'offline'; }
+}
+async function pushWords(){
+  if(shareState!=='ok') return;
+  const notes={};
+  for(const [l,w] of Object.entries(getWords())){
+    const there=remoteWords[l], joined=joinWord(w,there);
+    if(there&&['shown','tap','known'].every(k=>joined[k]===there[k])) continue;
+    notes['vw_'+l]={v:JSON.stringify(joined),t:Math.max(Date.now(),(there?.t||0)+1)};
+  }
+  if(!Object.keys(notes).length) return;
+  try{ takeRemote(await syncCall({notes})); }catch(e){ shareState='offline'; }
+}
+const shareText=()=>({
+  ok:'What you know is shared with your other devices.',
+  off:'Not shared with your other devices: sync is off here. Turn it on with “Sync setup” on your reading plan.',
+  key:'Not shared: the sync passphrase was not accepted. Enter it again with “Sync setup” on your reading plan.',
+  offline:'Your other devices could not be reached just now. This will be shared next time.'
+})[shareState];
+function showShare(){ const p=$('share'); if(p) p.textContent=shareText(); }
 function markShown(list){
   const words=getWords(), now=today();
   for(const x of list){ if(x.mine) continue; const w=words[x.l]||(words[x.l]={}); w.shown=w.shown||now; }
@@ -705,6 +764,7 @@ function markShown(list){
 function markTapped(lemma){
   const words=getWords(), w=words[lemma]||(words[lemma]={});
   w.tap=today(); delete w.known; setWords(words);
+  clearTimeout(shareTimer); shareTimer=setTimeout(()=>pushWords().then(showShare),800);
 }
 // noted words first (the latest noted if there are more than fit), then ones tapped lately, then the hardest
 function chooseWords(chapter,noted,words){
@@ -746,7 +806,9 @@ function vocabRefs(w,k){
     +(w.r.length===1&&w.n>1?`<span>${w.n} times, all in this verse</span>`:'');
 }
 async function showVocab(i,c){
-  const [a,b,all]=await Promise.all([getAux('nt'),getBook(i),getVocab(i)]);
+  const turn=++vocabTurn, at=location.hash;
+  const [a,b,all]=await Promise.all([getAux('nt'),getBook(i),getVocab(i),pullWords()]);
+  if(turn!==vocabTurn||location.hash!==at) return;   // moved on while waiting
   const info=bookInfo(a,i); c=Math.max(1,Math.min(info.n,c)); curB=i; curC=c; curLex='nt'; septuagintPage(null);
   const name=`${sing(info.en)} ${c}`;
   const mine=await notedInChapter(i,c).catch(()=>null);
@@ -754,10 +816,11 @@ async function showVocab(i,c){
   for(const w of noted) w.mine=true;
   vocabList=chooseWords(chapter,noted,words);
   markShown(vocabList);
+  pushWords().then(showShare);
   const starred=vocabList.filter(w=>w.mine).length;
   const dropped=chapter.filter(w=>words[w.l]?.known&&!noted.some(x=>x.l===w.l)).map(w=>w.l);
   const status=!mine?'Your notes could not be checked just now. Please reload the page.'
-    :!mine.noted.size?'No Greek words found in your reading plan notes from the last 30 days on this device.'
+    :!mine.noted.size?`No Greek words found in your reading plan notes from the last 30 days${shareState==='ok'?'':' on this device'}.`
     :`Greek words in your notes from the last 30 days: ${mine.noted.size}. On this list: ${starred}${starred?', marked ★':''}.`;
   $('where').innerHTML=`${name}<small>Vocabulary</small>`;
   $('lexl').setAttribute('href','#lex-nt');
@@ -765,6 +828,7 @@ async function showVocab(i,c){
   view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
   <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you don’t tap today is taken as known.</p>
   <p class="vnote">${status}</p>
+  <p class="vnote" id="share">${shareText()}</p>
   ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi><button type="button" class="bulb" aria-label="Meaning" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="glass" d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.4 1.3 2.4h5c.2-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/><path d="M9.7 19h4.6M10.7 21.5h2.6"/></svg></button><span class="vmean" hidden>${w.g} </span> <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
   ${dropped.length?`<p class="known">Taken as known (tap one to bring it back):<br>${dropped.map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}
   ${mine&&mine.unknown.length?`<p class="vnote">In your notes but not matched to a New Testament word: <bdi>${mine.unknown.map(esc).join(', ')}</bdi></p>`:''}</div>`;
