@@ -182,6 +182,9 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .vrefs details[open]{flex-basis:100%}
 .vn2{color:var(--mut);font-size:12px;white-space:nowrap}
 .vw.mine .vn2{color:var(--acc)}
+.know{float:right;margin:0 0 4px 10px;padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:none;font:600 12px/1.5 -apple-system,system-ui,sans-serif;color:var(--mut);cursor:pointer}
+.known{color:var(--mut);font-size:13px;text-align:center;margin-top:18px}
+.known button{margin:3px 4px;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font:16px Cardo,serif;color:var(--mut);cursor:pointer}
 #card .rd .vred{font:inherit;color:light-dark(#c62828,#ff6b61);font-weight:700;padding:0;border:0;background:none;cursor:pointer}
 #card .vgl{font:20px/1.4 Cardo,serif;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .listen svg,#lstop svg{width:22px;height:22px}
@@ -659,29 +662,51 @@ function notedGreek(){
   try{
     for(let i=0;i<localStorage.length;i++){
       const m=localStorage.key(i).match(/^n_(\d+)$/); if(!m) continue;
-      if((+localStorage.getItem('nt_'+m[1])||Date.parse(PLAN_FIRST)+m[1]*864e5)<since) continue;
+      const written=+localStorage.getItem('nt_'+m[1])||Date.parse(PLAN_FIRST)+m[1]*864e5;
+      if(written<since) continue;
       const text=localStorage.getItem('n_'+m[1]).replace(/[\u2061-\u2064]/g,'');   // bold and italic marks
-      for(const w of text.match(/[\p{Script=Greek}\p{M}]+/gu)||[]) if(bareGreek(w).length>1) found.set(bareGreek(w),w);
+      for(const w of text.match(/[\p{Script=Greek}\p{M}]+/gu)||[]) if(bareGreek(w).length>1){
+        const x=found.get(bareGreek(w))||{typed:w,days:[],t:0};
+        x.days.push(m[1]); x.t=Math.max(x.t,written); found.set(bareGreek(w),x);
+      }
     }
   }catch(e){}
   return found;
+}
+const LIST_SIZE=10;
+// Words marked "I know it", kept on this device: {word: the notes that already mentioned it then}.
+// Writing the word in another day's note brings it back.
+const getKnown=()=>{ try{ return JSON.parse(localStorage.getItem('vocab_known'))||{}; }catch(e){ return {}; } };
+const setKnown=k=>{ try{ localStorage.setItem('vocab_known',JSON.stringify(k)); }catch(e){} };
+const isKnown=(known,w)=>known[w.l]!==undefined&&!(w.days||[]).some(d=>!known[w.l].includes(d));
+// noted words first (the latest noted if there are more than fit), then the hardest of the rest
+function chooseWords(chapter,noted,known){
+  const mine=noted.filter(w=>!isKnown(known,w)).sort((x,y)=>y.t-x.t).slice(0,LIST_SIZE);
+  const taken=new Set(noted.map(w=>w.l));
+  const rest=chapter.filter(w=>!taken.has(w.l)&&known[w.l]===undefined)
+    .sort((x,y)=>(x.e||0)-(y.e||0)||x.n-y.n||x.v-y.v).slice(0,LIST_SIZE-mine.length);
+  return [...mine,...rest].sort((x,y)=>x.v-y.v);
 }
 let wordIndex=null; const occFiles={};
 // The noted words that occur in this chapter, and any note words that match nothing
 async function notedInChapter(i,c){
   const noted=notedGreek(), here=[], unknown=[];
   if(!noted.size) return {noted,here,unknown};
-  const W=wordIndex||(wordIndex=await getJSON('data/vocab/words.json')), ids=new Set();
-  for(const [key,typed] of noted){
-    const hit=W.forms[key];
-    if(hit===undefined) unknown.push(typed); else [].concat(hit).forEach(k=>{ if(k>=0) ids.add(k); });
+  const W=wordIndex||(wordIndex=await getJSON('data/vocab/words.json')), ids=new Map();
+  for(const [key,note] of noted){
+    // lexicons may give -ω for a verb the New Testament has only as -ομαι, and -ια is easily typed for -εια
+    const hit=W.forms[key]??W.forms[key.replace(/ω$/,'ομαι')]??W.forms[key.replace(/ομαι$/,'ω')]??W.forms[key.replace(/ια$/,'εια')];
+    if(hit===undefined) unknown.push(note.typed); else [].concat(hit).forEach(k=>{
+      if(k<0) return;
+      const x=ids.get(k)||{days:[],t:0}; x.days.push(...note.days); x.t=Math.max(x.t,note.t); ids.set(k,x);
+    });
   }
-  await Promise.all([...ids].filter(k=>!LEFT_OFF.has(bareGreek(W.w[k][0]))).map(async k=>{
+  await Promise.all([...ids.keys()].filter(k=>!LEFT_OFF.has(bareGreek(W.w[k][0]))).map(async k=>{
     const n=Math.floor(k/100), file=occFiles[n]||(occFiles[n]=await getJSON(`data/vocab/occ/${n}.json`)), all=file[k];
     const first=all.find(o=>o[0]===i&&o[1]===c); if(!first) return;
     let previous=null;
     const r=all.map(([b,ch,v,forms])=>{ const label=b===previous?`${ch}:${v}`:`${W.books[b]} ${ch}:${v}`; previous=b; return [b,ch,v,label,forms]; });
-    here.push({l:W.w[k][0],g:W.w[k][1],n:W.w[k][2],v:first[2],r,mine:true});
+    here.push({l:W.w[k][0],g:W.w[k][1],n:W.w[k][2],v:first[2],r,...ids.get(k)});
   }));
   return {noted,here,unknown};
 }
@@ -698,26 +723,34 @@ async function showVocab(i,c){
   const info=bookInfo(a,i); c=Math.max(1,Math.min(info.n,c)); curB=i; curC=c; curLex='nt'; septuagintPage(null);
   const name=`${sing(info.en)} ${c}`;
   const mine=await notedInChapter(i,c).catch(()=>null);
-  vocabList=(all[String(c)]||[]).map(w=>({...w}));
-  for(const w of mine?mine.here:[]){
-    const same=vocabList.find(x=>x.l===w.l);
-    if(same) same.mine=true; else vocabList.push(w);
-  }
-  vocabList.sort((x,y)=>x.v-y.v);
+  const chapter=all[String(c)]||[], noted=mine?mine.here:[], known=getKnown();
+  for(const w of noted) w.mine=true;
+  vocabList=chooseWords(chapter,noted,known);
   const starred=vocabList.filter(w=>w.mine).length;
+  const dropped=[...new Set([...noted.filter(w=>isKnown(known,w)),...chapter.filter(w=>known[w.l]!==undefined&&!noted.some(x=>x.l===w.l))].map(w=>w.l))];
   const status=!mine?'Your notes could not be checked just now. Please reload the page.'
     :!mine.noted.size?'No Greek words found in your reading plan notes from the last 30 days on this device.'
-    :`Greek words in your notes from the last 30 days: ${mine.noted.size}. In this chapter: ${starred}${starred?', marked ★':''}.`;
+    :`Greek words in your notes from the last 30 days: ${mine.noted.size}. On this list: ${starred}${starred?', marked ★':''}.`;
   $('where').innerHTML=`${name}<small>Vocabulary</small>`;
   $('lexl').setAttribute('href','#lex-nt');
   document.title=`${name} vocabulary`;
   view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
-  <p class="vnote">Words used 2 to 5 times in the New Testament, and words from your notes. Tap a reference to see the word in its verse.</p>
+  <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. Tap a reference to see the word in its verse.</p>
   <p class="vnote">${status}</p>
-  ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi> — ${w.g} <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
+  ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><button type="button" class="know" data-know="${k}">I know it</button><bdi class="gk">${w.l}</bdi> — ${w.g} <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
+  ${dropped.length?`<p class="known">Left off because you know them (tap one to bring it back):<br>${dropped.map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}
   ${mine&&mine.unknown.length?`<p class="vnote">In your notes but not matched to a New Testament word: <bdi>${mine.unknown.map(esc).join(', ')}</bdi></p>`:''}</div>`;
   window.scrollTo(0,0);
 }
+// "I know it" and its undo redraw the list where it is
+document.addEventListener('click',async e=>{
+  const yes=e.target.closest('button[data-know]'), no=e.target.closest('button[data-unknow]');
+  if(!yes&&!no) return;
+  const known=getKnown();
+  if(yes){ const w=vocabList[+yes.dataset.know]; known[w.l]=w.days||[]; } else delete known[no.dataset.unknow];
+  setKnown(known);
+  const y=scrollY; await showVocab(curB,curC); scrollTo(0,y);
+});
 // The verse as the chapter page shows it, with every form of the word made red and tappable
 async function showVocabVerse(k,j){
   const w=vocabList[k]; if(!w) return;
