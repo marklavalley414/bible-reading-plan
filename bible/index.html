@@ -178,6 +178,10 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .vrefs{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;font-size:14px}
 .vrefs a{display:inline-block;padding:5px 0;white-space:nowrap}
 .vrefs span{color:var(--mut);font-size:13px}
+.vrefs summary{color:var(--mut);font-size:13px;cursor:pointer;padding:5px 0}
+.vrefs details[open]{flex-basis:100%}
+.vn2{color:var(--mut);font-size:12px;white-space:nowrap}
+.vw.mine .vn2{color:var(--acc)}
 #card .rd .vred{font:inherit;color:light-dark(#c62828,#ff6b61);font-weight:700;padding:0;border:0;background:none;cursor:pointer}
 #card .vgl{font:20px/1.4 Cardo,serif;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .listen svg,#lstop svg{width:22px;height:22px}
@@ -644,18 +648,74 @@ const vocabData={};
 let vocabList=[];
 const getVocab=async i=>vocabData[i]||(vocabData[i]=await getJSON(`data/vocab/b${i}.json`));
 // the same reduction of a word to its bare letters as vocab_build.py
-const bareGreek=w=>w.normalize('NFD').replace(/[^\p{L}]|[\u02BC\u1FBD]/gu,'').toLowerCase();
+const bareGreek=w=>w.normalize('NFD').replace(/[^\p{L}]|[\u02BC\u1FBD]/gu,'').toLowerCase().replace(/ς/g,'σ');
+// The Greek words written in the reading plan's notes during the last 30 days, on this device.
+// Notes are saved as n_{day} with the time last edited as nt_{day}; day 0 is the plan's first day.
+const NOTE_DAYS=30, PLAN_FIRST='2026-02-23';
+// words the reader has said to leave off, even when a note mentions them (bare letters)
+const LEFT_OFF=new Set(['ιματιον']);
+function notedGreek(){
+  const since=Date.now()-NOTE_DAYS*864e5, found=new Map();
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const m=localStorage.key(i).match(/^n_(\d+)$/); if(!m) continue;
+      if((+localStorage.getItem('nt_'+m[1])||Date.parse(PLAN_FIRST)+m[1]*864e5)<since) continue;
+      const text=localStorage.getItem('n_'+m[1]).replace(/[\u2061-\u2064]/g,'');   // bold and italic marks
+      for(const w of text.match(/[\p{Script=Greek}\p{M}]+/gu)||[]) if(bareGreek(w).length>1) found.set(bareGreek(w),w);
+    }
+  }catch(e){}
+  return found;
+}
+let wordIndex=null; const occFiles={};
+// The noted words that occur in this chapter, and any note words that match nothing
+async function notedInChapter(i,c){
+  const noted=notedGreek(), here=[], unknown=[];
+  if(!noted.size) return {noted,here,unknown};
+  const W=wordIndex||(wordIndex=await getJSON('data/vocab/words.json')), ids=new Set();
+  for(const [key,typed] of noted){
+    const hit=W.forms[key];
+    if(hit===undefined) unknown.push(typed); else [].concat(hit).forEach(k=>{ if(k>=0) ids.add(k); });
+  }
+  await Promise.all([...ids].filter(k=>!LEFT_OFF.has(bareGreek(W.w[k][0]))).map(async k=>{
+    const n=Math.floor(k/100), file=occFiles[n]||(occFiles[n]=await getJSON(`data/vocab/occ/${n}.json`)), all=file[k];
+    const first=all.find(o=>o[0]===i&&o[1]===c); if(!first) return;
+    let previous=null;
+    const r=all.map(([b,ch,v,forms])=>{ const label=b===previous?`${ch}:${v}`:`${W.books[b]} ${ch}:${v}`; previous=b; return [b,ch,v,label,forms]; });
+    here.push({l:W.w[k][0],g:W.w[k][1],n:W.w[k][2],v:first[2],r,mine:true});
+  }));
+  return {noted,here,unknown};
+}
+const SHOWN_REFS=12;
+function vocabRefs(w,k){
+  const link=(r,j)=>`<a href="#" data-vr="${k}-${j}">${r[3]}</a>`;
+  const rest=w.r.length-SHOWN_REFS;
+  return w.r.slice(0,SHOWN_REFS).map(link).join('')
+    +(rest>0?`<details><summary>${rest} more</summary><div class="vrefs">${w.r.slice(SHOWN_REFS).map((r,j)=>link(r,j+SHOWN_REFS)).join('')}</div></details>`:'')
+    +(w.r.length===1&&w.n>1?`<span>${w.n} times, all in this verse</span>`:'');
+}
 async function showVocab(i,c){
   const [a,b,all]=await Promise.all([getAux('nt'),getBook(i),getVocab(i)]);
   const info=bookInfo(a,i); c=Math.max(1,Math.min(info.n,c)); curB=i; curC=c; curLex='nt'; septuagintPage(null);
   const name=`${sing(info.en)} ${c}`;
-  vocabList=all[String(c)]||[];
+  const mine=await notedInChapter(i,c).catch(()=>null);
+  vocabList=(all[String(c)]||[]).map(w=>({...w}));
+  for(const w of mine?mine.here:[]){
+    const same=vocabList.find(x=>x.l===w.l);
+    if(same) same.mine=true; else vocabList.push(w);
+  }
+  vocabList.sort((x,y)=>x.v-y.v);
+  const starred=vocabList.filter(w=>w.mine).length;
+  const status=!mine?'Your notes could not be checked just now. Please reload the page.'
+    :!mine.noted.size?'No Greek words found in your reading plan notes from the last 30 days on this device.'
+    :`Greek words in your notes from the last 30 days: ${mine.noted.size}. In this chapter: ${starred}${starred?', marked ★':''}.`;
   $('where').innerHTML=`${name}<small>Vocabulary</small>`;
   $('lexl').setAttribute('href','#lex-nt');
   document.title=`${name} vocabulary`;
   view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
-  <p class="vnote">Words used 10 times or fewer in the New Testament. Tap a reference to see the word in its verse.</p>
-  ${vocabList.map((w,k)=>`<div class="vw"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi> — ${w.g}<div class="vrefs">${w.r.map((r,j)=>`<a href="#" data-vr="${k}-${j}">${r[3]}</a>`).join('')}${w.r.length===1?'<span>only here</span>':''}</div></div></div>`).join('')||'<p class="vnote">This chapter has no words that rare.</p>'}</div>`;
+  <p class="vnote">Words used 2 to 5 times in the New Testament, and words from your notes. Tap a reference to see the word in its verse.</p>
+  <p class="vnote">${status}</p>
+  ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi> — ${w.g} <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
+  ${mine&&mine.unknown.length?`<p class="vnote">In your notes but not matched to a New Testament word: <bdi>${mine.unknown.map(esc).join(', ')}</bdi></p>`:''}</div>`;
   window.scrollTo(0,0);
 }
 // The verse as the chapter page shows it, with every form of the word made red and tappable
