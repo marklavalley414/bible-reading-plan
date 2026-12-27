@@ -165,6 +165,21 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .listen[data-lang]::after{content:attr(data-lang);font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em}
 .gcredit{margin:28px 0 0;text-align:center;font:12px/1.5 -apple-system,system-ui,sans-serif;color:var(--mut)}
 .gcredit a{color:inherit}
+.vocab,.vgap{flex:none;width:56px;height:52px}
+.vocab{display:grid;place-items:center;align-content:center;row-gap:3px;color:var(--mut);text-decoration:none}
+.vocab svg{width:22px;height:22px}
+.vocab span{font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em}
+.voc{max-width:36em;margin:0 auto}
+.vback{margin:6px 0 0}
+.vnote{color:var(--mut);font-size:13px;text-align:center}
+.vw{display:grid;grid-template-columns:2rem minmax(0,1fr);padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.5}
+.vv{font:700 15px/1.7 Cardo,serif;color:var(--mut)}
+.vw .gk{font-size:20px}
+.vrefs{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;font-size:14px}
+.vrefs a{display:inline-block;padding:5px 0;white-space:nowrap}
+.vrefs span{color:var(--mut);font-size:13px}
+#card .rd .vred{font:inherit;color:light-dark(#c62828,#ff6b61);font-weight:700;padding:0;border:0;background:none;cursor:pointer}
+#card .vgl{font:20px/1.4 Cardo,serif;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .listen svg,#lstop svg{width:22px;height:22px}
 #lstop{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;width:48px;height:48px;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--acc);display:none;place-items:center;padding:0}
 #lstop.on{display:grid}
@@ -584,6 +599,9 @@ function listenBoth(h2,i,c){
   listenFor(h2,[greekRecording(i,c)],'Greek');
   listenFor(h2,[[i,c]],'English');
   h2.classList.add('two');
+  // Vocab goes left of the Greek button; the empty box on the right keeps the number centred
+  h2.insertAdjacentHTML('afterbegin',`<a class="vocab" href="#voc${i}-${c}" aria-label="Vocabulary for this chapter">${LIST}<span>Vocab</span></a>`);
+  h2.insertAdjacentHTML('beforeend','<span class="vgap"></span>');
   view.querySelector('.pn').insertAdjacentHTML('beforebegin',GREEK_CREDIT);
 }
 // The English chapters behind a Hebrew or Greek chapter, from how many of its verses fall in each.
@@ -620,6 +638,53 @@ addEventListener('pagehide',hush);
 // leaving the chapter stops the reading
 new MutationObserver(()=>{ if(playing&&!playing.btn.isConnected) hush(); }).observe(view,{childList:true});
 
+// Vocab: the less common words of one Greek New Testament chapter, with the other places each is used
+const LIST='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>';
+const vocabData={};
+let vocabList=[];
+const getVocab=async i=>vocabData[i]||(vocabData[i]=await getJSON(`data/vocab/b${i}.json`));
+// the same reduction of a word to its bare letters as vocab_build.py
+const bareGreek=w=>w.normalize('NFD').replace(/[^\p{L}]|[\u02BC\u1FBD]/gu,'').toLowerCase();
+async function showVocab(i,c){
+  const [a,b,all]=await Promise.all([getAux('nt'),getBook(i),getVocab(i)]);
+  const info=bookInfo(a,i); c=Math.max(1,Math.min(info.n,c)); curB=i; curC=c; curLex='nt'; septuagintPage(null);
+  const name=`${sing(info.en)} ${c}`;
+  vocabList=all[String(c)]||[];
+  $('where').innerHTML=`${name}<small>Vocabulary</small>`;
+  $('lexl').setAttribute('href','#lex-nt');
+  document.title=`${name} vocabulary`;
+  view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
+  <p class="vnote">Words used 10 times or fewer in the New Testament. Tap a reference to see the word in its verse.</p>
+  ${vocabList.map((w,k)=>`<div class="vw"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi> — ${w.g}<div class="vrefs">${w.r.map((r,j)=>`<a href="#" data-vr="${k}-${j}">${r[3]}</a>`).join('')}${w.r.length===1?'<span>only here</span>':''}</div></div></div>`).join('')||'<p class="vnote">This chapter has no words that rare.</p>'}</div>`;
+  window.scrollTo(0,0);
+}
+// The verse as the chapter page shows it, with every form of the word made red and tappable
+async function showVocabVerse(k,j){
+  const w=vocabList[k]; if(!w) return;
+  const [b,c,v,,forms]=w.r[j], [a,bk]=await Promise.all([getAux('nt'),getBook(b)]);
+  const row=bk.ch[String(c)].find(r=>r.v===v), want=new Set(forms), box=document.createElement('div');
+  box.innerHTML=row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'');
+  const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT), texts=[];
+  while(walker.nextNode()) texts.push(walker.currentNode);
+  for(const node of texts){
+    const parts=node.data.split(/([\p{L}\p{M}]+)/u);
+    if(!parts.some((p,n)=>n%2&&want.has(bareGreek(p)))) continue;
+    node.replaceWith(...parts.map((p,n)=>{
+      if(!(n%2&&want.has(bareGreek(p)))) return p;
+      const red=document.createElement('button'); red.type='button'; red.className='vred'; red.textContent=p; return red;
+    }));
+  }
+  openCard(`${top_(`${sing(bookInfo(a,b).en)} ${c}:${v}`)}<div class="rd">${box.innerHTML}</div>
+  <div class="vgl" hidden><bdi class="gk">${w.l}</bdi> — ${w.g}</div>
+  <div class="hint">Tap the red word for its meaning.</div>`,true);
+  $('card').scrollTop=0;
+}
+document.addEventListener('click',e=>{
+  const ref=e.target.closest('a[data-vr]');
+  if(ref){ e.preventDefault(); showVocabVerse(...ref.dataset.vr.split('-').map(Number)); return; }
+  if(e.target.closest('button.vred')){ const g=$('card').querySelector('.vgl'); if(g) g.hidden=false; }
+});
+
 let base=null, shown=null;
 async function route(){
   const h=location.hash.slice(1); let m;
@@ -632,6 +697,7 @@ async function route(){
       return showLexCard(id);
     }
     closeCard();
+    if(m=h.match(/^voc(\d+)-(\d+)$/)){ base=shown=h; return await showVocab(+m[1],+m[2]); }
     if(m=h.match(/^b(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2]); }
     if(m=h.match(/^v(\d+)-(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2],+m[3]); }
     if(m=h.match(/^s(\d+)-(\d+)(?:-(\d+))?$/)){ base=shown=h; return await showLxx(+m[1],+m[2],m[3]==null?null:+m[3]); }
@@ -661,6 +727,11 @@ async function step(d){
   }
   if(curB==null) return;
   const info=bookInfo(await getAux(testOfBook(curB)),curB), c=curC+d;
+  if(h.startsWith('voc')){
+    if(c>=1&&c<=info.n){ location.hash=`voc${curB}-${c}`; return; }
+    const q=curB+d; if(q<39||q>LAST) return;
+    location.hash=`voc${q}-${d>0?1:bookInfo(await getAux('nt'),q).n}`; return;
+  }
   if(c>=1&&c<=info.n){ location.hash=`b${curB}-${c}`; return; }
   const j=curB+d; if(j<0||j>LAST) return;
   location.hash=`b${j}-${d>0?1:bookInfo(await getAux(testOfBook(j)),j).n}`;
