@@ -85,6 +85,14 @@ h2.cn.en{font-size:24px}
 .prep li .t{color:var(--mut)}
 #card .vpop mark{background:none;color:var(--acc);text-decoration:underline;text-underline-offset:4px}
 #card .vpop sup,#card .vpop .fm,#card .vpop .na{display:none}
+.ilbar{text-align:center;margin:-2px 0 14px}
+.ilbar button{padding:6px 18px;border:1px solid var(--line);border-radius:999px;font-size:15px}
+.ilbar button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.ilbar p{font-size:13px;color:var(--mut);margin:8px auto 0;max-width:46ch;line-height:1.45}
+.vt.il{line-height:1.5}
+.vt.il .ilg{display:inline-block;white-space:nowrap;vertical-align:top;margin:0 .2em .4em}
+.vt.il .w[data-il],.vt.il .gw{display:inline-block;text-align:center;vertical-align:top;padding:0 .08em}
+.vt.il [data-il]::after{content:attr(data-il);display:block;direction:ltr;unicode-bidi:isolate;font:400 13px/1.25 "Instrument Sans",sans-serif;color:var(--mut);max-width:9.5em;margin:0 auto}
 .rank{text-align:center;margin:-4px 0 14px;font-style:italic;font-size:14px;line-height:1.4}
 .rank a{color:var(--mut);border-bottom:1px dotted currentColor}
 .rank a:hover{text-decoration:none}
@@ -494,6 +502,84 @@ document.addEventListener('click',e=>{
   e.preventDefault(); prepVerse(...ref.dataset.pv.split('-').map(Number));
 });
 
+// Interlinear: the Berean tables' English under each Hebrew word (OT) and Greek word (NT)
+const ilBooks={};
+const getIl=async i=>ilBooks[i]||(ilBooks[i]=await fetch('data/il'+i+'.json').then(r=>{ if(!r.ok) throw 0; return r.json(); }));
+const ilKey=i=>i<39?'bible-il':'bible-il-nt';   // Hebrew and Greek are switched separately
+// the Greek text is not marked up word by word, so mark each word while the English is showing
+function ilWords(vt){
+  const walk=document.createTreeWalker(vt,NodeFilter.SHOW_TEXT), texts=[];
+  while(walk.nextNode()) if(!walk.currentNode.parentElement.closest('sup,button,.vn')) texts.push(walk.currentNode);
+  texts.forEach(t=>{
+    const parts=t.data.split(/([\p{Ps}\p{Pi}]*[\p{L}\p{M}’ʼ᾽]+)/u);
+    if(parts.length<2) return;
+    t.replaceWith(...parts.map((p,k)=>{
+      if(!(k%2)) return p;
+      const s=document.createElement('span'); s.className='gw'; s.textContent=p; return s;
+    }).filter(Boolean));
+  });
+}
+// a comma, period or Hebrew hyphen belongs inside its word's box, or the wider English pushes it away
+function ilPunct(vt,sel){
+  const walk=document.createTreeWalker(vt,NodeFilter.SHOW_TEXT), texts=[];
+  while(walk.nextNode()) texts.push(walk.currentNode);
+  let word=null;
+  texts.forEach(t=>{
+    const own=t.parentElement.closest(sel);
+    if(own){ word=own; return; }
+    if(t.parentElement.closest('sup,button,.vn')) return;
+    const m=word&&t.data.match(/^[^\s\p{L}\p{M}\p{Ps}\p{Pi}’ʼ᾽]+/u);
+    if(m){ word.append(m[0]); t.data=t.data.slice(m[0].length); }
+    if(/\s/.test(t.data)) word=null;
+  });
+}
+// keeps a word and its footnote marks together on one line
+function ilGroup(box){
+  [...box.childNodes].forEach(n=>{ if(n.nodeType===3) n.replaceWith(...n.data.split(/(\s+)/).filter(Boolean)); });
+  let run=[];
+  const wrap=()=>{
+    if(run.some(n=>n.nodeType===1&&(n.matches('.w,.gw')||n.querySelector('.w,.gw')))){ const g=document.createElement('span'); g.className='ilg'; run[0].before(g); g.append(...run); }
+    run=[];
+  };
+  [...box.childNodes].forEach(n=>{
+    if((n.nodeType===3&&!n.data.trim())||n.nodeName==='BUTTON'||(n.classList&&n.classList.contains('vn'))) wrap();
+    else if(n.nodeType===1&&/\s/.test(n.textContent)){ wrap(); ilGroup(n); }   // a quotation of several words
+    else run.push(n);
+  });
+  wrap();
+}
+const ilPlain=new WeakMap();   // each verse as it was, to put back when switched off
+function ilVerse(vt,he,g){
+  if(ilPlain.has(vt)){ vt.innerHTML=ilPlain.get(vt); ilPlain.delete(vt); }
+  vt.classList.toggle('il',!!g);
+  if(!g) return;
+  ilPlain.set(vt,vt.innerHTML);
+  if(!he) ilWords(vt);
+  const sel=he?'.w[data-w]':'.gw';
+  ilPunct(vt,sel);
+  vt.querySelectorAll(sel).forEach((w,j)=>{ w.dataset.il=g[j]||''; });
+  ilGroup(vt);
+}
+async function interlinear(i,c,on){
+  const btn=$('ilb'); if(!btn) return;
+  const note=btn.nextElementSibling;
+  let il={};
+  if(on){
+    try{ il=(await getIl(i))[c]||{}; }
+    catch(e){ note.hidden=false; note.textContent='Could not load the English. Please check your connection and try again.'; return; }
+  }
+  if(btn!==$('ilb')) return;   // moved to another chapter while loading
+  btn.setAttribute('aria-pressed',on);
+  note.hidden=!on;
+  note.textContent='… the English is with a neighboring word · – '+(i<39?'marks the object, ':'')+'not translated · [ ] added for English';
+  view.querySelectorAll('.vr').forEach(row=>ilVerse(row.querySelector('.vt'),i<39,on?il[row.id.split('-')[2]]||[]:null));
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('#ilb'); if(!btn) return;
+  const on=btn.getAttribute('aria-pressed')!=='true';
+  save(ilKey(curB),on?'1':''); interlinear(curB,curC,on);
+});
+
 async function showChapter(i,c,vhi){
   const t=testOfBook(i);
   const [a,b]=await Promise.all([getAux(t),getBook(i)]);
@@ -516,10 +602,11 @@ async function showChapter(i,c,vhi){
   if(c<n) nx=`<a href="#b${i}-${c+1}">${sing(info.en)} ${c+1} ›</a>`;
   else if(i<LAST){ const q=await name(i+1); nx=`<a href="#b${i+1}-1">${q.en} ›</a>`; }
   const rank=t==='nt'?await rankLine(i,c):'';
-  view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rank}${rows}<div class="pn">${pv}${nx}</div>`;
+  view.innerHTML=`${c===1?`<div class="title"><h1>${esc(b.t)}</h1><p>${info.en}</p></div>`:''}${n>30?`<details class="allch"><summary>All ${n} chapters</summary><div class="chs">${chips(i,n,c)}</div></details>`:`<div class="chs">${chips(i,n,c)}</div>`}<h2 class="cn">${c}</h2>${rank}<div class="ilbar"><button type="button" id="ilb" aria-pressed="false">Interlinear</button><p hidden></p></div>${rows}<div class="pn">${pv}${nx}</div>`;
   const head=view.querySelector('h2.cn');
   if(he) hebrewChapters(i,vs).then(ch=>listenFor(head,ch)).catch(()=>{});
   else listenBoth(head,i,c);
+  if(load(ilKey(i))){ await interlinear(i,c,true); if(curB!==i||curC!==c) return; }
   const el=vhi?$(`v${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
