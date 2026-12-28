@@ -363,6 +363,8 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .hear.on,.hear.on:hover{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
   .hear-credit{margin:-2px 0 8px;font-size:11px;line-height:1.35;text-align:center;color:var(--mut)}
   .hear-credit a{color:inherit}
+  .hear-next{margin:2px 0 6px;font-size:15px;line-height:1.4;color:var(--mut)}
+  .hear-next .ch-link{color:var(--acc);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -807,9 +809,18 @@ function hearFace(i,lang){
   return `${mine&&!PLAYER.paused?'❚❚':'▶'} ${name}<small>${where}</small>`;
 }
 const hearOn=(i,lang)=>!!heard&&heard.day===i&&heard.lang===lang&&!PLAYER.paused;
+function nextGreek(i){
+  const next=PLAN[i+1];
+  return next?[2,4,6,8].map(k=>{
+    const name=next.readings[k], m=name.match(/^(.+) (\d+)$/), book=m?NT_BOOKS.indexOf(m[1]):-1;
+    return book<0?null:{name,book:39+book,ch:+m[2]};
+  }).filter(Boolean):[];
+}
 function hearRow(i){
+  const chapters=nextGreek(i);
+  if(!chapters.length) return '';
   const buttons=Object.keys(HEAR_LANGS).map(lang=>`<button type="button" class="hear${hearOn(i,lang)?' on':''}" data-day="${i}" data-lang="${lang}">${hearFace(i,lang)}</button>`).join('');
-  return `<div class="hear-row">${buttons}</div>`;
+  return `<p class="hear-next">Next day’s Greek NT: ${chapters.map(x=>chapterLink(x.name)).join(' · ')}</p><div class="hear-row">${buttons}</div>`;
 }
 // what the lock screen and headphones show and control
 const MS=navigator.mediaSession;
@@ -848,10 +859,7 @@ function hear(i,lang){
     return;
   }
   if(heard){ heard.time=PLAYER.currentTime||heard.time; hearPlaces[heard.day+heard.lang]=heard; }
-  const list=[...document.querySelectorAll(`#day-${i} .reading-item.grk a.ch-link`)].map(a=>{
-    const m=a.getAttribute('href').match(/#b(\d+)-(\d+)$/);
-    return m&&{name:a.textContent,src:hearSrc[lang](+m[1],+m[2])};
-  }).filter(Boolean);
+  const list=nextGreek(i).map(x=>({name:x.name,src:hearSrc[lang](x.book,x.ch)}));
   if(!list.length) return;
   heard=hearPlaces[i+lang]||{day:i,lang,list,at:0,time:0};
   playHear();
