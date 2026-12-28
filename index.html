@@ -386,6 +386,15 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .rec-status:empty{display:none}
   #speed{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(0,0,0,.6);padding:calc(10px + env(safe-area-inset-top)) 10px 24px}
   #speed[hidden]{display:none}
+  #backup{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(0,0,0,.6);padding:calc(10px + env(safe-area-inset-top)) 10px 24px}
+  #backup[hidden]{display:none}
+  .bk-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .bk-row button,.bk-day button{min-height:44px;padding:6px 14px;font-size:15px;border:1px solid var(--line);border-radius:4px;background:none;color:var(--acc);cursor:pointer}
+  .bk-day{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+  .bk-day small{display:block;font-size:13px;color:var(--mut)}
+  .bk-msg{font-size:15px;color:var(--acc);margin:8px 0}
+  .bk-msg:empty{display:none}
+  .bk-row .bk-erase{color:var(--mut)}
   .speed-panel{max-width:640px;margin:0 auto;padding:12px 16px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
   .speed-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:3px double var(--line);padding-bottom:6px}
   .speed-bar span{font-size:19px;font-weight:700}
@@ -422,7 +431,6 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   </div>
   <button class="btn-sec" onclick="jumpToToday()">Today</button>
   <a class="greek-link" href="bible/">Hebrew &amp; Greek Bible</a>
-  <button class="btn-sec" onclick="clearAll()">Reset All</button>
 </div>
 
 <div class="month-bar">
@@ -431,6 +439,7 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   <button class="btn-sec" onclick="changeMonth(1)">Later ›</button>
   <button onclick="toggleCalendar()">Review</button>
   <button class="btn-sec" onclick="setPassphrase()">Sync setup</button>
+  <button class="btn-sec" onclick="showBackup()">Backup</button>
   <span id="sync-status"></span>
 </div>
 <div id="calendar" hidden></div>
@@ -463,6 +472,25 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
 
 <div id="follow" hidden>
   <div class="fol-bar"><span id="fol-title"></span><button type="button" class="fol-play"></button><button type="button" class="fol-close">Close</button></div>
+</div>
+
+<div id="backup" hidden>
+  <div class="speed-panel">
+    <div class="speed-bar"><span>Backup</span><button type="button" class="bk-close">Done</button></div>
+    <p class="speed-note">Restoring puts back what has been erased. It never overwrites anything you have now.</p>
+    <p class="bk-msg" role="status"></p>
+    <div class="speed-past">
+      <h2>Your own copy</h2>
+      <p class="speed-note">A file with your checkmarks, notes, reading times and learning words. On an iPad or iPhone, choose “Save to Files”.</p>
+      <div class="bk-row"><button type="button" class="bk-save">Save a copy</button><button type="button" class="bk-open">Restore from a file…</button></div>
+      <input type="file" id="bk-file" accept=".json,application/json" hidden>
+      <h2>Daily copies</h2>
+      <p class="speed-note">Kept by your sync server for 60 days, as things were before that day’s changes.</p>
+      <div id="bk-days"></div>
+      <h2>Start over</h2>
+      <div class="bk-row"><button type="button" class="bk-erase">Reset All checkmarks…</button></div>
+    </div>
+  </div>
 </div>
 
 <div id="speed" hidden>
@@ -570,7 +598,7 @@ function isDayComplete(d){for(let i=0;i<listCount(d);i++)if(!getChecked(d,i))ret
 
 function getNote(d){return localStorage.getItem(`n_${d}`)||'';}
 function getNoteTs(d){const raw=localStorage.getItem(`nt_${d}`);return raw?parseInt(raw,10):0;}
-function setNote(d,v,ts){ts=ts||Date.now();if(v)localStorage.setItem(`n_${d}`,v);else localStorage.removeItem(`n_${d}`);localStorage.setItem(`nt_${d}`,String(ts));queueSync();}
+function setNote(d,v,ts){ts=ts||Date.now();if(v){localStorage.setItem(`n_${d}`,v);localStorage.removeItem(`nx_${d}`);}else{if(localStorage.getItem(`n_${d}`)!==null)localStorage.setItem(`nx_${d}`,'1');localStorage.removeItem(`n_${d}`);}localStorage.setItem(`nt_${d}`,String(ts));queueSync();}
 function onNoteInput(d,v){setNote(d,v);}
 
 const SYNC_URL = 'https://bible-progress-sync.marklavalley.workers.dev/';
@@ -591,6 +619,10 @@ function collectLocalState(){
       const day=key.slice(2);
       notes[day]={v:localStorage.getItem(key),t:getNoteTs(day)};
     }
+  }
+  for(let i=0;i<localStorage.length;i++){   // notes erased on this device
+    const key=localStorage.key(i); if(!key.startsWith('nx_')) continue;
+    const day=key.slice(3); if(!(day in notes)) notes[day]={v:'',t:getNoteTs(day)};
   }
   return {checks, notes};
 }
@@ -637,6 +669,110 @@ function setPassphrase(){
   syncNow();
 }
 window.addEventListener('online', syncNow);
+// Backup: copies of checkmarks, notes, reading times and learning words, and putting erased ones back.
+// A restore only fills gaps: nothing that is here now is overwritten.
+const bkBox=()=>document.getElementById('backup');
+const bkSay=t=>{ const m=bkBox().querySelector('.bk-msg'); m.textContent=t; m.scrollIntoView({block:'nearest'}); };
+const myWords=()=>{ try{ return JSON.parse(localStorage.getItem('vocab_words'))||{}; }catch(e){ return {}; } };
+const nothing=v=>!v||v==='{}';
+const many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?'':'s'}`;
+const bkDate=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function everything(){
+  const s=collectLocalState(), words=myWords();
+  for(const l in words) s.notes['vw_'+l]={v:JSON.stringify(words[l]),t:Date.now()};
+  return s;
+}
+function whatIsMissing(copy){
+  const checks=Object.entries(copy.checks||{}).map(([k,e])=>[k,e,k.match(/^(\d+)_(\d+)$/)])
+    .filter(([,e,m])=>m&&e.v&&!getChecked(m[1],m[2])).map(([k])=>k);
+  const notes=[], times=[], words=[], mine=myWords(); let changed=0;
+  for(const [k,e] of Object.entries(copy.notes||{})){
+    if(typeof e.v!=='string'||nothing(e.v)) continue;
+    if(k.startsWith('vw_')){ if(!mine[k.slice(3)]) words.push([k.slice(3),e.v]); continue; }
+    if(!/^(rt_)?\d+$/.test(k)) continue;
+    const now=getNote(k);
+    if(nothing(now)) (k.startsWith('rt_')?times:notes).push([k,e.v]);
+    else if(!k.startsWith('rt_')&&now!==e.v) changed++;
+  }
+  return {checks,notes,times,words,changed};
+}
+function bringBack(m){
+  const ts=Date.now();
+  for(const k of m.checks) localStorage.setItem(`c_${k}`,`1:${ts}`);
+  for(const [k,v] of [...m.notes,...m.times]){ localStorage.setItem(`n_${k}`,v); localStorage.setItem(`nt_${k}`,String(ts)); }
+  if(m.words.length){
+    const mine=myWords();
+    for(const [l,v] of m.words) try{ mine[l]=JSON.parse(v); localStorage.setItem(`n_vw_${l}`,v); localStorage.setItem(`nt_vw_${l}`,String(ts)); }catch(e){}
+    localStorage.setItem('vocab_words',JSON.stringify(mine));
+  }
+  queueSync(); refresh();
+}
+function offerRestore(copy,from){
+  const m=whatIsMissing(copy);
+  const what=[[m.checks,'checkmark'],[m.notes,'note'],[m.times,'reading time'],[m.words,'learning word']]
+    .filter(([list])=>list.length).map(([list,w])=>many(list.length,w)).join(', ');
+  const kept=m.changed?` ${many(m.changed,'note')} you have changed since will be left as you have ${m.changed===1?'it':'them'} now.`:'';
+  if(!what){ bkSay('Nothing to bring back: everything in that copy is already here.'+kept); return; }
+  if(!confirm(`Bring back ${what} from ${from}?${kept}`)) return;
+  bringBack(m); bkSay(`Brought back ${what}.`);
+}
+async function saveCopy(){
+  const day=new Date().toLocaleDateString('en-CA');
+  const file=new File([JSON.stringify({app:'bible-plan',saved:new Date().toISOString(),...everything()})],
+    `bible-plan-backup-${day}.json`,{type:'application/json'});
+  // on an iPad or iPhone the share sheet is how a file reaches the Files app
+  if(navigator.maxTouchPoints>1&&navigator.canShare?.({files:[file]})){
+    try{ await navigator.share({files:[file]}); bkSay('Copy handed over.'); }catch(e){ if(e.name!=='AbortError') bkSay('The copy could not be saved.'); }
+    return;
+  }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=file.name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  bkSay(`Saved as ${file.name} in your Downloads.`);
+}
+async function restoreFile(file){
+  let copy;
+  try{ copy=JSON.parse(await file.text()); }catch(e){}
+  if(copy?.app!=='bible-plan') return bkSay('That is not a backup file from this reading plan.');
+  offerRestore(copy,`the file saved ${bkDate(copy.saved)}`);
+}
+const askServer=async query=>{
+  const res=await fetch(SYNC_URL+query,{cache:'no-store',headers:{'X-Auth-Key':syncKey()}});
+  if(!res.ok) throw new Error(res.status);
+  return res.json();
+};
+async function listCopies(){
+  const box=document.getElementById('bk-days');
+  const note=t=>box.innerHTML=`<p class="speed-note">${t}</p>`;
+  if(!syncKey()) return note('Sync is off on this device. Turn it on with “Sync setup” to see the daily copies.');
+  note('Looking…');
+  try{
+    const {copies}=await askServer('?copies');
+    if(!copies) return note('Daily copies are not set up yet: the sync server still needs its update.');
+    if(!copies.length) return note('No daily copies yet. The first is made the next time something changes.');
+    box.innerHTML=copies.map(c=>`<div class="bk-day"><span>${bkDate(c.at)}<small>${many(c.checks,'checkmark')}, ${many(c.notes,'note')}</small></span><button type="button" data-copy="${c.name}" data-at="${c.at}">Restore</button></div>`).join('');
+  }catch(e){ note(e.message==='401'?'The sync passphrase was not accepted.':'The daily copies could not be reached just now.'); }
+}
+function showBackup(){
+  const box=bkBox(); box.hidden=false; box.scrollTop=0;
+  box.querySelector('.bk-msg').textContent='';
+  listCopies();
+}
+document.addEventListener('click',async e=>{
+  const hit=s=>e.target.closest(s);
+  if(hit('.bk-close')) bkBox().hidden=true;
+  else if(hit('.bk-save')) saveCopy();
+  else if(hit('.bk-open')) document.getElementById('bk-file').click();
+  else if(hit('.bk-erase')) clearAll();
+  else if(hit('[data-copy]')){
+    const b=hit('[data-copy]');
+    try{ offerRestore(await askServer('?copy='+encodeURIComponent(b.dataset.copy)),`the copy of ${bkDate(+b.dataset.at)}`); }
+    catch(err){ bkSay('That copy could not be fetched just now.'); }
+  }
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='bk-file'||!e.target.files[0]) return;
+  restoreFile(e.target.files[0]); e.target.value='';
+});
 function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
 // Bold and italics are saved as invisible marks inside the note text, so syncing is unchanged
@@ -1286,7 +1422,9 @@ function updateStats(){
 function jumpToToday(){showDate(today);}
 function jumpToDate(){const v=document.getElementById('date-jump').value;if(v)showDate(v);}
 function clearAll(){
-  if(!confirm('Erase EVERY checkmark, for all dates and on all devices? This cannot be undone.'))return;
+  const typed=prompt('This erases EVERY checkmark, for all dates and on all devices.\nType RESET to go ahead.');
+  if(typed===null) return;
+  if(typed.trim().toUpperCase()!=='RESET'){ bkSay('Nothing was erased.'); return; }
   const ts=Date.now();
   const keys=[];
   for(let i=0;i<localStorage.length;i++){
@@ -1296,6 +1434,7 @@ function clearAll(){
   keys.forEach(key=>localStorage.setItem(key, `0:${ts}`));
   queueSync();
   render();
+  bkSay(`Erased ${many(keys.length,'checkmark')}.`);
 }
 
 const di=document.getElementById('date-jump');
@@ -1327,16 +1466,16 @@ document.addEventListener('visibilitychange',()=>{
   const $=s=>document.querySelector(s);
   const el=(tag,cls,html)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e;};
   const controls=$('.controls'), month=$('.month-bar'), stats=$('.stats-bar');
-  const [earlier,later,review,setup]=month.querySelectorAll('button');
+  const [earlier,later,review,setup,backup]=month.querySelectorAll('button');
   const named=t=>[...controls.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
-  const today=named('Today'), reset=named('Reset All'), bible=controls.querySelector('.greek-link');
+  const today=named('Today'), bible=controls.querySelector('.greek-link');
   earlier.textContent='‹'; earlier.setAttribute('aria-label','Earlier month');
   later.textContent='›'; later.setAttribute('aria-label','Later month');
 
   const bar=el('div','u-bar'); bar.append(earlier,$('#month-label'),later);
   const prog=el('div','u-prog','<div class="u-txt"></div><div class="u-track"><i></i></div>');
   const more=el('details','u-more','<summary>More</summary><div></div>');
-  more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,reset,stats);
+  more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,backup,stats);
   const words=el('a','ch-link u-words','My words'); words.href='bible/#learn';
   const actions=el('nav','u-actions'); actions.append(today,bible,words,more);
   const top=el('div','u-top'); top.append(bar,actions,prog,$('#sync-status'));
