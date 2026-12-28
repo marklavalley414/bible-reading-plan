@@ -246,7 +246,8 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .vrefs details[open]{flex-basis:100%}
 .vn2{color:var(--mut);font-size:12px;white-space:nowrap}
 .vw.mine .vn2{color:var(--acc)}
-.vw.odd .gk,.vw.odd .vodd,.vkey{color:light-dark(#1560a8,#6cc4f5)}
+.vw.odd .gk,.vw.odd .vodd,.vkey,.vrefs a.vr-u,.vkey-u{color:light-dark(#1560a8,#6cc4f5)}
+.vrefs a.vr-o,.vkey-o{color:var(--ink)}.vrefs a.vr-rest{color:var(--mut)}.vkey-r{color:var(--acc)}
 .bulb{display:inline-block;vertical-align:middle;margin:-8px 0;padding:8px;border:0;background:none;color:var(--mut);line-height:0;cursor:pointer}
 .bulb svg{width:19px;height:19px}
 .bulb[aria-expanded="true"]{color:light-dark(#b7791f,#ffd54f)}
@@ -1060,9 +1061,10 @@ function settle(){
 const SYNC_URL='https://bible-progress-sync.marklavalley.workers.dev/';
 let shareState='off', shareTimer=null, remoteWords={}, vocabTurn=0;
 // later dates win; a tap on or after the day a word was taken as known cancels that
+// (a record named like λόγος~Matt12:36 is one unusual meaning; "from" is where it was first tapped)
 function joinWord(a={},b={}){
   const w={};
-  for(const k of ['shown','due','tap','known']){ const d=[a[k],b[k]].filter(Boolean).sort().pop(); if(d) w[k]=d; }
+  for(const k of ['shown','due','tap','known','from']){ const d=[a[k],b[k]].filter(Boolean).sort().pop(); if(d) w[k]=d; }
   if(w.known&&w.tap>=w.known) delete w.known;
   if(w.known&&w.shown<=w.known){ delete w.shown; delete w.due; }
   return w;
@@ -1101,7 +1103,7 @@ async function pushWords(){
   const notes={};
   for(const [l,w] of Object.entries(getWords())){
     const there=remoteWords[l], joined=joinWord(w,there);
-    if(there&&['shown','due','tap','known'].every(k=>joined[k]===there[k])) continue;
+    if(there&&['shown','due','tap','known','from'].every(k=>joined[k]===there[k])) continue;
     notes['vw_'+l]={v:JSON.stringify(joined),t:Math.max(Date.now(),(there?.t||0)+1)};
   }
   if(!Object.keys(notes).length) return;
@@ -1116,27 +1118,76 @@ const shareText=()=>({
 function showShare(){ const p=$('share'); if(p) p.textContent=shareText(); }
 function markShown(list,due){
   const words=getWords(), now=today();
-  for(const x of list){ if(x.mine||x.odd) continue; const w=words[x.l]||(words[x.l]={}); w.shown=w.shown||now; if(due>now&&!(w.due>=due)) w.due=due; }
+  const mark=w=>{ w.shown=w.shown||now; if(due>now&&!(w.due>=due)) w.due=due; };
+  for(const x of list){
+    if(!x.mine&&!x.odd) mark(words[x.l]||(words[x.l]={}));
+    for(const id of x.follows||[]) if(words[id]) mark(words[id]);
+  }
   setWords(words);
 }
-function markTapped(lemma){
+function markTapped(lemma,from){
   const words=getWords(), w=words[lemma]||(words[lemma]={});
-  w.tap=today(); delete w.known; setWords(words);
+  w.tap=today(); delete w.known; if(from) w.from=`${today()} ${from}`; setWords(words);
   clearTimeout(shareTimer); shareTimer=setTimeout(()=>pushWords().then(showShare),800);
 }
-// Familiar words used in an unfamiliar way, by chapter: [word, verse, usual, here, form, times, label]
-let senses=null;
+// Familiar words used in an unfamiliar way, by chapter:
+// [word, verse, usual, here, form, times, label, other references, meaning id]
+// A reference is [book, chapter, verse, label, forms, kind, meaning there, meaning id]; the kind is
+// 'here' (red), 'o' the everyday meaning (plain) or 'u' another unusual use (blue).
+// senseMap: the meanings found in more than one chapter, which can follow the reader
+let senses=null, senseMap={};
 async function getSenses(){
-  if(!senses) try{ senses=await getJSON('data/senses.json'); }catch(e){ return {}; }
+  if(!senses) try{
+    [senses,senseMap]=await Promise.all([getJSON('data/senses.json'),getJSON('data/sensemap.json').catch(()=>({}))]);
+  }catch(e){ return {}; }
   return senses;
 }
-const oddWords=(all,i,c)=>(all[`${i}-${c}`]||[]).map(([l,v,usual,here,form,n,label])=>
-  ({l,v,n,odd:true,sense:`<b>here:</b> ${here} · <b>usually:</b> ${usual}`,g:`${here} (usually: ${usual})`,r:[[i,c,v,label,[bareGreek(form)]]]}));
-// noted words first (the latest noted if there are more than fit), then familiar words used unusually,
+const refOrder=r=>['here','o','u'].indexOf(r[5]), refPlace=r=>r.slice(0,3).join();
+const oddEntry=(l,v,n,usual,here,r)=>
+  ({l,v,n,odd:true,sense:`<b>here:</b> ${here} · <b>usually:</b> ${usual}`,g:`${here} (usually: ${usual})`,r});
+const oddWords=(all,i,c)=>(all[`${i}-${c}`]||[]).map(([l,v,usual,here,form,n,label,more,sid])=>{
+  const other=(more||[]).map(([b,ch,vs,lab,f,kind,m,s])=>[b,ch,vs,lab,[f],b===i&&ch===c&&kind!=='o'?'here':kind,m,s]);
+  return {...oddEntry(l,v,n,usual,here,[[i,c,v,label,[bareGreek(form)],'here',here,sid],...other].sort((x,y)=>refOrder(x)-refOrder(y))),sid};
+});
+// A meaning follows the reader once its red reference has been tapped: for 30 days it is listed in any
+// chapter that uses the word that way, until it is read past without a tap. Those come first.
+function following(words,i,c,odd){
+  const at=`${i}-${c}`;
+  for(const [sid,s] of Object.entries(senseMap)){
+    const w=words[sid], rows=s.at[at], from=w?.from?.split(' ')[1];
+    if(!rows||!w?.tap||w.known||from===at||Date.now()-Date.parse(w.tap)>=HARD_DAYS*864e5) continue;
+    const red=rows.map(([v,label,form])=>[i,c,v,label,[form],'here',s.here,sid]);
+    const o=odd.find(x=>x.sid===sid)||odd.find(x=>x.l===s.l);
+    if(o){
+      const have=new Set(o.r.map(refPlace));
+      o.r=[...o.r,...red.filter(r=>!have.has(refPlace(r)))].sort((x,y)=>refOrder(x)-refOrder(y));
+      o.follows=[...(o.follows||[]),sid];
+    }else{
+      const everyday=s.more.map(([b,ch,v,label,form,kind,m,id])=>[b,ch,v,label,[form],kind,m,id]);
+      const elsewhere=Object.entries(s.at).filter(([k])=>k!==at).sort(([a],[b])=>(b===from)-(a===from))
+        .flatMap(([k,list])=>{ const [b,ch]=k.split('-').map(Number); return list.map(([v,label,form])=>[b,ch,v,label,[form],'u',s.here,sid]); }).slice(0,2);
+      odd.push({...oddEntry(s.l,rows[0][0],s.n,s.usual,s.here,[...red,...everyday,...elsewhere]),sid,follows:[sid]});
+    }
+  }
+  return [...odd.filter(o=>o.follows),...odd.filter(o=>!o.follows)];
+}
+// noted words first (the latest noted if there are more than fit), then familiar words used unusually
+// (following ones before the chapter's others),
 // then ones tapped lately, then the hardest
 function chooseWords(chapter,noted,words,odd=[]){
   const mine=[...noted].sort((x,y)=>y.t-x.t).slice(0,LIST_SIZE);
-  for(const w of mine){ const o=odd.find(x=>x.l===w.l); if(o){ w.odd=true; w.sense=o.sense; } }   // noted and unusual: one entry
+  for(const w of mine){   // noted and unusual: one entry
+    const same=odd.filter(x=>x.l===w.l); if(!same.length) continue;
+    w.odd=true; w.sense=same[0].sense;
+    const follows=same.flatMap(o=>o.follows||[]); if(follows.length) w.follows=follows;
+    const refs=new Map(); for(const r of same.flatMap(o=>o.r)) if(!refs.has(refPlace(r))) refs.set(refPlace(r),r);
+    if(refs.size>1||follows.length){
+      let book=null;   // the others keep their order, and name their book again where it changes
+      const others=w.r.filter(r=>!refs.has(refPlace(r))).map(([b,ch,v,,forms])=>{
+        const label=b===book?`${ch}:${v}`:`${wordIndex.books[b]} ${ch}:${v}`; book=b; return [b,ch,v,label,forms,'rest']; });
+      w.r=[...[...refs.values()].sort((x,y)=>refOrder(x)-refOrder(y)),...others];
+    }
+  }
   const extra=odd.filter(o=>!noted.some(w=>w.l===o.l)).slice(0,LIST_SIZE-mine.length);
   const taken=new Set([...noted,...extra].map(w=>w.l));
   const lately=w=>words[w.l]?.tap&&Date.now()-Date.parse(words[w.l].tap)<HARD_DAYS*864e5?1:0;
@@ -1169,13 +1220,13 @@ async function notedInChapter(i,c){
 }
 const SHOWN_REFS=12;
 function vocabRefs(w,k){
-  const link=(r,j)=>`<a href="#" data-vr="${k}-${j}">${r[3]}</a>`;
+  const link=(r,j)=>`<a href="#" data-vr="${k}-${j}"${r[5]&&r[5]!=='here'?` class="vr-${r[5]}"`:''}>${r[3]}</a>`;
   const rest=w.r.length-SHOWN_REFS;
   return w.r.slice(0,SHOWN_REFS).map(link).join('')
     +(rest>0?`<details><summary>${rest} more</summary><div class="vrefs">${w.r.slice(SHOWN_REFS).map((r,j)=>link(r,j+SHOWN_REFS)).join('')}</div></details>`:'')
     +(w.r.length===1&&w.n>1&&(!w.odd||w.mine)?`<span>${w.n} times, all in this verse</span>`:'');
 }
-const vocabRow=(w,k)=>`<div class="vw${w.mine?' mine':''}${w.odd?' odd':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi><button type="button" class="bulb" aria-label="Meaning" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="glass" d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.4 1.3 2.4h5c.2-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/><path d="M9.7 19h4.6M10.7 21.5h2.6"/></svg></button><span class="vmean" hidden>${w.odd&&w.mine?`${w.g} · ${w.sense}`:w.sense||w.g} </span> <span class="vn2">${w.n?w.n+'×':''}${w.mine?' · ★ your notes':''}</span>${w.odd?'<span class="vodd vn2"> · unusual sense</span>':''}<div class="vrefs">${vocabRefs(w,k)}</div></div></div>`;
+const vocabRow=(w,k)=>`<div class="vw${w.mine?' mine':''}${w.odd?' odd':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi><button type="button" class="bulb" aria-label="Meaning" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="glass" d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.4 1.3 2.4h5c.2-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/><path d="M9.7 19h4.6M10.7 21.5h2.6"/></svg></button><span class="vmean" hidden>${w.odd&&w.mine?`${w.g} · ${w.sense}`:w.sense||w.g} </span> <span class="vn2">${w.n?w.n+'×':''}${w.mine?' · ★ your notes':''}</span>${w.odd?`<span class="vodd vn2"> · unusual sense${w.follows?', following you':''}</span>`:''}<div class="vrefs">${vocabRefs(w,k)}</div></div></div>`;
 // The Vocab lists of a day's Greek NT chapters on one page (opened from the reading plan)
 async function showVocabDay(due,spec){
   const turn=++vocabTurn, at=location.hash;
@@ -1192,7 +1243,7 @@ async function showVocabDay(due,spec){
   for(const {i,c,chapter,mine} of parts){
     const noted=(mine?mine.here:[]).filter(w=>!listed.has(w.l));
     for(const w of noted) w.mine=true;
-    const list=chooseWords(chapter.filter(w=>!listed.has(w.l)),noted,words,oddWords(unusual,i,c)), from=vocabList.length;
+    const list=chooseWords(chapter.filter(w=>!listed.has(w.l)),noted,words,following(words,i,c,oddWords(unusual,i,c))), from=vocabList.length;
     for(const w of list){ if(!w.odd) listed.add(w.l); if(w.mine) starred++; }
     for(const w of chapter) if(words[w.l]?.known&&!noted.some(x=>x.l===w.l)) dropped.add(w.l);
     vocabList.push(...list);
@@ -1210,7 +1261,7 @@ async function showVocabDay(due,spec){
   view.innerHTML=`<div class="voc"><p class="vback"><a href="../">‹ Back to your reading plan</a></p><h2 class="cn en">Vocabulary for ${label}</h2>
   <p class="vnote">Up to 10 words a chapter. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you haven’t tapped by the end of ${label} is taken as known.</p>
   ${status?`<p class="vnote">${status}</p>`:''}
-  ${vocabList.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way here.</p>':''}
+  ${vocabList.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way here. Their references: <span class="vkey-r">red</span> is this chapter, <span class="vkey-o">plain</span> the everyday meaning, <span class="vkey-u">blue</span> other unusual uses. Tap a red one if the meaning is new to you, and it will follow you to other chapters that use the word the same way.</p>':''}
   <p class="vnote" id="share">${shareText()}</p>
   ${sections}
   ${dropped.size?`<p class="known">Taken as known (tap one to bring it back):<br>${[...dropped].map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}</div>`;
@@ -1226,7 +1277,7 @@ async function showVocab(i,c){
   const mine=await notedInChapter(i,c).catch(()=>null);
   const chapter=all[String(c)]||[], noted=mine?mine.here:[], words=settle();
   for(const w of noted) w.mine=true;
-  vocabList=chooseWords(chapter,noted,words,oddWords(unusual,i,c));
+  vocabList=chooseWords(chapter,noted,words,following(words,i,c,oddWords(unusual,i,c)));
   markShown(vocabList);
   pushWords().then(showShare);
   const starred=vocabList.filter(w=>w.mine).length;
@@ -1240,7 +1291,7 @@ async function showVocab(i,c){
   view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
   <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you don’t tap today is taken as known.</p>
   <p class="vnote">${status}</p>
-  ${vocabList.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way here.</p>':''}
+  ${vocabList.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way here. Their references: <span class="vkey-r">red</span> is this chapter, <span class="vkey-o">plain</span> the everyday meaning, <span class="vkey-u">blue</span> other unusual uses. Tap a red one if the meaning is new to you, and it will follow you to other chapters that use the word the same way.</p>':''}
   <p class="vnote" id="share">${shareText()}</p>
   ${vocabList.map(vocabRow).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
   ${dropped.length?`<p class="known">Taken as known (tap one to bring it back):<br>${dropped.map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}
@@ -1264,7 +1315,7 @@ document.addEventListener('click',async e=>{
 // The verse as the chapter page shows it, with every form of the word made red and tappable
 async function showVocabVerse(k,j){
   const w=vocabList[k]; if(!w) return;
-  const [b,c,v,,forms]=w.r[j], [a,bk]=await Promise.all([getAux('nt'),getBook(b)]);
+  const [b,c,v,,forms,,meaning]=w.r[j], [a,bk]=await Promise.all([getAux('nt'),getBook(b)]);
   const row=bk.ch[String(c)].find(r=>r.v===v), want=new Set(forms), box=document.createElement('div');
   box.innerHTML=row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'');
   const walker=document.createTreeWalker(box,NodeFilter.SHOW_TEXT), texts=[];
@@ -1278,7 +1329,7 @@ async function showVocabVerse(k,j){
     }));
   }
   openCard(`${top_(`${sing(bookInfo(a,b).en)} ${c}:${v}`)}<div class="rd">${box.innerHTML}</div>
-  <div class="vgl" hidden><bdi class="gk">${w.l}</bdi> — ${w.g}</div>
+  <div class="vgl" hidden><bdi class="gk">${w.l}</bdi> — ${meaning?`here: ${meaning}`:w.g}</div>
   <div class="hint">Tap the red word for its meaning.</div>`,true);
   $('card').scrollTop=0;
 }
@@ -1286,7 +1337,12 @@ document.addEventListener('click',e=>{
   const ref=e.target.closest('a[data-vr]');
   if(ref){
     e.preventDefault(); const at=ref.dataset.vr.split('-').map(Number);
-    const w=vocabList[at[0]]; if(!w.odd||w.mine) markTapped(w.l); showVocabVerse(...at); return;
+    const w=vocabList[at[0]], [b,c,,,,kind,,sid]=w.r[at[1]];
+    if(kind!=='o'&&kind!=='u'){
+      if(!w.odd||w.mine) markTapped(w.l);
+      if(sid&&senseMap[sid]) markTapped(sid,w.follows?.includes(sid)?null:`${b}-${c}`);
+    }
+    showVocabVerse(...at); return;
   }
   if(e.target.closest('button.vred')){ const g=$('card').querySelector('.vgl'); if(g) g.hidden=false; }
 });
