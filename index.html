@@ -3,7 +3,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Bible Plan">
 <title>Mark's Bible Reading Plan</title>
 <style>
@@ -271,6 +271,90 @@
   .reading-item.sept .reading-label{color:var(--purple);}
   .reading-item.sept input[type=checkbox]{border-color:var(--purple);}
   .reading-item.sept .list-num{background:var(--purple);color:#fff;}
+</style>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf7ee">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17140f">
+<style id="design">
+/* Study Bible design: cream page by day, warm dark page by night */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbf7ee,#17140f);--ink:light-dark(#24201a,#ece4d3);--mut:light-dark(#746a5c,#a29782);
+  --acc:light-dark(#8a2b22,#e29080);--line:light-dark(#e3d9c6,#383126);--hi:light-dark(#f3e6b8,#4a3d17);
+  --panel:light-dark(#fffdf8,#221d16);--fill:light-dark(#8a2b22,#a04639);--on-fill:light-dark(#fbf7ee,#f8f1e2);
+  --parchment:var(--bg);--parchment-dark:var(--mut);--ink-light:var(--mut);--gold:var(--acc);--gold-light:var(--ink);
+  --red:var(--acc);--olive:light-dark(#5a6b3a,#86a064);--hebrew:light-dark(#3a5f3a,#97c596);--grk:var(--acc);
+  --shadow:transparent;--serif:"Iowan Old Style","Palatino","EB Garamond",Georgia,serif}
+body{background:var(--bg);color:var(--ink);font-family:var(--serif);height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+button,input,.notes-input{font-family:var(--serif)}
+header{padding:calc(12px + env(safe-area-inset-top)) 16px 4px;flex:none}
+header .header-ornament,header .subtitle{display:none}
+h1{font:400 26px/1.2 var(--serif);text-shadow:none;letter-spacing:0;color:var(--ink);border-bottom:3px double var(--line);padding-bottom:10px;max-width:828px;margin:0 auto}
+button,.btn-sec{background:none;color:var(--acc);border:0;border-radius:0;letter-spacing:0;font-size:15px}
+button:hover,.btn-sec:hover{background:none}
+.u-top{width:100%;max-width:860px;margin:0 auto;padding:4px 16px 8px;display:flex;flex-direction:column;gap:9px;flex:none}
+.u-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.u-bar button{font-size:26px;min-width:44px;min-height:44px}
+#month-label{flex:1;text-align:center;min-width:0;color:var(--ink);font:italic 400 19px var(--serif)}
+.u-actions{display:flex;position:relative;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.u-actions>*{flex:1;border-left:1px solid var(--line)}
+.u-actions>:first-child{border-left:0}
+.u-actions>button,.u-actions>a,.u-more summary{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;list-style:none;font-size:15px;white-space:nowrap;padding:0 10px;color:var(--acc)}
+.u-actions>a{flex:2;background:none;border-width:0 0 0 1px;border-radius:0;font-family:inherit;letter-spacing:0;color:var(--acc)}
+.u-more summary::-webkit-details-marker{display:none}
+.u-more>div{position:absolute;right:0;top:50px;width:min(340px,100%);z-index:150;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.u-more .search-wrap{flex-basis:100%}
+.u-more>div>button{min-height:40px;padding:6px 10px;border:1px solid var(--line)}
+.u-more .stats-bar{flex-basis:100%;padding:0;margin:0}
+.u-more .stat{color:var(--mut)}.u-more .stat span{color:var(--ink)}
+input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);min-height:40px}
+.u-prog .u-txt{font-size:14px;font-style:italic;color:var(--mut)}
+.u-track{height:3px;background:var(--line);margin-top:5px}
+.u-track i{display:block;height:100%;width:0;background:var(--acc)}
+#sync-status{color:var(--mut);opacity:1;text-align:center}
+#sync-status:empty{display:none}
+#calendar{width:100%;max-width:860px;flex:none;max-height:45vh}
+.cal-summary{color:var(--mut)}.cal-dow{color:var(--mut)}
+.cal-day{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px}
+.cal-day.part{background:var(--hi)}
+.cal-day.done{background:var(--olive);color:var(--bg)}
+.cal-day.now{outline:2px solid var(--acc)}
+.scroll-outer{width:100%;max-width:860px;padding:0 12px;flex:1;min-height:0}
+#viewport{height:100%;scrollbar-width:none}
+.progress-ring{display:none}
+.day-card,.day-card.today{background:none;box-shadow:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 4px;margin:0}
+.day-card.completed{opacity:.75}
+.day-header{margin-bottom:8px;padding-right:84px}
+.day-date{font:700 18px var(--serif);color:var(--ink)}
+.day-number{font:italic 13px var(--serif);color:var(--mut);opacity:1;letter-spacing:0}
+.today-badge{display:none}
+.mark-all-btn{color:var(--mut);border:0;font-style:italic;font-size:14px;padding:6px 8px;top:8px;right:4px}
+.hear,.hear:hover{background:none;color:var(--acc);border:1px solid var(--acc);border-radius:4px;font-size:16px;margin:2px 0 8px}
+.col-headers-row{display:none}
+.reading-item{align-items:center;gap:10px;min-height:44px;padding:4px 0;border-bottom:1px solid var(--line)}
+.reading-item::after{content:attr(data-kind);font:italic 12px var(--serif);color:var(--mut);white-space:nowrap}
+.reading-item input[type=checkbox]{width:23px;height:23px;margin:0;border:1.5px solid light-dark(#a89a83,#7d7260)!important;border-radius:50%;background-size:13px;transition:none}
+.reading-item input[type=checkbox]:checked{background-color:var(--fill);border-color:var(--fill)!important}
+.reading-item .reading-label{flex:1;font-size:18px;line-height:1.3;color:var(--ink)!important}
+.reading-item[data-k=grk] .reading-label{color:var(--grk)!important}
+.reading-item[data-k=heb] .reading-label{color:var(--hebrew)!important}
+.day-card.completed .reading-label{text-decoration:line-through;color:var(--mut)!important}
+.reading-item .list-num{background:none!important;color:var(--mut)!important;font:italic 13px var(--serif);min-width:22px;text-align:right;margin-right:8px;padding:0}
+.lxx-note{font-size:13px;color:var(--mut);opacity:1;margin-left:32px}
+.tag{font-size:11px;color:var(--mut)}
+.notes-label{font:italic 14px var(--serif);color:var(--mut);opacity:1;letter-spacing:0}
+.notes-input{font-size:16px;background-color:transparent;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 21px,var(--line) 21px,var(--line) 22px);border:0;border-radius:0}
+.month-divider span,.year-divider span{background:var(--bg);color:var(--mut)}
+.editor-panel{background:var(--panel);border:1px solid var(--line)}
+/* iPad and computer: the three columns of the plan, each name with its category under it */
+@media(min-width:501px){
+  .col-headers-row{display:grid;margin-bottom:2px}
+  .col-header{font:italic 13px var(--serif);color:var(--mut);opacity:1;letter-spacing:0;border-bottom:1px solid var(--line)}
+  .readings-grid,.col-headers-row{column-gap:18px}
+  .reading-item{display:grid;grid-template-columns:23px minmax(0,1fr);column-gap:8px;row-gap:0;align-content:center}
+  .reading-item input[type=checkbox]{grid-row:1/3}
+  .reading-item::after{grid-column:2;padding-left:30px;line-height:1.2}
+  .reading-item .reading-label{font-size:17px}
+  .lxx-note{margin-left:30px}
+}
 </style>
 </head>
 <body>
@@ -868,4 +952,50 @@ document.addEventListener('visibilitychange',()=>{
   if(now!==today){today=now;jumpToToday();}
   syncNow();
 });
-</script></body></html>
+</script>
+<script>window.uiToday=today;</script>
+<script>
+// Study Bible design: put the everyday controls up front and the rest under "More"
+(function(){
+  const $=s=>document.querySelector(s);
+  const el=(tag,cls,html)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e;};
+  const controls=$('.controls'), month=$('.month-bar'), stats=$('.stats-bar');
+  const [earlier,later,review,setup]=month.querySelectorAll('button');
+  const named=t=>[...controls.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+  const today=named('Today'), reset=named('Reset All'), bible=controls.querySelector('.greek-link');
+  earlier.textContent='‹'; earlier.setAttribute('aria-label','Earlier month');
+  later.textContent='›'; later.setAttribute('aria-label','Later month');
+
+  const bar=el('div','u-bar'); bar.append(earlier,$('#month-label'),later);
+  const prog=el('div','u-prog','<div class="u-txt"></div><div class="u-track"><i></i></div>');
+  const more=el('details','u-more','<summary>More</summary><div></div>');
+  more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,reset,stats);
+  const actions=el('nav','u-actions'); actions.append(today,bible,more);
+  const top=el('div','u-top'); top.append(bar,actions,prog,$('#sync-status'));
+  controls.before(top); controls.remove(); month.remove(); $('.legend').remove();
+  // the menu closes once something in it is used, or on a tap elsewhere
+  document.addEventListener('click',e=>{ if(more.open&&(!more.contains(e.target)||e.target.closest('.u-more button'))) more.open=false; });
+
+  const NAMES={ot:'English OT',grk:'Greek NT',eng:'English NT',sept:'Greek LXX',heb:'Hebrew OT'};
+  const decorate=()=>{
+    document.querySelectorAll('.reading-item:not([data-k])').forEach(item=>{
+      const kind=Object.keys(NAMES).find(k=>item.classList.contains(k))||(item.className.includes('lxx')?'sept':'ot');
+      item.dataset.k=kind; item.dataset.kind=NAMES[kind];
+      const n=item.querySelector('.list-num'); n.textContent=n.textContent.replace('L','');
+      // the category under or beside the name already says these
+      item.querySelectorAll('.tag').forEach(t=>{ if(t.textContent==='LXX'||t.textContent==='English') t.remove(); });
+    });
+    const boxes=[...document.querySelectorAll('.day-card.today input[type=checkbox]')];
+    prog.hidden=!boxes.length;
+    if(!boxes.length) return;
+    const n=boxes.filter(b=>b.checked).length, text=`${n} of ${boxes.length} read today`;
+    if(prog.firstChild.textContent!==text) prog.firstChild.textContent=text;
+    prog.querySelector('i').style.width=100*n/boxes.length+'%';
+  };
+  new MutationObserver(decorate).observe($('#rows'),{childList:true,subtree:true});
+  document.addEventListener('change',decorate);
+  decorate();
+  requestAnimationFrame(()=>{ if(PLAN.some(d=>d.date===window.uiToday)) jumpToToday(); });
+})();
+</script>
+</body></html>

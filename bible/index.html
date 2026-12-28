@@ -256,6 +256,65 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 #lstop{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;width:48px;height:48px;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--acc);display:none;place-items:center;padding:0}
 #lstop.on{display:grid}
 </style>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf7ee">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17140f">
+<style id="design">
+/* Study Bible design: cream page by day, warm dark page by night */
+:root{--bg:light-dark(#fbf7ee,#17140f);--ink:light-dark(#24201a,#ece4d3);--mut:light-dark(#746a5c,#a29782);
+  --acc:light-dark(#8a2b22,#e29080);--na:light-dark(#3f6b4a,#8fbf98);--line:light-dark(#e3d9c6,#383126);
+  --hi:light-dark(#f3e6b8,#4a3d17);--panel:light-dark(#f4eee0,#201c15);
+  --fill:light-dark(#8a2b22,#9d4337);--on-fill:light-dark(#fbf7ee,#f8f1e2);
+  --serif:"Iowan Old Style","Palatino",Cardo,Georgia,serif}
+body{font-family:var(--serif)}
+select{font-family:var(--serif)}
+header .navr a,#prev,#next{color:var(--acc);font-weight:400}
+#prev,#next{font-size:22px}
+#where{font:italic 400 18px var(--serif)}
+.title{margin:10px 0 0}.title h1{font-size:27px;letter-spacing:.04em;line-height:1.3}
+.title p{font:italic 14px var(--serif);margin-top:2px}
+.title.psg h1{font-size:30px;letter-spacing:0}
+.allch{margin:4px 0}
+.allch summary{border:0;font:italic 400 15px var(--serif);color:var(--mut);padding:8px 14px}
+h2.cn:not(.en){font:400 58px/1 Cardo,serif;color:var(--acc);margin:10px 0 8px}
+h2.cn.has:not(.en){display:block}
+h2.cn.has:not(.en)::before{content:none}
+h2.cn:not(.en) .vgap{display:none}
+h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
+/* one quiet row of tools under the chapter number */
+.u-tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;max-width:36em;margin:0 auto 12px;padding:2px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.u-tools:empty{display:none}
+.u-tools .vocab,.u-tools .listen,.u-tools .ilbar button{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;width:auto;height:auto;min-height:44px;padding:6px 12px;margin:0;border:0;border-radius:0;color:var(--acc);font:400 16px/1 var(--serif)}
+.u-tools svg{width:17px;height:17px;flex:none}
+.u-tools .vocab span{font:inherit;letter-spacing:0}
+.u-tools .listen[data-lang]::after{font:inherit;letter-spacing:0}
+.u-tools .listen:not([data-lang])::after{content:"Listen"}
+.u-tools .listen.on{font-weight:700}
+.u-tools .ilbar{display:contents}
+.u-tools .ilbar button[aria-pressed=true]{background:none;color:var(--acc);font-weight:700;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.u-tools .ilbar p{flex-basis:100%;order:9;margin:0 auto 6px;text-align:center;font-style:italic}
+.rank{margin:0 0 8px}
+.vn{color:var(--acc)}
+.vt{font-size:21px;line-height:1.7}
+.vt.he{font-size:26px;line-height:2}
+.vt button.bsb{border-color:var(--line);color:var(--acc)}
+.vt.il{line-height:1.5}
+.prep h2{font:600 19px var(--serif)}
+.hard .sorts button{border-radius:4px}
+.hard .sorts button[aria-pressed=true]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.hard select{border-radius:4px}
+.chs a.on{background:var(--fill);color:var(--on-fill)}
+#card{border-top:1px solid var(--line)}
+/* contents */
+.toc h1{font-size:30px;line-height:1.35}
+.toc .links{display:block;max-width:640px;margin:14px auto}
+.links a{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 2px;font:400 19px var(--serif);color:var(--ink)}
+.links a::after{content:attr(data-sub);font:italic 13px var(--serif);color:var(--mut);text-align:right}
+.links a.u-cont{display:block;text-align:center;background:var(--fill);color:var(--on-fill);border:0;border-radius:4px;padding:13px;font-weight:700}
+.u-group h3{margin:22px 0 2px;padding-bottom:5px;border-bottom:3px double var(--line);font:italic 400 17px var(--serif);color:var(--mut)}
+.part{font:italic 400 28px var(--serif);border-bottom:3px double var(--line);padding-bottom:8px}
+.bk{border-top-color:var(--line)}
+@media(max-width:500px){.title h1{font-size:25px}}
+</style>
 </head>
 <body>
 <header><nav>
@@ -265,6 +324,25 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 </nav></header>
 <main id="view"><p style="text-align:center;color:var(--mut);margin-top:40vh" id="loading">Loading…</p></main>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Word study"><div id="card"></div></div>
+
+<script>
+// Study Bible design: fold the chapter numbers away and line the chapter's tools up in one row
+function uiTools(){
+  const view=document.getElementById('view');
+  const head=view.querySelector(':scope > h2.cn:not(.en)'); if(!head) return;
+  const chs=view.querySelector(':scope > .chs');
+  if(chs){
+    if(chs.children.length<2) chs.remove();
+    else{ const d=document.createElement('details'); d.className='allch';
+      d.innerHTML=`<summary>All ${chs.children.length} chapters</summary>`; chs.before(d); d.append(chs); }
+  }
+  let tools=head.nextElementSibling;
+  if(!tools||!tools.classList.contains('u-tools')){ tools=document.createElement('div'); tools.className='u-tools'; head.after(tools); }
+  const bar=view.querySelector(':scope > .ilbar'); if(bar) tools.append(bar);
+  head.querySelectorAll('.vocab,.listen').forEach(x=>tools.insertBefore(x,tools.querySelector('.ilbar')));
+}
+new MutationObserver(uiTools).observe(document.getElementById('view'),{childList:true,subtree:true});
+</script>
 
 <script>
 {
@@ -318,6 +396,7 @@ async function showEng(i,c,vhi){
   const chs=`<div class="chs">${engChips(i,info.n,c)}</div>`;
   view.innerHTML=`${c===1?`<div class="title"><h1>${info.en}</h1><p>Berean Literal Bible</p></div>`:''}${info.n>30?`<details class="allch"><summary>All ${info.n} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${c}</h2>${(b.ch[c]||[]).map(x=>engRow(i,c,x,x[0]===vhi)).join('')}<div class="pn">${pv}${nx}</div>`;
   listenFor(view.querySelector('h2.cn'),[[i,c]]);
+  uiTools();
   const el=vhi?$(`e${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
@@ -366,12 +445,14 @@ async function showToc(){
   const last=load('bible-last');
   const list=(a,cls)=>a.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span></div><div class="chs">${chips(b.i,b.n,0)}</div></div>`).join('');
   view.innerHTML=`<div class="toc"><h1 class="gk">תָּנָ״ךְ · Ἡ Καινὴ Διαθήκη</h1><p>Hebrew Old Testament and Greek New Testament with reader's helps</p>
-  <div class="links">${last?`<a href="#${esc(last)}">Continue reading</a>`:''}<a href="#ot">Hebrew OT</a><a href="#nt">Greek NT</a><a href="#lxx">Greek LXX</a><a href="#eng">English Bible</a><a href="#lex-ot">Hebrew OT Lexicon</a><a href="#" data-key>Parsing codes</a><a href="#lex-nt">Greek NT Lexicon</a><a href="#hard">Chapter Difficulty</a><a href="#prep">Word prep for tomorrow</a><a href="#lex-lxx">Greek LXX Lexicon</a></div>
+  <div class="links">${last?`<a class="u-cont" href="#${esc(last)}">Continue reading</a>`:''}
+  <section class="u-group"><h3>Read</h3><a href="#ot" data-sub="Genesis – Malachi">Hebrew OT</a><a href="#nt" data-sub="Matthew – Revelation">Greek NT</a><a href="#lxx" data-sub="Septuagint">Greek LXX</a><a href="#eng" data-sub="Berean Literal">English Bible</a></section>
+  <section class="u-group"><h3>Study</h3><a href="#prep" data-sub="New Testament words">Word prep for tomorrow</a><a href="#hard" data-sub="All 260 chapters">Chapter Difficulty</a><a href="#lex-nt" data-sub="New Testament">Greek NT Lexicon</a><a href="#lex-ot" data-sub="Old Testament">Hebrew OT Lexicon</a><a href="#lex-lxx" data-sub="Septuagint">Greek LXX Lexicon</a><a href="#" data-key data-sub="What the codes mean">Parsing codes</a></section></div>
   <h2 class="part" id="part-ot">Hebrew OT</h2>${list(ot)}
   <h2 class="part" id="part-nt">Greek NT</h2><p class="vnote"><a href="#prep">Word prep for tomorrow</a> · <a href="#hard">Chapter Difficulty</a></p>${list(nt)}
   <h2 class="part" id="part-eng">English Bible (Berean Literal)</h2>${en.books.map((b,i)=>`<div class="bk"><div><b>${b.en}</b></div><div class="chs">${engChips(i,b.n,0)}</div></div>`).join('')}
   <h2 class="part" id="part-lxx">Greek LXX</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
-  <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap a highlighted verse number to see it in English and Hebrew. There, words used one to five times are blue and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are blue, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are blue and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
+  <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap a highlighted verse number to see it in English and Hebrew. There, words used one to five times are red and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are red, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are red and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
   <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off.</p>
   <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. This free copy of the Greek is missing some verses (for example Daniel 12:5–13 and parts of Wisdom); where it can, the page still gives the English. Verses are matched automatically.</p>
@@ -610,6 +691,7 @@ async function showChapter(i,c,vhi){
   const head=view.querySelector('h2.cn');
   if(he) hebrewChapters(i,vs).then(ch=>listenFor(head,ch)).catch(()=>{});
   else listenBoth(head,i,c);
+  uiTools();
   ilHere=[i,c,false];
   if(load(ilKey(i))){ await interlinear(i,c,true); if(curB!==i||curC!==c) return; }
   const el=vhi?$(`v${i}-${c}-${vhi}`):null;
@@ -640,6 +722,7 @@ async function showLxx(i,c,hk){
   view.innerHTML=`${at===0?`<div class="title"><h1>${esc(info.t)}</h1><p>${info.en} · Septuagint${info.note?` (${esc(info.note)})`:''}</p></div>`:''}${info.chs.length>30?`<details class="allch"><summary>All ${info.chs.length} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${chName(c)}</h2><div class="ilbar"><button type="button" id="ilb" aria-pressed="false">Interlinear</button><p hidden></p></div>${rows}<div class="pn">${pv}${nx}</div>`;
   const head=view.querySelector('h2.cn');
   if(info.he) septuagintChapters(vs).then(ch=>listenFor(head,ch)).catch(()=>{});
+  uiTools();
   ilHere=[i,c,true];
   if(load(ilKey(i,true))){ const mine=$('ilb'); await interlinear(i,c,true,true); if(mine!==$('ilb')) return; }
   const el=hk!=null?$(`s${i}-${c}-${hk}`):null;
