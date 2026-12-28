@@ -368,6 +368,33 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .hear-next{margin:2px 0 6px;font-size:15px;line-height:1.4;color:var(--mut)}
   .hear-next .ch-link{color:var(--acc);white-space:nowrap}
 </style>
+<style id="rec-style">
+  .hear-row .rec-btn{flex:1;min-width:0;min-height:48px;margin:0;padding:5px 8px;border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:16px;line-height:1.25;white-space:normal;cursor:pointer}
+  .rec-btn small{display:block;font-size:12px;opacity:.75}
+  .rec-status{margin:-2px 0 8px;font-style:italic;font-size:15px;line-height:1.3;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}
+  .rec-status:empty{display:none}
+  #speed{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(0,0,0,.6);padding:calc(10px + env(safe-area-inset-top)) 10px 24px}
+  #speed[hidden]{display:none}
+  .speed-panel{max-width:640px;margin:0 auto;padding:12px 16px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
+  .speed-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:3px double var(--line);padding-bottom:6px}
+  .speed-bar span{font-size:19px;font-weight:700}
+  .speed-bar span small{display:block;font-size:14px;font-weight:400;color:var(--mut)}
+  .speed-bar button{min-height:44px;font-size:17px;cursor:pointer}
+  .speed-score{text-align:center;padding:14px 0 10px}
+  .speed-score b{display:block;font-size:46px;line-height:1.1;color:var(--acc)}
+  .speed-score small{display:block;font-size:14px;color:var(--mut)}
+  .speed-ch{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+  .speed-ch strong{font-size:18px}
+  .speed-ch small{grid-column:1;font-size:13px;line-height:1.45;color:var(--mut)}
+  .speed-wpm{grid-column:2;grid-row:1/3;text-align:right;font-size:26px;line-height:1.1}
+  .speed-wpm small{display:block;font-size:12px}
+  .speed-ch .speed-out{grid-column:2;grid-row:3;justify-self:end;padding:4px 0;font-size:13px;font-style:italic;color:var(--mut);cursor:pointer}
+  .speed-ch.out strong,.speed-ch.out .speed-wpm{text-decoration:line-through;opacity:.55}
+  .speed-note{font-size:13px;line-height:1.45;color:var(--mut);margin:8px 0}
+  .speed-past h2{font:700 16px var(--serif);margin:16px 0 4px}
+  .speed-past p{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:6px 0;border-top:1px solid var(--line)}
+  .speed-panel .speed-erase{display:block;margin:14px auto 0;min-height:40px;padding:6px 14px;font-size:14px;border:1px solid var(--line);border-radius:4px;color:var(--mut);cursor:pointer}
+</style>
 </head>
 <body>
 
@@ -420,6 +447,13 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
       </span>
       <button onclick="closeNote()">Done</button></div>
     <div class="notes-input" id="editor-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes" autocapitalize="sentences"></div>
+  </div>
+</div>
+
+<div id="speed" hidden>
+  <div class="speed-panel">
+    <div class="speed-bar"><span id="speed-title"></span><button type="button" class="speed-close">Done</button></div>
+    <div id="speed-body"></div>
   </div>
 </div>
 
@@ -790,12 +824,12 @@ function refresh(){
     card.querySelector('.mark-all-btn').textContent=done?'Unmark':'Mark All';
     document.getElementById(`note-${i}`).innerHTML=renderNote(getNote(i));
   });
-  renderCalendar(); updateStats();
+  renderCalendar(); updateStats(); paintRec();
 }
 
 // Play a day's Greek NT chapters one after another, in English or in Greek
 const PLAYER=new Audio();
-const HEAR_LANGS={el:['Greek','Westcott–Hort'],en:['English','Berean Literal']};
+const HEAR_LANGS={en:['English','Berean Literal']};
 const GREEK_FILES='Matt,Mark,Luke,John,Acts,Roma,_1Co,_2Co,Gala,Ephe,Phil,Colo,_1Th,_2Th,_1Ti,_2Ti,Titu,Phlm,Hebr,Jame,_1Pe,_2Pe,_1Jn,_2Jn,_3Jn,Jude,Reve'.split(',');
 const ONE_CHAPTER=[56,62,63,64];  // Philemon, 2 and 3 John, Jude: their Greek files are numbered 00
 const hearSrc={
@@ -820,9 +854,9 @@ function nextGreek(i){
 }
 function hearRow(i){
   const chapters=nextGreek(i);
-  if(!chapters.length) return '';
+  if(!chapters.length) return recButton(i)?`<div class="hear-row">${recButton(i)}</div>`:'';
   const buttons=Object.keys(HEAR_LANGS).map(lang=>`<button type="button" class="hear${hearOn(i,lang)?' on':''}" data-day="${i}" data-lang="${lang}">${hearFace(i,lang)}</button>`).join('');
-  return `<p class="hear-next">Next day’s Greek NT: ${chapters.map(x=>chapterLink(x.name)).join(' · ')}</p><div class="hear-row"><a class="ch-link hear-vocab" href="bible/#vday${PLAN[i+1].date}_${chapters.map(x=>x.book+'-'+x.ch).join('_')}">Vocab<small>${chapters.length} chapters</small></a>${buttons}</div>`;
+  return `<p class="hear-next">Next day’s Greek NT: ${chapters.map(x=>chapterLink(x.name)).join(' · ')}</p><div class="hear-row">${recButton(i)}<a class="ch-link hear-vocab" href="bible/#vday${PLAN[i+1].date}_${chapters.map(x=>x.book+'-'+x.ch).join('_')}">Vocab<small>${chapters.length} chapters</small></a>${buttons}</div>`;
 }
 // what the lock screen and headphones show and control
 const MS=navigator.mediaSession;
@@ -881,6 +915,133 @@ PLAYER.addEventListener('error',()=>{
 });
 document.addEventListener('click',e=>{ const b=e.target.closest('.hear'); if(b) hear(+b.dataset.day,b.dataset.lang); });
 
+// Timing the Greek NT readings. After Record is tapped on a day, each Greek reading is timed from the
+// check mark before it to its own check mark. Saved like a note ("rt_<day>"), so it syncs as notes do.
+const GREEK_AT=[2,4,6,8];
+const TOO_QUICK=30000;   // two boxes checked almost together: not a real reading time
+function getRec(i){ try{ const r=JSON.parse(getNote('rt_'+i)); return r&&r.t?r:null; }catch(e){ return null; } }
+function saveRec(i,r){ setNote('rt_'+i,JSON.stringify(r||{})); }
+function greekOf(i){
+  return GREEK_AT.map(k=>{
+    const name=PLAN[i].readings[k], m=name.match(/^(.+) (\d+)$/), book=m?NT_BOOKS.indexOf(m[1]):-1;
+    return book<0?null:{k,name,key:`${book}-${m[2]}`};
+  }).filter(Boolean);
+}
+const clock=ms=>{const s=Math.max(0,Math.round(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+// a reading's number is one more than its place, so the reading before place k is "reading k"
+function recStatus(i,r){
+  const todo=greekOf(i).filter(g=>!r.d[g.k]&&!getChecked(i,g.k));
+  const running=todo.filter(g=>r.t[g.k-1]&&getChecked(i,g.k-1)).sort((a,b)=>r.t[b.k-1]-r.t[a.k-1])[0];
+  if(running) return `Timing ${running.name} · ${clock(Date.now()-r.t[running.k-1])}`;
+  const next=todo.find(g=>!getChecked(i,g.k-1));
+  if(next) return `Check off reading ${next.k} to start the clock for ${next.name}`;
+  return 'Finished. Tap Results.';
+}
+const recFace=r=>`${r?'Results':'● Record'}<small>today’s Greek</small>`;
+// the button goes first in the day's row of buttons; the running time shows under the row
+function recButton(i){
+  return greekOf(i).length?`<button type="button" class="rec-btn" data-day="${i}" data-on="${getRec(i)?1:0}">${recFace(getRec(i))}</button>`:'';
+}
+function recLine(i){
+  const r=getRec(i);
+  return `<p class="rec-status" data-day="${i}">${r?recStatus(i,r):''}</p>`;
+}
+function paintRec(){
+  document.querySelectorAll('.rec-btn').forEach(button=>{
+    const r=getRec(+button.dataset.day), on=r?'1':'0';
+    if(button.dataset.on!==on){ button.dataset.on=on; button.innerHTML=recFace(r); }
+  });
+  document.querySelectorAll('.rec-status').forEach(line=>{
+    const i=+line.dataset.day, r=getRec(i), text=r?recStatus(i,r):'';
+    if(line.textContent!==text) line.textContent=text;
+  });
+}
+setInterval(paintRec,1000);
+function startRec(i){
+  const r={t:{},d:{},x:{}};
+  // tapped after the reading before a Greek one was already checked off: the clock starts now
+  const g=greekOf(i).find(g=>getChecked(i,g.k-1)&&!getChecked(i,g.k));
+  if(g) r.t[g.k-1]=Date.now();
+  saveRec(i,r);
+}
+function recCheck(i,c,v){
+  const r=getRec(i); if(!r||c<1||c>8) return;
+  const now=Date.now();
+  if(v){ r.t[c]=now; if(GREEK_AT.includes(c)&&r.t[c-1]) r.d[c]=now-r.t[c-1]; }
+  else { delete r.t[c]; delete r.d[c]; }
+  saveRec(i,r);
+}
+
+// Results: each chapter's speed beside its difficulty rank, then all words divided by all the time
+let difficulty=null, speedDay=null;
+const getDifficulty=()=>difficulty||(difficulty=fetch('bible/data/difficulty.json')
+  .then(res=>{ if(!res.ok) throw new Error(res.status); return res.json(); })
+  .catch(e=>{ difficulty=null; throw e; }));
+function speedOf(i,table){
+  const r=getRec(i); if(!r) return {rows:[],missing:greekOf(i),words:0,ms:0,count:0};
+  const rows=[], missing=[];
+  let words=0, ms=0, count=0;
+  for(const g of greekOf(i)){
+    const took=r.d[g.k], info=table[g.key];
+    if(!took||took<TOO_QUICK||!info){ missing.push({...g,quick:!!took&&took<TOO_QUICK}); continue; }
+    const out=!!r.x[g.k];
+    rows.push({...g,...info,name:g.name,took,out,wpm:Math.round(info.n/(took/60000))});
+    if(!out){ words+=info.n; ms+=took; count++; }
+  }
+  rows.sort((a,b)=>a.rank-b.rank);
+  return {rows,missing,words,ms,count};
+}
+const overall=s=>Math.round(s.words/(s.ms/60000));
+async function showSpeed(i){
+  speedDay=i;
+  const box=document.getElementById('speed'), body=document.getElementById('speed-body');
+  document.getElementById('speed-title').innerHTML=`Greek reading speed<small>${formatDate(PLAN[i].date)}</small>`;
+  if(box.hidden){ body.innerHTML='<p class="speed-note">Loading…</p>'; box.hidden=false; box.scrollTop=0; }
+  let table;
+  try{ table=await getDifficulty(); }
+  catch(e){ body.innerHTML='<p class="speed-note">The word counts could not be loaded. Your times are saved; try again when you are online.</p>'; return; }
+  if(speedDay!==i) return;
+  const s=speedOf(i,table);
+  const past=[];
+  for(let n=0;n<localStorage.length;n++){
+    const m=localStorage.key(n).match(/^n_rt_(\d+)$/); if(!m||+m[1]===i) continue;
+    const other=speedOf(+m[1],table);
+    if(other.count) past.push([+m[1],other]);
+  }
+  past.sort((a,b)=>b[0]-a[0]);
+  body.innerHTML=`
+    <div class="speed-score">${s.count
+      ?`<b>${overall(s)}</b>words per minute overall<small>${s.words.toLocaleString()} words in ${clock(s.ms)} · ${s.count} chapter${s.count>1?'s':''}</small>`
+      :'No chapter has been timed yet.'}</div>
+    ${s.rows.map(x=>`<div class="speed-ch${x.out?' out':''}">
+      <strong>${x.name}</strong>
+      <span class="speed-wpm">${x.wpm}<small>words/min</small></span>
+      <small>Rank ${x.rank} of 260 · ${x.tag}<br>${x.n.toLocaleString()} words in ${clock(x.took)}</small>
+      <button type="button" class="speed-out" data-k="${x.k}">${x.out?'Count it':'Leave out'}</button>
+    </div>`).join('')}
+    ${s.missing.length?`<p class="speed-note">Not timed: ${s.missing.map(g=>g.name+(g.quick?' (checked off in under 30 seconds)':'')).join(', ')}.</p>`:''}
+    <p class="speed-note">Hardest chapter first: rank 1 is the hardest of the 260. The overall score is all the words divided by all the time. “Leave out” drops a chapter you were interrupted on.</p>
+    ${past.length?`<div class="speed-past"><h2>Other days you recorded</h2>${past.slice(0,20).map(([d,o])=>`<p><span>${formatDate(PLAN[d].date)}</span><span>${overall(o)} words/min · ${o.count} ch.</span></p>`).join('')}</div>`:''}
+    <button type="button" class="speed-erase">Erase this day’s recording</button>`;
+}
+document.addEventListener('click',e=>{
+  const hit=s=>e.target.closest(s);
+  if(hit('.rec-btn')){
+    const i=+hit('.rec-btn').dataset.day;
+    if(getRec(i)) showSpeed(i); else { startRec(i); paintRec(); }
+  }else if(hit('.speed-close')){
+    document.getElementById('speed').hidden=true; speedDay=null;
+  }else if(hit('.speed-out')){
+    const r=getRec(speedDay), k=hit('.speed-out').dataset.k;
+    if(!r) return;
+    if(r.x[k]) delete r.x[k]; else r.x[k]=1;
+    saveRec(speedDay,r); showSpeed(speedDay);
+  }else if(hit('.speed-erase')){
+    if(!confirm('Erase the reading times for this day?')) return;
+    saveRec(speedDay,null); document.getElementById('speed').hidden=true; speedDay=null; paintRec();
+  }
+});
+
 function buildDay(day,i){
     let html='';
     const isToday  = day.date===today;
@@ -894,7 +1055,7 @@ function buildDay(day,i){
     </div>`;
     html+=`<button class="mark-all-btn" onclick="toggleDay(${i})">${complete?'Unmark':'Mark All'}</button>`;
 
-    html+=hearRow(i);
+    html+=hearRow(i)+recLine(i);
 
     html+=`<div class="col-headers-row">`;
     for(let col=0;col<3;col++){
@@ -996,6 +1157,7 @@ if(window.visualViewport){
 
 function onCheck(d,c,v){
   setChecked(d,c,v);
+  recCheck(d,c,v);
   const card=document.getElementById(`day-${d}`);
   refresh();
 }
