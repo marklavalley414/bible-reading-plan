@@ -1143,11 +1143,13 @@ async function getSenses(){
   return senses;
 }
 const refOrder=r=>['here','o','u'].indexOf(r[5]), refPlace=r=>r.slice(0,3).join();
+const meaningKey=(l,label)=>`${l}~${label.replace(/ /g,'')}`;
 const oddEntry=(l,v,n,usual,here,r)=>
   ({l,v,n,odd:true,sense:`<b>here:</b> ${here} · <b>usually:</b> ${usual}`,g:`${here} (usually: ${usual})`,r});
 const oddWords=(all,i,c)=>(all[`${i}-${c}`]||[]).map(([l,v,usual,here,form,n,label,more,sid])=>{
-  const other=(more||[]).map(([b,ch,vs,lab,f,kind,m,s])=>[b,ch,vs,lab,[f],b===i&&ch===c&&kind!=='o'?'here':kind,m,s]);
-  return {...oddEntry(l,v,n,usual,here,[[i,c,v,label,[bareGreek(form)],'here',here,sid],...other].sort((x,y)=>refOrder(x)-refOrder(y))),sid};
+  const other=(more||[]).map(([b,ch,vs,lab,f,kind,m,s])=>{ const red=b===i&&ch===c&&kind!=='o';
+    return [b,ch,vs,lab,[f],red?'here':kind,m,s||(red?meaningKey(l,lab):'')]; });
+  return {...oddEntry(l,v,n,usual,here,[[i,c,v,label,[bareGreek(form)],'here',here,sid||meaningKey(l,label)],...other].sort((x,y)=>refOrder(x)-refOrder(y))),sid};
 });
 // A meaning follows the reader once its red reference has been tapped: for 30 days it is listed in any
 // chapter that uses the word that way, until it is read past without a tap. Those come first.
@@ -1258,13 +1260,88 @@ async function showVocabDay(due,spec){
   $('where').innerHTML=`Vocabulary<small>${noon.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</small>`;
   $('lexl').setAttribute('href','#lex-nt');
   document.title=`Vocabulary, ${label}`;
-  view.innerHTML=`<div class="voc"><p class="vback"><a href="../">‹ Back to your reading plan</a></p><h2 class="cn en">Vocabulary for ${label}</h2>
+  view.innerHTML=`<div class="voc"><p class="vback"><a href="../">‹ Back to your reading plan</a> · <a href="#learn">Words I’m learning ›</a></p><h2 class="cn en">Vocabulary for ${label}</h2>
   <p class="vnote">Up to 10 words a chapter. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you haven’t tapped by the end of ${label} is taken as known.</p>
   ${status?`<p class="vnote">${status}</p>`:''}
   ${vocabList.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way here. Their references: <span class="vkey-r">red</span> is this chapter, <span class="vkey-o">plain</span> the everyday meaning, <span class="vkey-u">blue</span> other unusual uses. Tap a red one if the meaning is new to you, and it will follow you to other chapters that use the word the same way.</p>':''}
   <p class="vnote" id="share">${shareText()}</p>
   ${sections}
   ${dropped.size?`<p class="known">Taken as known (tap one to bring it back):<br>${[...dropped].map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}</div>`;
+  window.scrollTo(0,0);
+}
+// "Words I’m learning": what has been tapped in the last 30 days and not since read past
+const LEARN_DAYS=30;
+// every unusual meaning under the name it is recorded by, including those found in one chapter only
+function meanings(all){
+  const found=new Map(), rows=Object.entries(all);
+  for(const [k,list] of rows){
+    const [b,c]=k.split('-').map(Number);
+    for(const [l,v,usual,here,form,n,label,more,sid] of list){
+      const key=sid||meaningKey(l,label), s=senseMap[sid];
+      if(found.has(key)) continue;
+      found.set(key,{l,n,more:more||[],usual:s?s.usual:usual,here:s?s.here:here,
+        at:s?Object.entries(s.at).flatMap(([x,y])=>{ const [bb,cc]=x.split('-').map(Number); return y.map(([vs,lab,f])=>[bb,cc,vs,lab,f]); })
+            :[[b,c,v,label,bareGreek(form)]]});
+    }
+  }
+  for(const [k,list] of rows) for(const [l,,usual,,,n,,more] of list) for(const [b,c,v,label,form,kind,here,sid] of more||[]){
+    const key=meaningKey(l,label);
+    if(kind==='u'&&!sid&&`${b}-${c}`===k&&!found.has(key)) found.set(key,{l,n,more,usual,here,at:[[b,c,v,label,form]]});
+  }
+  return found;
+}
+function learnedMeaning(key,m){
+  const own=new Set(m.at.map(refPlace)), ref=(kind,here,sid)=>([b,c,v,label,form])=>[b,c,v,label,[form],kind,here,sid];
+  const everyday=m.more.filter(x=>x[5]==='o').map(x=>[x[0],x[1],x[2],x[3],[x[4]],'o',x[6],'']);
+  const others=m.more.filter(x=>x[5]==='u'&&x[7]!==key&&x[6]!==m.here&&!own.has(refPlace(x))).slice(0,3)
+    .map(x=>[x[0],x[1],x[2],x[3],[x[4]],'u',x[6],x[7]]);
+  return oddEntry(m.l,'',m.n,m.usual,m.here,[...m.at.map(ref('here',m.here,key)),...everyday,...others]);
+}
+async function learnedWord(l){
+  const W=wordIndex, ids=W.w.map((x,k)=>x[0]===l?k:-1).filter(k=>k>=0);
+  if(!ids.length) return null;
+  const found=[];
+  for(const k of ids){
+    const n=Math.floor(k/100), file=occFiles[n]||(occFiles[n]=await getJSON(`data/vocab/occ/${n}.json`));
+    found.push(...file[k]);
+  }
+  found.sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);
+  let book=null;
+  const r=found.map(([b,c,v,forms])=>{ const label=b===book?`${c}:${v}`:`${W.books[b]} ${c}:${v}`; book=b; return [b,c,v,label,forms]; });
+  return {l,v:'',g:W.w[ids[0]][1],n:W.w[ids[0]][2],r};
+}
+async function showLearn(){
+  const turn=++vocabTurn, at=location.hash;
+  const [all]=await Promise.all([getSenses(),pullWords()]);
+  if(!wordIndex) wordIndex=await getJSON('data/vocab/words.json');
+  const words=settle(), known=meanings(all), now=Date.parse(today());
+  const age=w=>Math.round((now-Date.parse(w.tap))/864e5);
+  const tapped=Object.entries(words).filter(([,w])=>w.tap&&!w.known&&age(w)<LEARN_DAYS)
+    .sort(([a,x],[b,y])=>y.tap.localeCompare(x.tap)||a.localeCompare(b,'el'));
+  const items=[], unusual=new Set();
+  for(const [key,w] of tapped) if(key.includes('~')&&known.has(key)){
+    const m=known.get(key); unusual.add(m.l); items.push({...learnedMeaning(key,m),key,review:true,days:age(w)});
+  }
+  for(const [key,w] of tapped) if(!key.includes('~')&&!unusual.has(key)){
+    const x=await learnedWord(key); if(x) items.push({...x,key,review:true,days:age(w)});
+  }
+  if(turn!==vocabTurn||location.hash!==at) return;   // moved on while waiting
+  curB=null; curLex='nt'; septuagintPage(null);
+  items.sort((a,b)=>a.days-b.days||a.l.localeCompare(b.l,'el'));
+  vocabList=items;
+  const group=(title,test)=>{
+    const rows=items.map((w,k)=>test(w)?vocabRow(w,k):'').join('');
+    return rows?`<h3 class="vch">${title}</h3>${rows}`:'';
+  };
+  $('where').innerHTML='Words I’m learning';
+  $('lexl').setAttribute('href','#lex-nt');
+  document.title='Words I’m learning';
+  view.innerHTML=`<div class="voc"><p class="vback"><a href="../">‹ Back to your reading plan</a></p><h2 class="cn en">Words I’m learning</h2>
+  <p class="vnote">Words you have tapped in the last ${LEARN_DAYS} days and not since read past. Try to recall each one, then use the light bulb. Tap a red reference if you still don’t know it, and it stays for another ${LEARN_DAYS} days.</p>
+  ${items.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way. Their references: <span class="vkey-r">red</span> is the meaning you are learning, <span class="vkey-o">plain</span> the everyday meaning, <span class="vkey-u">blue</span> other unusual uses.</p>':''}
+  <p class="vnote" id="share">${shareText()}</p>
+  ${group('This week',w=>w.days<7)}${group('Earlier',w=>w.days>=7)}
+  ${items.length?'':'<p class="vnote">Nothing yet. Tap a reference on any Vocab page and the word will appear here.</p>'}</div>`;
   window.scrollTo(0,0);
 }
 const VDAY=/^vday(\d{4}-\d\d-\d\d)_(\d+-\d+(?:_\d+-\d+)*)$/;
@@ -1288,7 +1365,7 @@ async function showVocab(i,c){
   $('where').innerHTML=`${name}<small>Vocabulary</small>`;
   $('lexl').setAttribute('href','#lex-nt');
   document.title=`${name} vocabulary`;
-  view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a></p><h2 class="cn en">${name} · Vocabulary</h2>
+  view.innerHTML=`<div class="voc"><p class="vback"><a href="#b${i}-${c}">‹ Back to ${name}</a> · <a href="#learn">Words I’m learning ›</a></p><h2 class="cn en">${name} · Vocabulary</h2>
   <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you don’t tap today is taken as known.</p>
   <p class="vnote">${status}</p>
   ${vocabList.some(w=>w.odd)?'<p class="vnote"><span class="vkey">Blue words</span> are familiar ones used in an unfamiliar way here. Their references: <span class="vkey-r">red</span> is this chapter, <span class="vkey-o">plain</span> the everyday meaning, <span class="vkey-u">blue</span> other unusual uses. Tap a red one if the meaning is new to you, and it will follow you to other chapters that use the word the same way.</p>':''}
@@ -1338,9 +1415,10 @@ document.addEventListener('click',e=>{
   if(ref){
     e.preventDefault(); const at=ref.dataset.vr.split('-').map(Number);
     const w=vocabList[at[0]], [b,c,,,,kind,,sid]=w.r[at[1]];
-    if(kind!=='o'&&kind!=='u'){
+    if(w.review){ if(kind!=='o'&&kind!=='u') markTapped(w.key); }
+    else if(kind!=='o'&&kind!=='u'){
       if(!w.odd||w.mine) markTapped(w.l);
-      if(sid&&senseMap[sid]) markTapped(sid,w.follows?.includes(sid)?null:`${b}-${c}`);
+      if(sid) markTapped(sid,w.follows?.includes(sid)?null:`${b}-${c}`);
     }
     showVocabVerse(...at); return;
   }
@@ -1360,6 +1438,7 @@ async function route(){
     }
     closeCard();
     if(m=h.match(VDAY)){ base=shown=h; return await showVocabDay(m[1],m[2]); }
+    if(h==='learn'){ base=shown=h; return await showLearn(); }
     if(m=h.match(/^voc(\d+)-(\d+)$/)){ base=shown=h; return await showVocab(+m[1],+m[2]); }
     if(m=h.match(/^b(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2]); }
     if(m=h.match(/^v(\d+)-(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2],+m[3]); }

@@ -298,8 +298,10 @@ button:hover,.btn-sec:hover{background:none}
 .u-actions>*{flex:1;border-left:1px solid var(--line)}
 .u-actions>:first-child{border-left:0}
 .u-actions>button,.u-actions>a,.u-more summary{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;list-style:none;font-size:15px;white-space:nowrap;padding:0 10px;color:var(--acc)}
+.u-actions>a.u-words{flex:1.2;text-decoration:none}
 .u-actions>a{flex:2;background:none;border-width:0 0 0 1px;border-radius:0;font-family:inherit;letter-spacing:0;color:var(--acc)}
 .u-more summary::-webkit-details-marker{display:none}
+@media(max-width:480px){.u-actions>button,.u-actions>a,.u-more summary{font-size:14px;padding:0 4px;min-width:0;white-space:normal;line-height:1.2}}
 .u-more>div{position:absolute;right:0;top:50px;width:min(340px,100%);z-index:150;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .u-more .search-wrap{flex-basis:100%}
 .u-more>div>button{min-height:40px;padding:6px 10px;border:1px solid var(--line)}
@@ -1335,7 +1337,8 @@ document.addEventListener('visibilitychange',()=>{
   const prog=el('div','u-prog','<div class="u-txt"></div><div class="u-track"><i></i></div>');
   const more=el('details','u-more','<summary>More</summary><div></div>');
   more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,reset,stats);
-  const actions=el('nav','u-actions'); actions.append(today,bible,more);
+  const words=el('a','ch-link u-words','My words'); words.href='bible/#learn';
+  const actions=el('nav','u-actions'); actions.append(today,bible,words,more);
   const top=el('div','u-top'); top.append(bar,actions,prog,$('#sync-status'));
   controls.before(top); controls.remove(); month.remove(); $('.legend').remove();
   // the menu closes once something in it is used, or on a tap elsewhere
