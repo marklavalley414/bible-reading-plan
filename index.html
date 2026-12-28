@@ -363,6 +363,8 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .hear.on,.hear.on:hover{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
   .hear-credit{margin:-2px 0 8px;font-size:11px;line-height:1.35;text-align:center;color:var(--mut)}
   .hear-credit a{color:inherit}
+  .hear-row a.hear-vocab{flex:1;min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px 8px;border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:16px;line-height:1.25;text-align:center;text-decoration:none}
+  .hear-vocab small{font-size:12px;opacity:.75}
   .hear-next{margin:2px 0 6px;font-size:15px;line-height:1.4;color:var(--mut)}
   .hear-next .ch-link{color:var(--acc);white-space:nowrap}
 </style>
@@ -793,7 +795,7 @@ function refresh(){
 
 // Play a day's Greek NT chapters one after another, in English or in Greek
 const PLAYER=new Audio();
-const HEAR_LANGS={en:['English','Berean Literal'],el:['Greek','Westcott–Hort']};
+const HEAR_LANGS={el:['Greek','Westcott–Hort'],en:['English','Berean Literal']};
 const GREEK_FILES='Matt,Mark,Luke,John,Acts,Roma,_1Co,_2Co,Gala,Ephe,Phil,Colo,_1Th,_2Th,_1Ti,_2Ti,Titu,Phlm,Hebr,Jame,_1Pe,_2Pe,_1Jn,_2Jn,_3Jn,Jude,Reve'.split(',');
 const ONE_CHAPTER=[56,62,63,64];  // Philemon, 2 and 3 John, Jude: their Greek files are numbered 00
 const hearSrc={
@@ -805,7 +807,7 @@ let heard=null;        // the button now playing or paused: {day, lang, list, at
 function hearFace(i,lang){
   const [name,version]=HEAR_LANGS[lang], mine=heard&&heard.day===i&&heard.lang===lang;
   const place=mine?heard:hearPlaces[i+lang];
-  const where=place?`${place.list[place.at].name} · ${place.at+1} of ${place.list.length}`:version;
+  const where=place?place.list[place.at].name:version;
   return `${mine&&!PLAYER.paused?'❚❚':'▶'} ${name}<small>${where}</small>`;
 }
 const hearOn=(i,lang)=>!!heard&&heard.day===i&&heard.lang===lang&&!PLAYER.paused;
@@ -820,7 +822,7 @@ function hearRow(i){
   const chapters=nextGreek(i);
   if(!chapters.length) return '';
   const buttons=Object.keys(HEAR_LANGS).map(lang=>`<button type="button" class="hear${hearOn(i,lang)?' on':''}" data-day="${i}" data-lang="${lang}">${hearFace(i,lang)}</button>`).join('');
-  return `<p class="hear-next">Next day’s Greek NT: ${chapters.map(x=>chapterLink(x.name)).join(' · ')}</p><div class="hear-row">${buttons}</div>`;
+  return `<p class="hear-next">Next day’s Greek NT: ${chapters.map(x=>chapterLink(x.name)).join(' · ')}</p><div class="hear-row"><a class="ch-link hear-vocab" href="bible/#vday${PLAN[i+1].date}_${chapters.map(x=>x.book+'-'+x.ch).join('_')}">Vocab<small>${chapters.length} chapters</small></a>${buttons}</div>`;
 }
 // what the lock screen and headphones show and control
 const MS=navigator.mediaSession;

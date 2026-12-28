@@ -232,6 +232,8 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .vocab svg{width:22px;height:22px}
 .vocab span{font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em}
 .voc{max-width:36em;margin:0 auto}
+.vch{font-size:21px;text-align:center;margin:26px 0 8px}
+.vch a{color:inherit;text-decoration:none}
 .vback{margin:6px 0 0}
 .vnote{color:var(--mut);font-size:13px;text-align:center}
 .vw{display:grid;grid-template-columns:2rem minmax(0,1fr);padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.5}
@@ -1045,9 +1047,10 @@ function settle(){
     localStorage.removeItem('vocab_known');
   }catch(e){}
   for(const w of Object.values(words)){
-    if(!w.shown||w.shown>=now) continue;
-    if(!(w.tap>=w.shown)) w.known=w.shown;
-    delete w.shown;
+    const end=w.due>w.shown?w.due:w.shown;
+    if(!w.shown||end>=now) continue;
+    if(!(w.tap>=w.shown)) w.known=end;
+    delete w.shown; delete w.due;
   }
   setWords(words); return words;
 }
@@ -1058,9 +1061,9 @@ let shareState='off', shareTimer=null, remoteWords={}, vocabTurn=0;
 // later dates win; a tap on or after the day a word was taken as known cancels that
 function joinWord(a={},b={}){
   const w={};
-  for(const k of ['shown','tap','known']){ const d=[a[k],b[k]].filter(Boolean).sort().pop(); if(d) w[k]=d; }
+  for(const k of ['shown','due','tap','known']){ const d=[a[k],b[k]].filter(Boolean).sort().pop(); if(d) w[k]=d; }
   if(w.known&&w.tap>=w.known) delete w.known;
-  if(w.known&&w.shown<=w.known) delete w.shown;
+  if(w.known&&w.shown<=w.known){ delete w.shown; delete w.due; }
   return w;
 }
 async function syncCall(body){
@@ -1097,7 +1100,7 @@ async function pushWords(){
   const notes={};
   for(const [l,w] of Object.entries(getWords())){
     const there=remoteWords[l], joined=joinWord(w,there);
-    if(there&&['shown','tap','known'].every(k=>joined[k]===there[k])) continue;
+    if(there&&['shown','due','tap','known'].every(k=>joined[k]===there[k])) continue;
     notes['vw_'+l]={v:JSON.stringify(joined),t:Math.max(Date.now(),(there?.t||0)+1)};
   }
   if(!Object.keys(notes).length) return;
@@ -1110,9 +1113,9 @@ const shareText=()=>({
   offline:'Your other devices could not be reached just now. This will be shared next time.'
 })[shareState];
 function showShare(){ const p=$('share'); if(p) p.textContent=shareText(); }
-function markShown(list){
+function markShown(list,due){
   const words=getWords(), now=today();
-  for(const x of list){ if(x.mine) continue; const w=words[x.l]||(words[x.l]={}); w.shown=w.shown||now; }
+  for(const x of list){ if(x.mine) continue; const w=words[x.l]||(words[x.l]={}); w.shown=w.shown||now; if(due>now&&!(w.due>=due)) w.due=due; }
   setWords(words);
 }
 function markTapped(lemma){
@@ -1159,6 +1162,47 @@ function vocabRefs(w,k){
     +(rest>0?`<details><summary>${rest} more</summary><div class="vrefs">${w.r.slice(SHOWN_REFS).map((r,j)=>link(r,j+SHOWN_REFS)).join('')}</div></details>`:'')
     +(w.r.length===1&&w.n>1?`<span>${w.n} times, all in this verse</span>`:'');
 }
+const vocabRow=(w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi><button type="button" class="bulb" aria-label="Meaning" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="glass" d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.4 1.3 2.4h5c.2-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/><path d="M9.7 19h4.6M10.7 21.5h2.6"/></svg></button><span class="vmean" hidden>${w.g} </span> <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`;
+// The Vocab lists of a day's Greek NT chapters on one page (opened from the reading plan)
+async function showVocabDay(due,spec){
+  const turn=++vocabTurn, at=location.hash;
+  const [a]=await Promise.all([getAux('nt'),pullWords()]);
+  const parts=await Promise.all(spec.split('_').map(async x=>{
+    const [i,c]=x.split('-').map(Number);
+    return {i,c,chapter:(await getVocab(i))[String(c)]||[],mine:await notedInChapter(i,c).catch(()=>null)};
+  }));
+  if(turn!==vocabTurn||location.hash!==at) return;   // moved on while waiting
+  curB=null; curLex='nt'; septuagintPage(null);
+  const words=settle(), listed=new Set(), dropped=new Set();
+  let sections='', starred=0;
+  vocabList=[];
+  for(const {i,c,chapter,mine} of parts){
+    const noted=(mine?mine.here:[]).filter(w=>!listed.has(w.l));
+    for(const w of noted) w.mine=true;
+    const list=chooseWords(chapter.filter(w=>!listed.has(w.l)),noted,words), from=vocabList.length;
+    for(const w of list){ listed.add(w.l); if(w.mine) starred++; }
+    for(const w of chapter) if(words[w.l]?.known&&!noted.some(x=>x.l===w.l)) dropped.add(w.l);
+    vocabList.push(...list);
+    sections+=`<h3 class="vch"><a href="#b${i}-${c}">${sing(bookInfo(a,i).en)} ${c}</a></h3>`
+      +(list.map((w,k)=>vocabRow(w,from+k)).join('')||'<p class="vnote">No words to list for this chapter.</p>');
+  }
+  markShown(vocabList,due);
+  pushWords().then(showShare);
+  const noon=new Date(due+'T12:00'), label=noon.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  const status=parts.some(p=>!p.mine)?'Your notes could not be checked just now. Please reload the page.'
+    :starred?`Words from your notes are marked ★: ${starred}.`:'';
+  $('where').innerHTML=`Vocabulary<small>${noon.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</small>`;
+  $('lexl').setAttribute('href','#lex-nt');
+  document.title=`Vocabulary, ${label}`;
+  view.innerHTML=`<div class="voc"><p class="vback"><a href="../">‹ Back to your reading plan</a></p><h2 class="cn en">Vocabulary for ${label}</h2>
+  <p class="vnote">Up to 10 words a chapter. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you haven’t tapped by the end of ${label} is taken as known.</p>
+  ${status?`<p class="vnote">${status}</p>`:''}
+  <p class="vnote" id="share">${shareText()}</p>
+  ${sections}
+  ${dropped.size?`<p class="known">Taken as known (tap one to bring it back):<br>${[...dropped].map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}</div>`;
+  window.scrollTo(0,0);
+}
+const VDAY=/^vday(\d{4}-\d\d-\d\d)_(\d+-\d+(?:_\d+-\d+)*)$/;
 async function showVocab(i,c){
   const turn=++vocabTurn, at=location.hash;
   const [a,b,all]=await Promise.all([getAux('nt'),getBook(i),getVocab(i),pullWords()]);
@@ -1183,7 +1227,7 @@ async function showVocab(i,c){
   <p class="vnote">Up to 10 words: those from your notes first, then ones likely to be hard. The light bulb shows the meaning. Tap a reference if you don’t know a word. A word you don’t tap today is taken as known.</p>
   <p class="vnote">${status}</p>
   <p class="vnote" id="share">${shareText()}</p>
-  ${vocabList.map((w,k)=>`<div class="vw${w.mine?' mine':''}"><span class="vv">${w.v}</span><div><bdi class="gk">${w.l}</bdi><button type="button" class="bulb" aria-label="Meaning" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="glass" d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.4 1.3 2.4h5c.2-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/><path d="M9.7 19h4.6M10.7 21.5h2.6"/></svg></button><span class="vmean" hidden>${w.g} </span> <span class="vn2">${w.n}×${w.mine?' · ★ your notes':''}</span><div class="vrefs">${vocabRefs(w,k)}</div></div></div>`).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
+  ${vocabList.map(vocabRow).join('')||'<p class="vnote">No words to list for this chapter.</p>'}
   ${dropped.length?`<p class="known">Taken as known (tap one to bring it back):<br>${dropped.map(l=>`<button type="button" data-unknow="${l}">${l}</button>`).join('')}</p>`:''}
   ${mine&&mine.unknown.length?`<p class="vnote">In your notes but not matched to a New Testament word: <bdi>${mine.unknown.map(esc).join(', ')}</bdi></p>`:''}</div>`;
   window.scrollTo(0,0);
@@ -1198,7 +1242,9 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',async e=>{
   const no=e.target.closest('button[data-unknow]'); if(!no) return;
   markTapped(no.dataset.unknow);
-  const y=scrollY; await showVocab(curB,curC); scrollTo(0,y);
+  const y=scrollY, day=location.hash.slice(1).match(VDAY);
+  if(day) await showVocabDay(day[1],day[2]); else await showVocab(curB,curC);
+  scrollTo(0,y);
 });
 // The verse as the chapter page shows it, with every form of the word made red and tappable
 async function showVocabVerse(k,j){
@@ -1242,6 +1288,7 @@ async function route(){
       return showLexCard(id);
     }
     closeCard();
+    if(m=h.match(VDAY)){ base=shown=h; return await showVocabDay(m[1],m[2]); }
     if(m=h.match(/^voc(\d+)-(\d+)$/)){ base=shown=h; return await showVocab(+m[1],+m[2]); }
     if(m=h.match(/^b(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2]); }
     if(m=h.match(/^v(\d+)-(\d+)-(\d+)$/)){ base=shown=h; return await showChapter(+m[1],+m[2],+m[3]); }
