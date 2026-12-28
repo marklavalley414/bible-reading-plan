@@ -368,6 +368,15 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .hear-next{margin:2px 0 6px;font-size:15px;line-height:1.4;color:var(--mut)}
   .hear-next .ch-link{color:var(--acc);white-space:nowrap}
 </style>
+<style id="follow-style">
+  #follow{position:fixed;inset:0;z-index:210;display:flex;flex-direction:column;background:var(--panel);color:var(--ink);padding-top:env(safe-area-inset-top)}
+  #follow[hidden]{display:none}
+  .fol-bar{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:3px double var(--line)}
+  .fol-bar span{flex:1;min-width:0;font-size:19px;font-weight:700;line-height:1.2}
+  .fol-bar span small{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+  .fol-bar button{min-height:44px;min-width:88px;margin:0;font-size:16px;cursor:pointer}
+  #follow iframe{flex:1;min-height:0;width:100%;border:0}
+</style>
 <style id="rec-style">
   .hear-row .rec-btn{flex:1;min-width:0;min-height:48px;margin:0;padding:5px 8px;border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:16px;line-height:1.25;white-space:normal;cursor:pointer}
   .rec-btn small{display:block;font-size:12px;opacity:.75}
@@ -448,6 +457,10 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
       <button onclick="closeNote()">Done</button></div>
     <div class="notes-input" id="editor-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes" autocapitalize="sentences"></div>
   </div>
+</div>
+
+<div id="follow" hidden>
+  <div class="fol-bar"><span id="fol-title"></span><button type="button" class="fol-play"></button><button type="button" class="fol-close">Close</button></div>
 </div>
 
 <div id="speed" hidden>
@@ -895,7 +908,7 @@ function hear(i,lang){
     return;
   }
   if(heard){ heard.time=PLAYER.currentTime||heard.time; hearPlaces[heard.day+heard.lang]=heard; }
-  const list=nextGreek(i).map(x=>({name:x.name,src:hearSrc[lang](x.book,x.ch)}));
+  const list=nextGreek(i).map(x=>({name:x.name,book:x.book,ch:x.ch,src:hearSrc[lang](x.book,x.ch)}));
   if(!list.length) return;
   heard=hearPlaces[i+lang]||{day:i,lang,list,at:0,time:0};
   playHear();
@@ -913,7 +926,95 @@ PLAYER.addEventListener('error',()=>{
   delete hearPlaces[heard.day+heard.lang]; heard=null; paintHear();
   alert('The recording could not be loaded. Please check your connection and try again.');
 });
-document.addEventListener('click',e=>{ const b=e.target.closest('.hear'); if(b) hear(+b.dataset.day,b.dataset.lang); });
+// Following along: while the English is read, the same chapter is shown in Greek by the Bible
+// reader (in a frame, so its layout and word helps are unchanged) and the verse being read is
+// highlighted. bible/data/follow.json says where each verse starts in each recording.
+const follow={open:false,times:null,loaded:'',held:0,lock:null,asking:false,last:null};
+const folFrame=()=>document.querySelector('#follow iframe');
+const folTrack=()=>heard&&heard.lang==='en'?heard.list[heard.at]:null;
+const FRAME_STYLE='.listen,#lstop,.gcredit{display:none!important}.vr.fol{background:var(--hi);border-radius:6px;box-shadow:0 0 0 4px var(--hi)}';
+function makeFrame(url){
+  const frame=document.createElement('iframe');
+  frame.title='The chapter in Greek';
+  frame.addEventListener('load',()=>{
+    const doc=frame.contentDocument;
+    if(!doc) return;
+    if(!frame.contentWindow.location.pathname.includes('/bible/')) return closeFollow();   // a link back to the plan
+    const style=doc.createElement('style'); style.textContent=FRAME_STYLE; doc.head.append(style);
+    // scrolling by hand holds the page still for a while
+    for(const kind of ['touchstart','touchmove','wheel','mousedown']) doc.addEventListener(kind,()=>follow.held=Date.now()+6000,{passive:true});
+  });
+  frame.src=url;
+  document.getElementById('follow').append(frame);
+}
+function openFollow(){
+  if(!follow.open){
+    follow.open=true; follow.loaded=''; follow.held=0;
+    try{ follow.last=localStorage.getItem('bible-last'); }catch(e){}
+    document.getElementById('follow').hidden=false; document.body.style.overflow='hidden';
+  }
+  if(!follow.times) fetch('bible/data/follow.json').then(r=>r.ok?r.json():Promise.reject())
+    .then(t=>{ follow.times=t; followNow(); }).catch(()=>{});
+  followNow(); stayAwake();
+}
+function closeFollow(){
+  follow.open=false;
+  document.getElementById('follow').hidden=true; document.body.style.overflow='';
+  folFrame()?.remove();
+  // following along does not change where the Bible reader opens next
+  try{ follow.last===null?localStorage.removeItem('bible-last'):localStorage.setItem('bible-last',follow.last); }catch(e){}
+  stayAwake();
+}
+function followNow(){
+  if(!follow.open) return;
+  const track=folTrack(), play=document.querySelector('.fol-play');
+  play.hidden=!track; play.textContent=PLAYER.paused?'▶ Play':'❚❚ Pause';
+  const title=track?`${track.name}<small>${heard.at+1} of ${heard.list.length} · Berean Literal</small>`:'Reading finished';
+  const head=document.getElementById('fol-title'); if(head.innerHTML!==title) head.innerHTML=title;
+  if(!track) return;
+  const key=`${track.book}-${track.ch}`, frame=folFrame();
+  if(follow.loaded!==key){
+    follow.loaded=key; follow.held=0;
+    if(frame) frame.contentWindow.location.replace('bible/#b'+key); else makeFrame('bible/#b'+key);
+    return;
+  }
+  const doc=frame?.contentDocument, rows=follow.times?.[key];
+  if(!doc||!rows) return;
+  let verse=0;
+  for(const [v,start] of rows){ if(start>PLAYER.currentTime+0.15) break; verse=v; }
+  const row=verse?doc.getElementById(`v${key}-${verse}`):null;
+  if(!row||row.classList.contains('fol')) return;
+  doc.querySelectorAll('.vr.fol').forEach(x=>x.classList.remove('fol'));
+  row.classList.add('fol');
+  const win=frame.contentWindow;
+  if(Date.now()>follow.held) win.scrollTo({top:Math.max(0,win.scrollY+row.getBoundingClientRect().top-win.innerHeight*0.28),behavior:'smooth'});
+}
+// the screen stays on while the Greek is being followed
+async function stayAwake(){
+  const wanted=()=>follow.open&&!PLAYER.paused&&document.visibilityState==='visible';
+  if(!wanted()){
+    const lock=follow.lock; follow.lock=null; lock?.release().catch(()=>{});
+    return;
+  }
+  if(follow.lock||follow.asking||!navigator.wakeLock) return;
+  follow.asking=true;
+  try{
+    const lock=await navigator.wakeLock.request('screen');
+    if(wanted()){ follow.lock=lock; lock.addEventListener('release',()=>{ if(follow.lock===lock) follow.lock=null; }); }
+    else lock.release().catch(()=>{});
+  }catch(e){}
+  follow.asking=false;
+}
+for(const kind of ['timeupdate','loadedmetadata','play','pause','ended']) PLAYER.addEventListener(kind,()=>{ followNow(); if(kind!=='timeupdate') stayAwake(); });
+document.addEventListener('visibilitychange',()=>{ followNow(); stayAwake(); });
+document.addEventListener('click',e=>{
+  if(e.target.closest('.fol-close')) return closeFollow();
+  if(e.target.closest('.fol-play')){ if(PLAYER.paused) PLAYER.play().catch(()=>{}); else PLAYER.pause(); return; }
+  const b=e.target.closest('.hear'); if(!b) return;
+  const day=+b.dataset.day, lang=b.dataset.lang, wasPlaying=hearOn(day,lang);
+  hear(day,lang);
+  if(!wasPlaying&&lang==='en'&&heard) openFollow();
+});
 
 // Timing the Greek NT readings. After Record is tapped on a day, each Greek reading is timed from the
 // check mark before it to its own check mark. Saved like a note ("rt_<day>"), so it syncs as notes do.
