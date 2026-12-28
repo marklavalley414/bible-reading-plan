@@ -356,6 +356,14 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .lxx-note{margin-left:30px}
 }
 </style>
+<style id="hear-style">
+  .hear-row{display:flex;gap:8px;margin:2px 0 8px}
+  .hear-row .hear{flex:1;min-width:0;min-height:48px;margin:0;padding:5px 8px;line-height:1.25;white-space:normal;text-transform:none;letter-spacing:0;cursor:pointer}
+  .hear small{display:block;font-size:12px;opacity:.75}
+  .hear.on,.hear.on:hover{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+  .hear-credit{margin:-2px 0 8px;font-size:11px;line-height:1.35;text-align:center;color:var(--mut)}
+  .hear-credit a{color:inherit}
+</style>
 </head>
 <body>
 
@@ -781,6 +789,88 @@ function refresh(){
   renderCalendar(); updateStats();
 }
 
+// Play a day's Greek NT chapters one after another, in English or in Greek
+const PLAYER=new Audio();
+const HEAR_LANGS={en:['English','Berean Literal'],el:['Greek','Westcott–Hort']};
+const GREEK_FILES='Matt,Mark,Luke,John,Acts,Roma,_1Co,_2Co,Gala,Ephe,Phil,Colo,_1Th,_2Th,_1Ti,_2Ti,Titu,Phlm,Hebr,Jame,_1Pe,_2Pe,_1Jn,_2Jn,_3Jn,Jude,Reve'.split(',');
+const ONE_CHAPTER=[56,62,63,64];  // Philemon, 2 and 3 John, Jude: their Greek files are numbered 00
+const hearSrc={
+  en:(i,c)=>`bible/audio/${i}-${c}.m4a`,
+  el:(i,c)=>`https://archive.org/download/AudiogreeknewtestamentOfWescott.hort.readByMarilynPhemister/${String(i-38).padStart(2,'0')}${GREEK_FILES[i-39]}${String(ONE_CHAPTER.includes(i)?0:c).padStart(2,'0')}.mp3`
+};
+const hearPlaces={};   // where each button was paused, so it goes on from there
+let heard=null;        // the button now playing or paused: {day, lang, list, at, time}
+function hearFace(i,lang){
+  const [name,version]=HEAR_LANGS[lang], mine=heard&&heard.day===i&&heard.lang===lang;
+  const place=mine?heard:hearPlaces[i+lang];
+  const where=place?`${place.list[place.at].name} · ${place.at+1} of ${place.list.length}`:version;
+  return `${mine&&!PLAYER.paused?'❚❚':'▶'} ${name}<small>${where}</small>`;
+}
+const hearOn=(i,lang)=>!!heard&&heard.day===i&&heard.lang===lang&&!PLAYER.paused;
+function hearRow(i){
+  const buttons=Object.keys(HEAR_LANGS).map(lang=>`<button type="button" class="hear${hearOn(i,lang)?' on':''}" data-day="${i}" data-lang="${lang}">${hearFace(i,lang)}</button>`).join('');
+  return `<div class="hear-row">${buttons}</div>`;
+}
+// what the lock screen and headphones show and control
+const MS=navigator.mediaSession;
+function nameHear(){
+  if(!MS||!window.MediaMetadata) return;
+  MS.metadata=heard?new MediaMetadata({title:heard.list[heard.at].name,artist:heard.lang==='el'?'Greek · Marilyn Phemister':'English · Berean Literal Bible',album:document.title}):null;
+}
+function skipHear(step){
+  if(!heard||!heard.list[heard.at+step]) return;
+  heard.at+=step; heard.time=0; playHear();
+}
+if(MS) for(const [action,run] of [['play',()=>PLAYER.play()],['pause',()=>PLAYER.pause()],['previoustrack',()=>skipHear(-1)],['nexttrack',()=>skipHear(1)]])
+  try{ MS.setActionHandler(action,run); }catch(e){}
+function paintHear(){
+  nameHear();
+  document.querySelectorAll('.hear').forEach(b=>{
+    b.innerHTML=hearFace(+b.dataset.day,b.dataset.lang);
+    b.classList.toggle('on',hearOn(+b.dataset.day,b.dataset.lang));
+  });
+  // the Greek reader is credited under the buttons while the recording is in use
+  document.querySelectorAll('.hear-credit').forEach(x=>x.remove());
+  if(heard&&heard.lang==='el') document.querySelector(`.hear[data-day="${heard.day}"]`)?.parentElement.insertAdjacentHTML('afterend',
+    '<p class="hear-credit">Greek reading: Marilyn Phemister © 2001 (<a href="https://creativecommons.org/licenses/by-nc/3.0/us/" target="_blank" rel="noopener">CC BY-NC 3.0</a>), from the <a href="https://archive.org/details/AudiogreeknewtestamentOfWescott.hort.readByMarilynPhemister" target="_blank" rel="noopener">Internet Archive</a></p>');
+}
+function playHear(){
+  const track=heard, at=track.at;
+  PLAYER.src=track.list[track.at].src;
+  const from=track.time; if(from) PLAYER.addEventListener('loadedmetadata',()=>{ if(heard===track&&track.at===at) PLAYER.currentTime=from; },{once:true});
+  PLAYER.play().catch(()=>paintHear());
+  paintHear();
+}
+function hear(i,lang){
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}  // heard with the silent switch on
+  if(heard&&heard.day===i&&heard.lang===lang){
+    if(PLAYER.paused) PLAYER.play().catch(()=>{}); else PLAYER.pause();
+    return;
+  }
+  if(heard){ heard.time=PLAYER.currentTime||heard.time; hearPlaces[heard.day+heard.lang]=heard; }
+  const list=[...document.querySelectorAll(`#day-${i} .reading-item.grk a.ch-link`)].map(a=>{
+    const m=a.getAttribute('href').match(/#b(\d+)-(\d+)$/);
+    return m&&{name:a.textContent,src:hearSrc[lang](+m[1],+m[2])};
+  }).filter(Boolean);
+  if(!list.length) return;
+  heard=hearPlaces[i+lang]||{day:i,lang,list,at:0,time:0};
+  playHear();
+}
+PLAYER.addEventListener('play',paintHear);
+PLAYER.addEventListener('pause',paintHear);
+PLAYER.addEventListener('ended',()=>{
+  if(!heard) return;
+  heard.time=0;
+  if(++heard.at<heard.list.length) playHear();
+  else { delete hearPlaces[heard.day+heard.lang]; heard=null; paintHear(); }
+});
+PLAYER.addEventListener('error',()=>{
+  if(!heard) return;
+  delete hearPlaces[heard.day+heard.lang]; heard=null; paintHear();
+  alert('The recording could not be loaded. Please check your connection and try again.');
+});
+document.addEventListener('click',e=>{ const b=e.target.closest('.hear'); if(b) hear(+b.dataset.day,b.dataset.lang); });
+
 function buildDay(day,i){
     let html='';
     const isToday  = day.date===today;
@@ -793,6 +883,8 @@ function buildDay(day,i){
       ${isToday?'<span class="today-badge">Today</span>':''}
     </div>`;
     html+=`<button class="mark-all-btn" onclick="toggleDay(${i})">${complete?'Unmark':'Mark All'}</button>`;
+
+    html+=hearRow(i);
 
     html+=`<div class="col-headers-row">`;
     for(let col=0;col<3;col++){
