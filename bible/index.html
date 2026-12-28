@@ -319,6 +319,7 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 .bk{border-top-color:var(--line)}
 @media(max-width:500px){.title h1{font-size:25px}}
 </style>
+<script src="../offline.js"></script>
 </head>
 <body>
 <header><nav>
@@ -924,7 +925,8 @@ function hush(){
   PLAYER.pause(); paintListen(playing,false); playing=null; audioMode('auto');
 }
 function playPart(track){
-  PLAYER.src=recording(track.chapters[track.part]);
+  const src=recording(track.chapters[track.part]);
+  PLAYER.src=window.offlineAudio?offlineAudio.url(src):src;
   const from=track.time; if(from) PLAYER.addEventListener('loadedmetadata',()=>{ PLAYER.currentTime=from; },{once:true});
   const mine=turn;
   PLAYER.play().catch(()=>{ if(mine===turn) hush(); });
@@ -950,6 +952,7 @@ function listenFor(h2,chapters,lang){
   }
   const btn=document.createElement('button'); btn.type='button'; btn.className='listen';
   const track={btn,chapters,part:0,time:0,lang};
+  window.offlineAudio?.prepare(chapters.map(recording));
   if(lang) btn.dataset.lang=lang;
   paintListen(track,false);
   btn.onclick=()=>playing===track?hush():listen(track);
