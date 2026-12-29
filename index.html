@@ -576,6 +576,13 @@ const PSALM_DAYS={'Psalm 115':'Psalms 115–116','Psalm 116':'Psalms 117–118',
 PLAN.forEach(day=>{
   if(day.date>='2027-01-01') day.readings[5]=PSALM_DAYS[day.readings[5]]||day.readings[5];
 });
+// Reading 14, 1 January – 1 July 2027: the Catholic Deuterocanon, then 37 chapters again
+const APOC=[["1 Maccabees 1","0.1"],["1 Maccabees 2","0.2"],["1 Maccabees 3","0.3"],["1 Maccabees 4","0.4"],["1 Maccabees 5","0.5"],["1 Maccabees 6","0.6"],["1 Maccabees 7","0.7"],["1 Maccabees 8","0.8"],["1 Maccabees 9","0.9"],["1 Maccabees 10","0.10"],["1 Maccabees 11","0.11"],["1 Maccabees 12","0.12"],["1 Maccabees 13","0.13"],["1 Maccabees 14","0.14"],["1 Maccabees 15","0.15"],["1 Maccabees 16","0.16"],["2 Maccabees 1","1.1"],["2 Maccabees 2","1.2"],["2 Maccabees 3","1.3"],["2 Maccabees 4","1.4"],["2 Maccabees 5","1.5"],["2 Maccabees 6","1.6"],["2 Maccabees 7","1.7"],["2 Maccabees 8","1.8"],["2 Maccabees 9","1.9"],["2 Maccabees 10","1.10"],["2 Maccabees 11","1.11"],["2 Maccabees 12","1.12"],["2 Maccabees 13","1.13"],["2 Maccabees 14","1.14"],["2 Maccabees 15","1.15"],["Wisdom 1","2.1"],["Wisdom 2","2.2"],["Wisdom 3","2.3"],["Wisdom 4","2.4"],["Wisdom 5","2.5"],["Wisdom 6","2.6"],["Wisdom 7","2.7"],["Wisdom 8","2.8"],["Wisdom 9","2.9"],["Wisdom 10","2.10"],["Wisdom 11","2.11"],["Wisdom 12","2.12"],["Wisdom 13","2.13"],["Wisdom 14","2.14"],["Wisdom 15","2.15"],["Wisdom 16","2.16"],["Wisdom 17","2.17"],["Wisdom 18","2.18"],["Wisdom 19","2.19"],["Sirach 1","3.1"],["Sirach 2","3.2"],["Sirach 3","3.3"],["Sirach 4","3.4"],["Sirach 5","3.5"],["Sirach 6","3.6"],["Sirach 7","3.7"],["Sirach 8","3.8"],["Sirach 9","3.9"],["Sirach 10","3.10"],["Sirach 11","3.11"],["Sirach 12","3.12"],["Sirach 13","3.13"],["Sirach 14","3.14"],["Sirach 15","3.15"],["Sirach 16","3.16"],["Sirach 17","3.17"],["Sirach 18","3.18"],["Sirach 19","3.19"],["Sirach 20","3.20"],["Sirach 21","3.21"],["Sirach 22","3.22"],["Sirach 23","3.23"],["Sirach 24","3.24"],["Sirach 25","3.25"],["Sirach 26","3.26"],["Sirach 27","3.27"],["Sirach 28","3.28"],["Sirach 29","3.29"],["Sirach 30","3.30"],["Sirach 31","3.31"],["Sirach 32","3.32"],["Sirach 33","3.33"],["Sirach 34","3.34"],["Sirach 35","3.35"],["Sirach 36","3.36"],["Sirach 37","3.37"],["Sirach 38","3.38"],["Sirach 39","3.39"],["Sirach 40","3.40"],["Sirach 41","3.41"],["Sirach 42","3.42"],["Sirach 43","3.43"],["Sirach 44","3.44"],["Sirach 45","3.45"],["Sirach 46","3.46"],["Sirach 47","3.47"],["Sirach 48","3.48"],["Sirach 49","3.49"],["Sirach 50","3.50"],["Sirach 51","3.51"],["Tobit 1","4.1"],["Tobit 2","4.2"],["Tobit 3","4.3"],["Tobit 4","4.4"],["Tobit 5","4.5"],["Tobit 6","4.6"],["Tobit 7","4.7"],["Tobit 8","4.8"],["Tobit 9","4.9"],["Tobit 10","4.10"],["Tobit 11","4.11"],["Tobit 12","4.12"],["Tobit 13","4.13"],["Tobit 14","4.14"],["Judith 1","5.1"],["Judith 2","5.2"],["Judith 3","5.3"],["Judith 4","5.4"],["Judith 5","5.5"],["Judith 6","5.6"],["Judith 7","5.7"],["Judith 8","5.8"],["Judith 9","5.9"],["Judith 10","5.10"],["Judith 11","5.11"],["Judith 12","5.12"],["Judith 13","5.13"],["Judith 14","5.14"],["Judith 15","5.15"],["Judith 16","5.16"],["Esther, Addition A","6.A"],["Esther, Addition B","6.B"],["Esther, Addition C","6.C"],["Esther, Addition D","6.D"],["Esther, Addition E","6.E"],["Esther, Addition F","6.F"],["Baruch 1","7.1"],["Baruch 2","7.2"],["Baruch 3","7.3"],["Baruch 4","7.4"],["Baruch 5","7.5"],["Baruch 6","7.6"],["Daniel 3:24–90; 13","8.3_8.13"],["Daniel 14","8.14"],["Wisdom 2","2.2","The righteous man mocked — Matt 27:41–43"],["Wisdom 3","2.3","Tested like gold — 1 Pet 1:6–7"],["Wisdom 5","2.5","The armor of God — Eph 6:11–17"],["Wisdom 6","2.6","Rulers’ power is from God — Rom 13:1"],["Wisdom 7","2.7","Wisdom the reflection of light — Heb 1:3"],["Wisdom 8","2.8","Wisdom and the virtues — Phil 4:8"],["Wisdom 9","2.9","Who can know God’s mind? — 1 Cor 2:16"],["Wisdom 10","2.10","Wisdom guides the ancestors — Heb 11"],["Wisdom 11","2.11","Mercy on all — Rom 11:32"],["Wisdom 12","2.12","Who can resist him? — Rom 9:19–23"],["Wisdom 13","2.13","God known from creation — Rom 1:19–20"],["Wisdom 14","2.14","Idols and vice — Rom 1:22–31"],["Wisdom 15","2.15","The potter and the clay — Rom 9:21"],["Sirach 1","3.1","All wisdom is from the Lord — Jas 1:5"],["Sirach 2","3.2","Tested and patient — Jas 1:2–4"],["Sirach 11","3.11","The rich man’s “I have rest” — Luke 12:16–21"],["Sirach 15","3.15","Do not blame God — Jas 1:13–15"],["Sirach 17","3.17","God’s image and repentance — Col 3:10"],["Sirach 24","3.24","Wisdom pitches her tent — John 1:14"],["Sirach 28","3.28","Forgive to be forgiven — Matt 6:14–15"],["Sirach 29","3.29","Treasure by giving — Matt 6:19–21"],["Sirach 35","3.35","The prayer of the humble — Luke 18:1–8"],["Sirach 44","3.44","Praise of the ancestors — Heb 11"],["Sirach 48","3.48","Elijah to come — Mark 9:11–12"],["Sirach 51","3.51","Take up the yoke — Matt 11:28–30"],["2 Maccabees 6","1.6","Eleazar’s martyrdom — Heb 11:35–36"],["2 Maccabees 7","1.7","Seven brothers and resurrection — Heb 11:35"],["2 Maccabees 10","1.10","The temple cleansed — John 10:22"],["2 Maccabees 12","1.12","Prayer and resurrection hope — 1 Cor 15"],["2 Maccabees 14","1.14","Hope of a restored body — 1 Cor 15:35–44"],["1 Maccabees 1","0.1","The abomination of desolation — Mark 13:14"],["1 Maccabees 2","0.2","Zeal and Abraham’s faith — Jas 2:21–23"],["1 Maccabees 4","0.4","The temple rededicated — John 10:22"],["Tobit 4","4.4","Do to no one what you hate — Matt 7:12"],["Tobit 13","4.13","A jeweled Jerusalem — Rev 21:18–21"],["Baruch 3","7.3","Wisdom appears on earth — John 1:14"],["Baruch 4","7.4","Gathered from east and west — Matt 8:11"]];
+PLAN.forEach(day=>{
+  const n=Math.round((Date.parse(day.date)-Date.parse('2027-01-01'))/864e5);
+  if(n<0||n>=APOC.length) return;
+  day.apoc=APOC[n]; day.readings.push(APOC[n][0]);
+});
 const listCount = i => PLAN[i].readings.length;
 
 const LXX_DATA = {
@@ -604,7 +611,7 @@ const LXX_DATA = {
   "[LXX] Joel 2:28-3:8":   {cls:"lxx-rv",note:"Pour out my Spirit — Acts 2:17-21"},
 };
 
-const COL_LABELS = {12:["Lists 1 – 4","Lists 5 – 8","Lists 9 – 12"],13:["Lists 1 – 5","Lists 6 – 10","Lists 11 – 13"]};
+const COL_LABELS = {12:["Lists 1 – 4","Lists 5 – 8","Lists 9 – 12"],13:["Lists 1 – 5","Lists 6 – 10","Lists 11 – 13"],14:["Lists 1 – 5","Lists 6 – 10","Lists 11 – 14"]};
 const DAYS_COUNT = PLAN.length;
 const ROW_HEIGHT = 399;
 const BUFFER = 10;
@@ -926,13 +933,14 @@ function englishLink(text){
 
 function buildReadingItem(r, listNum, ci, dayIdx){
   const day = PLAN[dayIdx];
-  const thirteen = day.readings.length===13;
+  const thirteen = day.readings.length>=13;
   const lxx = r.startsWith('[LXX]');
   const info = lxx ? LXX_DATA[r] : null;
-  const hebrew = listNum===day.readings.length;
+  const hebrew = listNum===Math.min(day.readings.length,13);
   const sept = thirteen && listNum===12;
   let cls = 'ot';
-  if(hebrew) cls='heb';
+  if(listNum===14) cls='apoc';
+  else if(hebrew) cls='heb';
   else if(sept) cls='sept';
   else if(listNum===11) cls = lxx ? (info ? info.cls : 'lxx-mp') : 'eng';
   else if([3,5,7,9].includes(listNum) && !r.startsWith('Proverbs')) cls='grk';
@@ -941,6 +949,10 @@ function buildReadingItem(r, listNum, ci, dayIdx){
   if(hebrew) text=hebrewLink(text);
   if(sept||lxx) text=septLink(r,text);
   if(cls==='eng'||cls==='ot') text=englishLink(text);
+  if(cls==='apoc'){
+    text=`<a class="ch-link" href="bible/#a${day.apoc[1]}">${r}</a>`;
+    if(day.apoc[2]) text+=`<span class="lxx-note">${day.apoc[2]}</span>`;
+  }
   if(listNum===11) text += `<span class="tag">${lxx?'LXX':day.ntOrder||'English'}</span>`;
   if(info && info.note) text += `<span class="lxx-note">${info.note}</span>`;
   if(sept) text += `<span class="tag">LXX</span><span class="lxx-note">${day.sept[1]}</span>`;
@@ -958,7 +970,7 @@ function render(){
     html+=buildDay(day,i);
   });
   rowsEl.innerHTML=html;
-  document.getElementById('how-many').textContent=viewMonth<'2027-01'?'Twelve':'Thirteen';
+  document.getElementById('how-many').textContent=viewMonth<'2027-01'?'Twelve':viewMonth<'2027-07'?'Fourteen':'Thirteen';
   renderCalendar();
   updateStats();
 }
@@ -1340,7 +1352,7 @@ function buildDay(day,i){
     // Readings in natural 1-12 order. CSS grid-auto-flow:column groups
     // them into L1-4 | L5-8 | L9-12 columns on wide screens; on narrow
     // screens the grid collapses to one column so they stack 1,2,3...12.
-    html+=`<div class="readings-grid${listCount(i)===13?' five':''}">`;
+    html+=`<div class="readings-grid${listCount(i)>=13?' five':''}">`;
     for(let idx=0;idx<listCount(i);idx++){
       const listNum = idx + 1;
       html += buildReadingItem(day.readings[idx], listNum, idx, i);
@@ -1518,7 +1530,7 @@ document.addEventListener('visibilitychange',()=>{
   // the menu closes once something in it is used, or on a tap elsewhere
   document.addEventListener('click',e=>{ if(more.open&&(!more.contains(e.target)||e.target.closest('.u-more button'))) more.open=false; });
 
-  const NAMES={ot:'English OT',grk:'Greek NT',eng:'English NT',sept:'Greek LXX',heb:'Hebrew OT'};
+  const NAMES={ot:'English OT',grk:'Greek NT',eng:'English NT',sept:'Greek LXX',heb:'Hebrew OT',apoc:'Apocrypha'};
   const decorate=()=>{
     document.querySelectorAll('.reading-item:not([data-k])').forEach(item=>{
       const kind=Object.keys(NAMES).find(k=>item.classList.contains(k))||(item.className.includes('lxx')?'sept':'ot');

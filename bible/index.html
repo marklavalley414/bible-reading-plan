@@ -75,6 +75,8 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .vr.en{display:block;max-width:36em;margin:0 auto;padding:3px 0}
 .vr.en .vt{font:400 20px/1.6 Cardo,serif}
 h2.cn.en{font-size:24px}
+.apsub{text-align:center;color:var(--mut);font-style:italic;margin:2px 0 14px}
+.apgk{text-align:center;margin:16px 0 0;font-size:15px}
 .prep h1{font:400 40px/1.05 Cardo,serif;text-align:center;margin:18px 0 4px}
 .prep .dn{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 4px}
 .prep .dn a{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:20px}
@@ -442,6 +444,28 @@ async function showEngPassage(spec){
     :li<LAST?`<a href="#e${li+1}-1">${a.books[li+1].en} ›</a>`:'<span></span>';
   view.innerHTML=`<div class="title psg"><h1>${names.join('; ')}</h1><p>Today’s reading · Berean Literal Bible</p></div>${html}<div class="pn"><a href="../">‹ Reading plan</a>${on}</div>`;
   view.querySelectorAll('h2.cn').forEach((h,k)=>listenFor(h,[heard[k]]));
+  window.scrollTo(0,0);
+}
+// Reading 14: the Deuterocanon in English (Brenton, updated), by Catholic chapter numbers
+const apBooks={};
+const getApoc=i=>apBooks[i]||(apBooks[i]=getJSON(`data/ap${i}.json`).catch(e=>{ delete apBooks[i]; throw e; }));
+async function showApoc(spec){
+  const parts=await Promise.all(spec.split('_').map(async p=>{
+    const [i,c]=p.split('.'), book=await getApoc(+i);
+    if(!book.ch[c]) throw new Error(spec);
+    return {i:+i,c,book,ch:book.ch[c]};
+  }));
+  curB=null; septuagintPage(null); $('lexl').setAttribute('href','#lex-lxx');
+  const one=parts.length===1, name=parts.map(x=>x.ch.t).join('; ');
+  $('where').innerHTML=`${one?name:parts[0].book.en}<small>English</small>`;
+  document.title=name;
+  save('bible-last','a'+spec);
+  const sub=x=>x.ch.s?`<p class="apsub">${x.ch.s}</p>`:'';
+  const body=parts.map(x=>`${one?sub(x):`<h2 class="cn en">${x.ch.t}</h2>${sub(x)}`}${x.ch.v.map(([v,t])=>
+    `<div class="vr en"><div class="vt">${v?`<span class="vn">${v}</span> `:''}${esc(t)}</div></div>`).join('')}<p class="apgk"><a href="#${x.ch.g[0]}">Read it in Greek ›</a></p>`).join('');
+  const link=(x,d)=>{ const keys=Object.keys(x.book.ch), c=keys[keys.indexOf(x.c)+d];
+    return c?`<a href="#a${x.i}.${c}">${d<0?'‹ ':''}${x.book.ch[c].t}${d>0?' ›':''}</a>`:'<span></span>'; };
+  view.innerHTML=`<div class="title psg"><h1>${name}</h1><p>Brenton’s Septuagint, updated (English)</p></div>${body}<div class="pn">${link(parts[0],-1)}<a href="../">Reading plan</a>${link(parts[parts.length-1],1)}</div>`;
   window.scrollTo(0,0);
 }
 // curS is the Septuagint book on screen
@@ -1499,6 +1523,7 @@ async function route(){
     if(m=h.match(/^s(\d+)-(\d+)(?:-(\d+))?$/)){ base=shown=h; return await showLxx(+m[1],+m[2],m[3]==null?null:+m[3]); }
     if(m=h.match(/^e(\d+)-(\d+)(?:-(\d+))?$/)){ base=shown=h; return await showEng(+m[1],+m[2],m[3]==null?null:+m[3]); }
     if(m=h.match(/^p([\d._-]+)$/)){ base=shown=h; return await showEngPassage(m[1]); }
+    if(m=h.match(/^a(\d+\.\w+(?:_\d+\.\w+)*)$/)){ base=shown=h; return await showApoc(m[1]); }
     if(m=h.match(/^lex-lxx(?:-(\d+))?$/)){ base=shown=h; return await showGreekLex(+(m[1]||0)); }
     if(m=h.match(/^lt(\d+)$/)){ if(base!=='lex'){ base='lex'; await showLex(curLex); } const t=$('lt'+m[1]); if(t) t.scrollIntoView(); return; }
     if(m=h.match(/^lex-(ot|nt)$/)){ base='lex'; shown=h; return await showLex(m[1]); }
@@ -1516,6 +1541,13 @@ async function step(d){
     let [i,c]=ends[d<0?0:ends.length-1]; c+=d;
     if(c<1){ if(--i<0) return; c=a.books[i].n; } else if(c>a.books[i].n){ if(++i>LAST) return; c=1; }
     location.hash=`e${i}-${c}`; return;
+  }
+  const ap=h.match(/^a(\d+)\./);
+  if(ap){
+    const book=await getApoc(+ap[1]), keys=Object.keys(book.ch), here=h.slice(1).split('_').map(p=>p.split('.')[1]);
+    const c=keys[keys.indexOf(here[d<0?0:here.length-1])+d];
+    if(c) location.hash=`a${ap[1]}.${c}`;
+    return;
   }
   if(curS!=null){
     const a=await getLxxAux(), b=a.books[curS], k=b.chs.indexOf(curC)+d;
