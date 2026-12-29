@@ -53,6 +53,9 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .mg .h b{font:400 15px Cardo,serif;color:var(--acc)}
 .mg .n{color:var(--na)}
 .mg .o{font-style:italic}
+.mg .o a{color:var(--acc);text-decoration:none;cursor:pointer}
+#card .rd .qx{color:var(--mut)}
+#card .qv{color:var(--mut);font:600 12px/1 "Instrument Sans",sans-serif;direction:ltr;unicode-bidi:isolate}
 .below{grid-column:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;font-size:14px;color:var(--mut);margin:2px 0 4px 1.6em;line-height:1.6}
 .below .gk{font-size:17px;color:var(--ink);margin-right:3px}
 .below a{font-size:12px;white-space:nowrap}
@@ -681,7 +684,8 @@ async function showChapter(i,c,vhi){
   document.title=`${sing(info.en)} ${c}`;
   save('bible-last',`b${i}-${c}`);
   const rows=vs.map(x=>{
-    const mg=x.n.map(([k,h])=>`<div class="${k}">${h}</div>`).join('');
+    let nq=0;   // each Old Testament reference beside a New Testament verse opens that passage
+    const mg=x.n.map(([k,h])=>`<div class="${k}">${k==='o'&&!he?h.split('; ').map(r=>`<a href="#" data-q="${nq++}">${r}</a>`).join('; '):h}</div>`).join('');
     const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span>${f.p?`<a class="lem gk" href="#lx${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([b,c,v,label,more])=>`<a href="#" data-ps="${f.id}-${b}-${c}-${v}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}`:`<a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}`}</span>`).join('')}</div>`:'';
     return `<div class="vr${he?' ot':''}${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<span class="vn">${x.v}</span>`} ${x.h}</div><div class="mg">${mg}</div>${x.c?codeLine(x.c):''}${fns}</div>`;
   }).join('');
@@ -805,6 +809,32 @@ async function showGreekPassage(spec){
   <div class="hint"><a href="${href}">Open this verse in its chapter</a></div>`,true);
   $('card').scrollTop=0;
 }
+
+// The passage behind a margin reference: the quoted Greek, the Septuagint, the Hebrew and the English
+const quoteBooks={};
+async function showQuote(i,c,v,n){
+  const book=shownName.replace(/ \d+$/,''), where=`${book} ${c}:${v}`;
+  let q;
+  try{ q=(quoteBooks[i]||(quoteBooks[i]=await getJSON(`data/quotes/${i}.json`)))[`${c}:${v}`][n]; }
+  catch(e){ openCard(`${top_(where)}<div class="hint">Could not load this passage. Please check your connection.</div>`,true); return; }
+  const block=(name,list,cls,attrs,text)=>!list.length?'':`<div class="ver">${name}${list.length>1?'':` · ${esc(list[0][0])}`}</div><div class="${cls}"${attrs}>${
+    list.map(x=>(list.length>1?`<sup class="qv">${esc(x[0].split(' ').pop())}</sup> `:'')+text(x[1])).join(' ')}</div>`;
+  const greek=words=>words.map(([w,shared])=>shared?esc(w):`<span class="qx">${esc(w)}</span>`).join(' ');
+  openCard(`${top_(q.ref)}<div class="src">${q.cf?'Compare':q.all?'Referred to in':'Quoted in'} ${esc(where)}</div>
+  <div class="ver">${esc(book)}</div><div class="rd" lang="grc">${esc(q.q)}</div>
+  ${block('Septuagint',q.l,'rd',' lang="grc"',greek)||'<div class="hint">No Septuagint verse lines up with this one.</div>'}
+  ${block('Hebrew',q.h,'rd he',' lang="he" dir="rtl"',esc)}
+  ${block('Berean Literal',q.e,'en','',esc)}
+  <div class="hint">${q.l.length?`Grey words in the Septuagint are not in ${esc(book)}’s wording. `:''}</div>
+  <div class="hint"><a href="#v${q.go.join('-')}">Open in the Hebrew Bible</a>${q.lx?` · <a href="#s${q.lx.join('-')}">Open in the Septuagint</a>`:''}</div>`,true);
+  $('card').scrollTop=0;
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[data-q]'); if(!a) return;
+  e.preventDefault();
+  const [b,c,v]=a.closest('.vr').id.slice(1).split('-').map(Number);
+  showQuote(b,c,v,+a.dataset.q);
+});
 
 // A card opened by tapping a word has no address of its own, so closing it must not go "back".
 let plainCard=false;
