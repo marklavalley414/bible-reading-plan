@@ -341,7 +341,7 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
 .day-card.completed .reading-label{text-decoration:line-through;color:var(--mut)!important}
 .reading-item .list-num{background:none!important;color:var(--mut)!important;font:italic 13px var(--serif);min-width:22px;text-align:right;margin-right:8px;padding:0}
 .lxx-note{font-size:13px;color:var(--mut);opacity:1;margin-left:32px}
-.tag{font-size:11px;color:var(--mut)}
+.tag{font-size:11px;color:var(--mut);white-space:nowrap}
 .notes-label{font:italic 14px var(--serif);color:var(--mut);opacity:1;letter-spacing:0}
 .notes-input{font-size:16px;background-color:transparent;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 21px,var(--line) 21px,var(--line) 22px);border:0;border-radius:0}
 .month-divider span,.year-divider span{background:var(--bg);color:var(--mut)}
@@ -569,6 +569,12 @@ PLAN.forEach(day=>{
   const order=['date','author','gospel','mix'+Math.floor(half/4)][kind];
   day.ntOrder=['by date','by author','Gospel-led','shuffled'][kind];
   day.readings.splice(10,1,NT_HALF[order+'_'+(doy<first?first:183)][doy<first?doy:doy-first],day.sept[0]);
+});
+// Reading 6: the user's own grouping of Psalms 115–119, in the same five days of each cycle
+const PSALM_DAYS={'Psalm 115':'Psalms 115–116','Psalm 116':'Psalms 117–118','Psalm 117':'Psalm 119:1–56',
+  'Psalm 118':'Psalm 119:57–112','Psalm 119':'Psalm 119:113–176'};
+PLAN.forEach(day=>{
+  if(day.date>='2027-01-01') day.readings[5]=PSALM_DAYS[day.readings[5]]||day.readings[5];
 });
 const listCount = i => PLAN[i].readings.length;
 
@@ -890,6 +896,7 @@ function hebrewLink(text){
 
 // The English reading opens as exactly that passage in the reader's English Bible
 const ENG_NT={'Matt':39,'Rom':44,'1 Cor':45,'2 Cor':46,'Gal':47,'Eph':48,'Phil':49,'Col':50,'1 Th':51,'2 Th':52,'1 Tim':53,'2 Tim':54,'Phlm':56,'Heb':57,'1 Pet':59,'2 Pet':60,'Rev':65};
+ENG_NT['Psalms']=18;   // two or more psalms in one reading
 NT_BOOKS.forEach((name,i)=>ENG_NT[name]=39+i);   // the plan uses both short and full names
 ['Genesis','Exodus','Leviticus','Numbers','Deuteronomy','Joshua','Judges','Ruth','1 Samuel','2 Samuel','1 Kings','2 Kings','1 Chronicles','2 Chronicles','Ezra','Nehemiah','Esther','Job','Psalm','Proverbs','Ecclesiastes','Song of Solomon','Isaiah','Jeremiah','Lamentations','Ezekiel','Daniel','Hosea','Joel','Amos','Obadiah','Jonah','Micah','Nahum','Habakkuk','Zephaniah','Haggai','Zechariah','Malachi']
   .forEach((name,i)=>ENG_NT[name]=i);

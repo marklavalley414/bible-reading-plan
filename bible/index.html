@@ -427,7 +427,7 @@ async function showEngPassage(spec){
       }
     }
     const from=a.books[b1], to=a.books[b2], end=(await getEng(b2)).ch[c2], whole=v1===1&&v2>=end[end.length-1][0];
-    names.push(whole&&b1===b2 ? (c1===c2?`${sing(from.en)} ${c1}`:`${sing(from.en)} ${c1}–${c2}`)
+    names.push(whole&&b1===b2 ? (c1===c2?`${sing(from.en)} ${c1}`:`${from.en} ${c1}–${c2}`)
       : `${sing(from.en)} ${c1}:${v1}${b1!==b2?' – '+to.en+' ':'–'}${b1!==b2||c1!==c2?c2+':':''}${Math.min(v2,end[end.length-1][0])}`);
   }
   if(!first) throw new Error(spec);
