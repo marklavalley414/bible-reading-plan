@@ -29,6 +29,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       const m=name.match(/^(.+) (\d+)$/), b=m?NT_BOOKS.indexOf(m[1]):-1;
       if(b>=0) out.add(full(hearSrc.en(39+b,+m[2])));
     }
+    if(day.ntOrder) for(const part of engSpec(day.readings[10]).split('_')){   // English New Testament
+      const [b,c1,,,c2]=part.split(/[.-]/).map(Number);
+      for(let c=c1;c<=c2;c++) out.add(full(hearSrc.en(b,c)));
+    }
     for(const x of nextGreek(d)) out.add(full(hearSrc.en(x.book,x.ch)));
     return out;
   }
