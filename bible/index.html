@@ -77,6 +77,14 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 h2.cn.en{font-size:24px}
 .apsub{text-align:center;color:var(--mut);font-style:italic;margin:2px 0 14px}
 .apgk{text-align:center;margin:16px 0 0;font-size:15px}
+#card .apg{margin:4px 0 12px}
+.apg .gw{cursor:pointer}
+.apg .gw.on{background:var(--hi);border-radius:4px}
+.apm:not(:empty){border-top:1px solid var(--line);padding-top:10px}
+.apnav{display:flex;justify-content:space-between;gap:10px;margin:14px 0 0}
+.apnav button{font:inherit;font-size:14px;color:var(--acc);background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.apnav button:disabled{visibility:hidden}
+.rah{color:var(--mut);font:italic 13px/1.4 Cardo,serif}
 .prep h1{font:400 40px/1.05 Cardo,serif;text-align:center;margin:18px 0 4px}
 .prep .dn{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 4px}
 .prep .dn a{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:20px}
@@ -193,7 +201,7 @@ h2.cn.en{font-size:24px}
 #card .en{font:21px/1.6 Cardo,serif;margin:4px 0 8px}
 #card .ver{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--line);font-weight:700;color:var(--acc)}
 /* Septuagint: the highlighted verse number opens the English and the Hebrew */
-.vt button.sv{min-width:0;min-height:0;padding:2px 7px;margin-right:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.4 Cardo,serif;vertical-align:3px}
+.vt button.sv,.vt button.ap{min-width:0;min-height:0;padding:2px 7px;margin-right:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.4 Cardo,serif;vertical-align:3px}
 .vt .gap{color:var(--mut);font-size:16px;font-style:italic}
 #card .rd .w{cursor:pointer}
 /* names of people and places */
@@ -449,6 +457,7 @@ async function showEngPassage(spec){
 // Reading 14: the Deuterocanon in English (Brenton, updated), by Catholic chapter numbers
 const apBooks={};
 const getApoc=i=>apBooks[i]||(apBooks[i]=getJSON(`data/ap${i}.json`).catch(e=>{ delete apBooks[i]; throw e; }));
+let apShown=[];   // the verses on the Apocrypha page, for their numbers
 async function showApoc(spec){
   const parts=await Promise.all(spec.split('_').map(async p=>{
     const [i,c]=p.split('.'), book=await getApoc(+i);
@@ -461,13 +470,84 @@ async function showApoc(spec){
   document.title=name;
   save('bible-last','a'+spec);
   const sub=x=>x.ch.s?`<p class="apsub">${x.ch.s}</p>`:'';
-  const body=parts.map(x=>`${one?sub(x):`<h2 class="cn en">${x.ch.t}</h2>${sub(x)}`}${x.ch.v.map(([v,t])=>
-    `<div class="vr en"><div class="vt">${v?`<span class="vn">${v}</span> `:''}${esc(t)}</div></div>`).join('')}<p class="apgk"><a href="#${x.ch.g[0]}">Read it in Greek ›</a></p>`).join('');
+  apShown=[];
+  const num=(x,v,refs)=>{ const head=x.ch.t.replace(/:.*$/,'');
+    apShown.push({name:x.i===6?`${head}, verse ${v}`:`${head}:${v}`,refs,chapter:x.ch.g[0]});
+    return `<button type="button" class="vn ap" data-ap="${apShown.length-1}" aria-label="Show verse ${v} in Greek">${v}</button> `; };
+  const body=parts.map(x=>`${one?sub(x):`<h2 class="cn en">${x.ch.t}</h2>${sub(x)}`}${x.ch.v.map(([v,t,refs])=>
+    `<div class="vr en"><div class="vt">${num(x,v,refs||[])}${esc(t)}</div></div>`).join('')}<p class="apgk"><a href="#${x.ch.g[0]}">Read it in Greek ›</a></p>`).join('');
   const link=(x,d)=>{ const keys=Object.keys(x.book.ch), c=keys[keys.indexOf(x.c)+d];
     return c?`<a href="#a${x.i}.${c}">${d<0?'‹ ':''}${x.book.ch[c].t}${d>0?' ›':''}</a>`:'<span></span>'; };
-  view.innerHTML=`<div class="title psg"><h1>${name}</h1><p>Brenton’s Septuagint, updated (English)</p></div>${body}<div class="pn">${link(parts[0],-1)}<a href="../">Reading plan</a>${link(parts[parts.length-1],1)}</div>`;
+  view.innerHTML=`<div class="title psg"><h1>${name}</h1><p>Brenton’s Septuagint, updated (English)<br>Tap a verse number to see the Greek.</p></div>${body}<div class="pn">${link(parts[0],-1)}<a href="../">Reading plan</a>${link(parts[parts.length-1],1)}</div>`;
   window.scrollTo(0,0);
 }
+// a verse number on that page: the Greek in a card, each word tappable for its meaning
+async function apGreek(i,c,k){
+  const [a,book]=await Promise.all([getLxxAux(),getLxxBook(i)]), x=book.ch[c][k];
+  const box=document.createElement('div'); box.className='rd vt apg'; box.lang='grc'; box.dataset.at=`${i}|${c}|${k}`;
+  box.innerHTML=x.g;
+  box.querySelectorAll('sup').forEach(n=>n.remove());
+  box.querySelectorAll('.lw').forEach(n=>{ n.classList.remove('w','lw','hx'); n.removeAttribute('data-g'); });
+  ilWords(box); box.querySelectorAll('.gw').forEach((w,j)=>w.dataset.k=j);   // numbered as on the Greek pages
+  return `<div class="src">${sing(a.books[i].en)} ${c==='0'?'':c+':'}${x.v}${x.r?' · from Rahlfs’ edition':''}</div>${box.outerHTML}`;
+}
+let apOpen=null;   // the Greek rows showing in the card: book, chapter, first and last
+async function showApGreek(n){
+  const x=apShown[n]; if(!x) return;
+  let html='';
+  try{
+    const rows=await Promise.all(x.refs.map(async([i,c,v])=>({i,c,k:(await getLxxBook(i)).ch[c].findIndex(r=>r.v===v&&r.g)})));
+    apOpen=rows.length?{first:rows[0],last:rows[rows.length-1]}:null;
+    html=(await Promise.all(rows.map(r=>apGreek(r.i,r.c,r.k)))).join('');
+  }catch(e){ openCard(`${top_(x.name)}<div class="hint">Could not load the Greek. Please check your connection and try again.</div>`,true); return; }
+  const at=apOpen&&apOpen.first;
+  openCard(`${top_(x.name)}${apOpen?`<div id="apg">${html}</div><div class="apm"></div>
+    <div class="apnav"><button type="button" data-apmore="-1">‹ Earlier Greek verse</button><button type="button" data-apmore="1">Later Greek verse ›</button></div>
+    <div class="hint">Tap a Greek word for its meaning. The English and Greek sometimes divide verses differently.</div>
+    <div class="hint"><a href="#s${at.i}-${at.c}-${at.k}">Open in the Greek chapter</a></div>`
+    :`<div class="hint">These Greek editions don’t have this verse. Brenton’s English takes it from a longer form of the text.</div>
+    <div class="hint"><a href="#${x.chapter}">Open the Greek chapter</a></div>`}`,true);
+  $('card').scrollTop=0;
+  apEnds();
+}
+async function apEnds(){
+  if(!apOpen) return;
+  const rows=(await getLxxBook(apOpen.first.i)).ch[apOpen.first.c], end=(await getLxxBook(apOpen.last.i)).ch[apOpen.last.c];
+  const [back,on]=$('card').querySelectorAll('[data-apmore]'); if(!on) return;
+  back.disabled=!rows.slice(0,apOpen.first.k).some(r=>r.g);
+  on.disabled=!end.slice(apOpen.last.k+1).some(r=>r.g);
+}
+async function apMore(d){
+  const side=d<0?'first':'last', {i,c,k}=apOpen[side], rows=(await getLxxBook(i)).ch[c];
+  let j=k+d; while(rows[j]&&!rows[j].g) j+=d;
+  if(!rows[j]) return;
+  apOpen[side]={i,c,k:j};
+  $('apg').insertAdjacentHTML(d<0?'afterbegin':'beforeend',await apGreek(i,c,j));
+  apEnds();
+}
+async function apWord(el){
+  const [i,c,k]=el.closest('.apg').dataset.at.split('|'), j=+el.dataset.k, out=$('card').querySelector('.apm');
+  const form=el.textContent.replace(/^[^\p{L}\p{M}’ʼ]+|[^\p{L}\p{M}’ʼ᾽]+$/gu,'');
+  let w;
+  try{ w=await getLw(+i); }
+  catch(e){ out.innerHTML='<div class="hint">Could not load the meaning. Please check your connection and try again.</div>'; return; }
+  const a=w.ch[c]?.[k]||[];
+  let at=2*j; if(a[at]<0) at+=2;
+  if(!(a[at]>=0)) return;
+  const [lem,gloss,n,m,lex]=w.d[a[at]], parse=w.p[a[at+1]];
+  $('card').querySelectorAll('.apg .gw').forEach(g=>g.classList.toggle('on',g===el));
+  out.innerHTML=`<div class="top"><span class="lem"><bdi>${esc(lem)}</bdi></span></div>${gloss?`<div class="gl">${esc(gloss)}</div>`:'<div class="hint">No dictionary entry was found for this spelling.</div>'}<div class="parse"><bdi class="gk">${esc(form)}</bdi>${parse?' · '+parse:''}</div>
+  ${n?`<div class="src">${times(n,m)}</div>`:''}${lex>=0?`<div class="hint"><a href="#" data-glex="${lex}">Open in the Septuagint lexicon</a></div>`:''}`;
+  out.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('click',e=>{
+  const n=e.target.closest('button.ap');
+  if(n){ showApGreek(+n.dataset.ap); return; }
+  const more=e.target.closest('[data-apmore]');
+  if(more){ apMore(+more.dataset.apmore); return; }
+  const w=e.target.closest('#card .apg .gw');
+  if(w&&!getSelection().toString()) apWord(w);
+});
 // curS is the Septuagint book on screen
 let curS=null, lxxBook=null;
 const septuagintPage=i=>{ curS=i; if(i!=null) $('lexl').setAttribute('href','#lex-lxx'); };
@@ -487,7 +567,7 @@ async function showToc(){
   <h2 class="part" id="part-lxx">Greek LXX</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
   <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap any Greek word for its meaning, or a highlighted verse number to see the verse in English and Hebrew. There, words used one to five times are red and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are red, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are red and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
-  <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off.</p>
+  <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off. A few verses the Swete text lacks, in Wisdom, Daniel and Bel, are supplied from Rahlfs’ edition (CCAT data, by way of the same source).</p>
   <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. This free copy of the Greek is missing some verses (for example Daniel 12:5–13 and parts of Wisdom); where it can, the page still gives the English. Verses are matched automatically.</p>
   <p>English Bible: Berean Literal Bible, dedicated to the public domain (LiteralBible.com). Its Old Testament is still a draft. Words in [brackets] were added by the translators, and a small + after “you” means it is plural.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
@@ -742,7 +822,7 @@ async function showLxx(i,c,hk){
   document.title=`${sing(info.en)} ${chName(c)} (LXX)`;
   save('bible-last',`s${i}-${c}`);
   const rows=vs.map((x,k)=>{
-    const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('');
+    const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'');
     const fns=x.f&&x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk lw" href="#" data-g="${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([t,b,c,v,label,more,forms])=>`<a href="#" data-gp="${[f.id,t,b,c,v,forms].join('|')}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}</span>`).join('')}</div>`:'';
     return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><button class="vn sv" data-k="${k}" aria-label="Show verse ${esc(x.v)} in English and Hebrew">${esc(x.v)}</button> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Tap the number for the English.</span>'}</div><div class="mg">${mg}</div>${x.u&&x.u.length?belowLine(x.u):''}${fns}</div>`;
   }).join('');
