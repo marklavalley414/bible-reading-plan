@@ -85,6 +85,7 @@ h2.cn.en{font-size:24px}
 .apnav button{font:inherit;font-size:14px;color:var(--acc);background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 .apnav button:disabled{visibility:hidden}
 .rah{color:var(--mut);font:italic 13px/1.4 Cardo,serif}
+.ra{font-style:normal;text-decoration:underline dotted var(--mut);text-decoration-thickness:1.5px;text-underline-offset:5px}
 .prep h1{font:400 40px/1.05 Cardo,serif;text-align:center;margin:18px 0 4px}
 .prep .dn{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 4px}
 .prep .dn a{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:20px}
@@ -489,7 +490,7 @@ async function apGreek(i,c,k){
   box.querySelectorAll('sup').forEach(n=>n.remove());
   box.querySelectorAll('.lw').forEach(n=>{ n.classList.remove('w','lw','hx'); n.removeAttribute('data-g'); });
   ilWords(box); box.querySelectorAll('.gw').forEach((w,j)=>w.dataset.k=j);   // numbered as on the Greek pages
-  return `<div class="src">${sing(a.books[i].en)} ${c==='0'?'':c+':'}${x.v}${x.r?' · from Rahlfs’ edition':''}</div>${box.outerHTML}`;
+  return `<div class="src">${sing(a.books[i].en)} ${c==='0'?'':c+':'}${x.v}${x.r?' · from Rahlfs’ edition':''}${(x.g||'').includes('class="ra"')?' · dotted words from Rahlfs’ edition':''}</div>${box.outerHTML}`;
 }
 let apOpen=null;   // the Greek rows showing in the card: book, chapter, first and last
 async function showApGreek(n){
@@ -567,7 +568,7 @@ async function showToc(){
   <h2 class="part" id="part-lxx">Greek LXX</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
   <div class="note"><p><b>How to use it.</b> Tap an Old Testament verse number to see the verse in Greek (Septuagint) and English. In the Septuagint section, tap any Greek word for its meaning, or a highlighted verse number to see the verse in English and Hebrew. There, words used one to five times are red and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are red, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are red and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
-  <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off. A few verses the Swete text lacks, in Wisdom, Daniel and Bel, are supplied from Rahlfs’ edition (CCAT data, by way of the same source).</p>
+  <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off. Where the free copy of Swete lacks a verse or part of one that Brenton’s English has, it is supplied from Rahlfs’ edition (CCAT data, by way of the same source); supplied words within a verse have a dotted underline.</p>
   <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. This free copy of the Greek is missing some verses (for example Daniel 12:5–13 and parts of Wisdom); where it can, the page still gives the English. Verses are matched automatically.</p>
   <p>English Bible: Berean Literal Bible, dedicated to the public domain (LiteralBible.com). Its Old Testament is still a draft. Words in [brackets] were added by the translators, and a small + after “you” means it is plural.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
@@ -822,7 +823,7 @@ async function showLxx(i,c,hk){
   document.title=`${sing(info.en)} ${chName(c)} (LXX)`;
   save('bible-last',`s${i}-${c}`);
   const rows=vs.map((x,k)=>{
-    const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'');
+    const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'')+((x.g||'').includes('class="ra"')?'<div class="rah">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'');
     const fns=x.f&&x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk lw" href="#" data-g="${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([t,b,c,v,label,more,forms])=>`<a href="#" data-gp="${[f.id,t,b,c,v,forms].join('|')}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}</span>`).join('')}</div>`:'';
     return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><button class="vn sv" data-k="${k}" aria-label="Show verse ${esc(x.v)} in English and Hebrew">${esc(x.v)}</button> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Tap the number for the English.</span>'}</div><div class="mg">${mg}</div>${x.u&&x.u.length?belowLine(x.u):''}${fns}</div>`;
   }).join('');
@@ -926,13 +927,13 @@ async function showQuote(i,c,v,n){
   catch(e){ openCard(`${top_(where)}<div class="hint">Could not load this passage. Please check your connection.</div>`,true); return; }
   const block=(name,list,cls,attrs,text)=>!list.length?'':`<div class="ver">${name}${list.length>1?'':` · ${esc(list[0][0])}`}</div><div class="${cls}"${attrs}>${
     list.map(x=>(list.length>1?`<sup class="qv">${esc(x[0].split(' ').pop())}</sup> `:'')+text(x[1])).join(' ')}</div>`;
-  const greek=words=>words.map(([w,shared])=>shared?esc(w):`<span class="qx">${esc(w)}</span>`).join(' ');
+  const greek=words=>words.map(([w,shared,ra])=>shared&&!ra?esc(w):`<span class="${shared?'':'qx'}${ra?' ra':''}">${esc(w)}</span>`).join(' ');
   openCard(`${top_(q.ref)}<div class="src">${q.cf?'Compare':q.all?'Referred to in':'Quoted in'} ${esc(where)}</div>
   <div class="ver">${esc(book)}</div><div class="rd" lang="grc">${esc(q.q)}</div>
   ${block('Septuagint',q.l,'rd',' lang="grc"',greek)||'<div class="hint">No Septuagint verse lines up with this one.</div>'}
   ${block('Hebrew',q.h,'rd he',' lang="he" dir="rtl"',esc)}
   ${block('Berean Literal',q.e,'en','',esc)}
-  <div class="hint">${q.l.length?`Grey words in the Septuagint are not in ${esc(book)}’s wording. `:''}</div>
+  <div class="hint">${q.l.length?`Grey words in the Septuagint are not in ${esc(book)}’s wording. `:''}${q.l.some(x=>x[1].some(w=>w[2]))?'Dotted words are from Rahlfs’ edition.':''}</div>
   <div class="hint"><a href="#v${q.go.join('-')}">Open in the Hebrew Bible</a>${q.lx?` · <a href="#s${q.lx.join('-')}">Open in the Septuagint</a>`:''}</div>`,true);
   $('card').scrollTop=0;
 }
