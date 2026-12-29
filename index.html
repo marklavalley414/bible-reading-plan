@@ -301,6 +301,17 @@ button:hover,.btn-sec:hover{background:none}
 .u-actions>a.u-words{flex:1.2;text-decoration:none}
 .u-actions>a{flex:2;background:none;border-width:0 0 0 1px;border-radius:0;font-family:inherit;letter-spacing:0;color:var(--acc)}
 .u-more summary::-webkit-details-marker{display:none}
+.u-actions>a.u-part{display:none;flex:1;text-decoration:none}
+@media(orientation:landscape){.u-actions>a.u-whole{display:none}.u-actions>a.u-part{display:flex}}
+/* a phone held sideways: no title, month and buttons on one line */
+@media(orientation:landscape) and (max-height:500px){
+  header{display:none}
+  .u-top{max-width:none;flex-direction:row;flex-wrap:wrap;column-gap:12px;row-gap:5px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px}
+  .u-bar{flex:0 0 auto}
+  .u-actions{flex:1 1 470px}
+  .u-prog{flex:1 0 100%}.u-prog .u-txt{display:none}.u-track{margin-top:0}
+  #sync-status{flex:1 0 100%;font-size:12px;line-height:1.2}
+}
 @media(max-width:480px){.u-actions>button,.u-actions>a,.u-more summary{font-size:14px;padding:0 4px;min-width:0;white-space:normal;line-height:1.2}}
 .u-more>div{position:absolute;right:0;top:50px;width:min(340px,100%);z-index:150;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .u-more .search-wrap{flex-basis:100%}
@@ -439,7 +450,7 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
     <button onclick="jumpToDate()">Go</button>
   </div>
   <button class="btn-sec" onclick="jumpToToday()">Today</button>
-  <a class="greek-link" href="bible/">Hebrew &amp; Greek Bible</a>
+  <a class="greek-link" href="bible/">Bible</a>
 </div>
 
 <div class="month-bar">
@@ -1009,7 +1020,8 @@ function showDate(date){
   document.getElementById('date-jump').value=date;
   render();
   const card=document.getElementById(`day-${idx}`);
-  viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  const settle=()=>{ if(card.isConnected) viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top; };
+  settle(); requestAnimationFrame(settle); document.fonts.ready.then(settle);
 }
 // Update what is on screen without rebuilding it, so typing is never interrupted
 function refresh(){
@@ -1524,7 +1536,10 @@ document.addEventListener('visibilitychange',()=>{
   const more=el('details','u-more','<summary>More</summary><div></div>');
   more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,backup,offline,stats);
   const words=el('a','ch-link u-words','My words'); words.href='bible/#learn';
-  const actions=el('nav','u-actions'); actions.append(today,bible,words,more);
+  bible.classList.add('u-whole');
+  const parts=[['nt','NT','Greek New Testament'],['ot','OT','Hebrew Old Testament'],['lxx','LXX','Greek Septuagint'],['eng','English','English Bible']].map(([h,t,full])=>{
+    const a=el('a','u-part',t); a.href='bible/#'+h; a.title=full; a.setAttribute('aria-label',full); return a; });
+  const actions=el('nav','u-actions'); actions.append(today,bible,...parts,words,more);
   const top=el('div','u-top'); top.append(bar,actions,prog,$('#sync-status'));
   controls.before(top); controls.remove(); month.remove(); $('.legend').remove();
   // the menu closes once something in it is used, or on a tap elsewhere
@@ -1550,6 +1565,23 @@ document.addEventListener('visibilitychange',()=>{
   document.addEventListener('change',decorate);
   decorate();
   requestAnimationFrame(()=>{ if(PLAN.some(d=>d.date===window.uiToday)) jumpToToday(); });
+
+  // turning the device changes every day's height: stay on the day that was showing
+  const view=$('#viewport'); let spot=null, width=innerWidth;
+  view.addEventListener('scroll',()=>{
+    if(innerWidth!==width) return;
+    const edge=view.getBoundingClientRect().top;
+    const card=[...document.querySelectorAll('#rows .day-card')].find(c=>c.getBoundingClientRect().bottom>edge+1);
+    if(!card) return;
+    const r=card.getBoundingClientRect(), off=r.top-edge;
+    spot={id:card.id, off:Math.max(off,0), part:Math.max(-off,0)/r.height};
+  },{passive:true});
+  addEventListener('resize',()=>{
+    if(innerWidth===width) return;
+    width=innerWidth;
+    const card=spot&&document.getElementById(spot.id);
+    if(card){ const r=card.getBoundingClientRect(); view.scrollTop+=r.top-view.getBoundingClientRect().top-spot.off+spot.part*r.height; }
+  });
 })();
 </script>
 </body></html>
