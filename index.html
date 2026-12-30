@@ -444,6 +444,21 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   .speed-ch.out strong,.speed-ch.out .speed-wpm{text-decoration:line-through;opacity:.55}
   .speed-note{font-size:13px;line-height:1.45;color:var(--mut);margin:8px 0}
   .speed-past h2{font:700 16px var(--serif);margin:16px 0 4px}
+  .speed-past p span:last-child{white-space:nowrap}
+  .sg{border-top:1px solid var(--line);margin-top:14px}
+  #speed-body>.sg:first-child{border-top:0;margin-top:0}
+  .sg-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+  .sg-key span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .sg-plot{min-height:230px}
+  .sg-plot svg{display:block;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+  .sg-plot text{font:12px var(--serif);fill:var(--mut);font-variant-numeric:tabular-nums}
+  .sg-grid{stroke:var(--line);stroke-width:1}
+  .sg-line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  .sg-hard{fill:var(--acc);stroke:var(--acc);stroke-width:1.5}
+  .sg-mid,.sg-easy{fill:var(--panel);stroke:var(--acc);stroke-width:1.5}
+  .sg-half{fill:var(--acc)}
+  .sg-pick{fill:none;stroke:var(--ink);stroke-width:2}
+  .speed-past .sg-read{display:block;min-height:2.9em;margin:4px 0;font-size:14px;color:var(--ink)}
   .speed-past p{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:6px 0;border-top:1px solid var(--line)}
   .speed-panel .speed-erase{display:block;margin:14px auto 0;min-height:40px;padding:6px 14px;font-size:14px;border:1px solid var(--line);border-radius:4px;color:var(--mut);cursor:pointer}
 </style>
@@ -473,6 +488,7 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   <button class="btn-sec" onclick="setPassphrase()">Sync setup</button>
   <button class="btn-sec" onclick="showBackup()">Backup</button>
   <button class="btn-sec" onclick="showOffline()">Offline</button>
+  <button class="btn-sec sg-open" onclick="showChart()">Reading speed</button>
   <span id="sync-status"></span>
 </div>
 <div id="calendar" hidden></div>
@@ -1302,6 +1318,95 @@ function speedOf(i,table){
   return {rows,missing,words,ms,count};
 }
 const overall=s=>Math.round(s.words/(s.ms/60000));
+// The chart: one mark for each timed chapter, shaped by how hard it is, and a line for each day's overall
+const GRADES=[{cls:'sg-hard',name:'Harder',upto:87},{cls:'sg-mid',name:'Middle',upto:173},{cls:'sg-easy',name:'Easier',upto:260}];
+const gradeOf=rank=>GRADES.findIndex(g=>rank<=g.upto);
+const CHART_DAYS=30;
+let chartDays=[], chartDots=[], chartWidth=0;
+function mark(grade,x,y,r){
+  return `<circle class="${GRADES[grade].cls}" cx="${x}" cy="${y}" r="${r}"/>`+
+    (grade===1?`<path class="sg-half" d="M${x} ${y-r}A${r} ${r} 0 0 0 ${x} ${+y+r}Z"/>`:'');
+}
+function recordedDays(table){
+  const days=[];
+  for(let n=0;n<localStorage.length;n++){
+    const m=localStorage.key(n).match(/^n_rt_(\d+)$/); if(!m||!PLAN[+m[1]]) continue;
+    const s=speedOf(+m[1],table);
+    if(s.count) days.push([+m[1],s]);
+  }
+  return days.sort((a,b)=>a[0]-b[0]);
+}
+function chartHtml(days){
+  chartDays=days.slice(-CHART_DAYS);
+  if(!chartDays.length) return '';
+  const sums=GRADES.map(()=>({words:0,ms:0}));
+  chartDays.forEach(([,s])=>s.rows.filter(x=>!x.out).forEach(x=>{ const t=sums[gradeOf(x.rank)]; t.words+=x.n; t.ms+=x.took; }));
+  const key=GRADES.map((g,n)=>`<span><svg width="14" height="14" aria-hidden="true">${mark(n,7,7,5)}</svg>${g.name} ${sums[n].ms?overall(sums[n]):'–'}</span>`).join('')+
+    `<span><svg width="18" height="14" aria-hidden="true"><path class="sg-line" d="M1 7H17"/></svg>Day’s overall</span>`;
+  return `<div class="speed-past sg"><h2>Words per minute over time</h2>
+    <div class="sg-key">${key}</div><div class="sg-plot"></div>
+    <p class="sg-read" aria-live="polite">Tap a mark to see the chapter.</p>
+    <p class="speed-note">Harder, middle and easier are thirds of your 260-chapter ranking. The number beside each is your speed across those chapters. ${days.length>CHART_DAYS?`The chart shows your last ${CHART_DAYS} recorded days.`:chartDays.length<2?'The line appears once two days are recorded.':''}</p></div>`;
+}
+function drawChart(){
+  const plot=document.querySelector('#speed .sg-plot'); if(!plot||!chartDays.length) return;
+  const W=Math.floor(plot.clientWidth), H=230, L=34, R=10, T=10, B=26; if(!W) return;
+  chartWidth=W;
+  const all=chartDays.flatMap(([,s])=>s.rows.filter(x=>!x.out).map(x=>x.wpm));
+  let lo=Math.min(...all), hi=Math.max(...all);
+  const pad=Math.max(10,(hi-lo)*.12); lo=Math.max(0,lo-pad); hi+=pad;
+  const step=[10,20,25,50,100,200,500,1000].find(v=>(hi-lo)/v<=5)||2000;
+  lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step;
+  const slot=(W-L-R)/chartDays.length, r=slot<22?4:6, spread=Math.min(9,slot/5);
+  const X=n=>L+slot*(n+.5), Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let out='';
+  for(let v=lo;v<=hi;v+=step) out+=`<line class="sg-grid" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const short=d=>{ const [,m,n]=PLAN[d].date.split('-').map(Number); return `${months[m-1].slice(0,3)} ${n}`; };
+  const every=Math.max(1,Math.ceil(52/slot));
+  chartDays.forEach(([d],n)=>{ if((chartDays.length-1-n)%every===0) out+=`<text x="${Math.min(W-22,Math.max(L+18,X(n)))}" y="${H-8}" text-anchor="middle">${short(d)}</text>`; });
+  if(chartDays.length>1) out+=`<path class="sg-line" d="${chartDays.map(([,s],n)=>`${n?'L':'M'}${X(n)} ${Y(overall(s))}`).join('')}"/>`;
+  chartDots=[];
+  chartDays.forEach(([d,s],n)=>{
+    const rows=s.rows.filter(x=>!x.out);
+    rows.forEach((x,k)=>{
+      const cx=+(X(n)+(k-(rows.length-1)/2)*spread).toFixed(1), cy=+Y(x.wpm).toFixed(1);
+      chartDots.push({x:cx,y:cy,r,text:`<b>${x.name}</b> · ${x.wpm} words/min<br>${formatDate(PLAN[d].date)} · rank ${x.rank} of 260`});
+      out+=mark(gradeOf(x.rank),cx,cy,r);
+    });
+  });
+  plot.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Words per minute for each recorded chapter and day">${out}<circle class="sg-pick" r="${r+4}" cx="-99" cy="-99"/></svg>`;
+}
+function pickDot(e){
+  const svg=e.target.closest('.sg-plot svg'); if(!svg) return;
+  const box=svg.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
+  let best=null, near=26;
+  chartDots.forEach(d=>{ const far=Math.hypot(d.x-x,d.y-y); if(far<near){ near=far; best=d; } });
+  if(!best) return;
+  const ring=svg.querySelector('.sg-pick'); ring.setAttribute('cx',best.x); ring.setAttribute('cy',best.y);
+  document.querySelector('#speed .sg-read').innerHTML=best.text;
+}
+document.addEventListener('click',pickDot);
+document.addEventListener('pointermove',e=>{ if(e.pointerType==='mouse') pickDot(e); });
+window.addEventListener('resize',()=>{
+  const plot=document.querySelector('#speed .sg-plot');
+  if(plot&&speedDay!==null&&Math.floor(plot.clientWidth)!==chartWidth) drawChart();
+});
+// opened from More: the chart and every recorded day, with no one day picked out
+async function showChart(){
+  speedDay=-1;
+  const box=document.getElementById('speed'), body=document.getElementById('speed-body');
+  document.getElementById('speed-title').textContent='Greek reading speed';
+  body.innerHTML='<p class="speed-note">Loading…</p>'; box.hidden=false; box.scrollTop=0;
+  let table;
+  try{ table=await getDifficulty(); }
+  catch(e){ body.innerHTML='<p class="speed-note">The word counts could not be loaded. Your times are saved; try again when you are online.</p>'; return; }
+  if(speedDay!==-1) return;
+  const days=recordedDays(table);
+  body.innerHTML=days.length
+    ?chartHtml(days)+`<div class="speed-past"><h2>Days you recorded</h2>${days.slice().reverse().slice(0,CHART_DAYS).map(([d,o])=>`<p><span>${formatDate(PLAN[d].date)}</span><span>${overall(o)} words/min · ${o.count} ch.</span></p>`).join('')}</div>`
+    :'<p class="speed-note">Nothing has been timed yet. Tap <b>● Record</b> on a day’s reading, then check off the readings as you finish them.</p>';
+  drawChart();
+}
 async function showSpeed(i){
   speedDay=i;
   const box=document.getElementById('speed'), body=document.getElementById('speed-body');
@@ -1331,8 +1436,10 @@ async function showSpeed(i){
     </div>`).join('')}
     ${s.missing.length?`<p class="speed-note">Not timed: ${s.missing.map(g=>g.name+(g.quick?' (checked off in under 30 seconds)':'')).join(', ')}.</p>`:''}
     <p class="speed-note">Hardest chapter first: rank 1 is the hardest of the 260. The overall score is all the words divided by all the time. “Leave out” drops a chapter you were interrupted on.</p>
+    ${chartHtml(recordedDays(table))}
     ${past.length?`<div class="speed-past"><h2>Other days you recorded</h2>${past.slice(0,20).map(([d,o])=>`<p><span>${formatDate(PLAN[d].date)}</span><span>${overall(o)} words/min · ${o.count} ch.</span></p>`).join('')}</div>`:''}
     <button type="button" class="speed-erase">Erase this day’s recording</button>`;
+  drawChart();
 }
 document.addEventListener('click',e=>{
   const hit=s=>e.target.closest(s);
@@ -1546,7 +1653,8 @@ document.addEventListener('visibilitychange',()=>{
   const bar=el('div','u-bar'); bar.append(earlier,$('#month-label'),later);
   const prog=el('div','u-prog','<div class="u-txt"></div><div class="u-track"><i></i></div>');
   const more=el('details','u-more','<summary>More</summary><div></div>');
-  more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,backup,offline,stats);
+  const speedButton=month.querySelector('.sg-open');
+  more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,backup,offline,speedButton,stats);
   const words=el('a','ch-link u-words','Words'); words.href='bible/#learn';
   const parts=[['nt','NT','Greek New Testament'],['ot','OT','Hebrew Old Testament'],['lxx','LXX','Greek Septuagint'],['eng','English','English Bible']].map(([h,t,full])=>{
     const a=el('a','u-part',t); a.href='bible/#'+h; a.title=full; a.setAttribute('aria-label',full); return a; });
