@@ -258,6 +258,9 @@ h2.cn.en{font-size:24px}
 <style>
 /* upright, the box is not there: the notes lie under the text as before */
 .side{display:contents}
+.codes .also{margin-right:14px}
+.codes .also .rf{margin-left:6px}
+.codes .also a{margin:0;color:var(--acc);display:inline;white-space:nowrap}
 /* sideways (and computer screens): definitions beside the text */
 @media screen and (orientation:landscape){
   .vr,.vr.ot{grid-template-columns:minmax(0,1fr) clamp(12rem,30%,17rem);grid-template-rows:auto 1fr;column-gap:22px}
@@ -268,6 +271,9 @@ h2.cn.en{font-size:24px}
   .vr.ot .side .mg .rf{display:block;margin-left:0}
   .vr .side .codes,.vr .side .below{display:block;margin:0;line-height:1.5}
   .vr .side .codes a{display:block;white-space:normal;margin:0 0 3px}
+  .vr .side .codes .also{display:block;margin:-2px 0 4px 1.1em}
+  .vr .side .codes .also .rf{display:block;margin:0}
+  .vr .side .codes .also a{display:inline;margin:0}
   .vr .side .below>span{display:block;margin:0 0 3px}
 }
 /* sideways: text a quarter inch wider, definitions a quarter inch further right */
@@ -850,9 +856,10 @@ async function showChapter(i,c,vhi){
   save('bible-last',`b${i}-${c}`);
   const rows=vs.map(x=>{
     let nq=0;   // each Old Testament reference beside a New Testament verse opens that passage
-    const mg=x.n.map(([k,h])=>`<div class="${k}">${k==='o'&&!he?h.split('; ').map(r=>`<a href="#" data-q="${nq++}">${r}</a>`).join('; '):h}</div>`).join('');
+    const one=he?oneNote(x):{notes:x.n,extra:{}};
+    const mg=one.notes.map(([k,h])=>`<div class="${k}">${k==='o'&&!he?h.split('; ').map(r=>`<a href="#" data-q="${nq++}">${r}</a>`).join('; '):h}</div>`).join('');
     const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span>${f.p?`<a class="lem gk" href="#lx${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([b,c,v,label,more])=>`<a href="#" data-ps="${f.id}-${b}-${c}-${v}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}`:`<a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}`}</span>`).join('')}</div>`:'';
-    return `<div class="vr${he?' ot':''}${x.p?' p':''}${+x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<button class="vn nv" data-verse="${x.v}" aria-label="Show verse ${x.v} in English">${x.v}</button>`} ${x.h}</div><div class="side"><div class="mg">${mg}</div>${x.c?codeLine(x.c):''}</div>${fns}</div>`;
+    return `<div class="vr${he?' ot':''}${x.p?' p':''}${+x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<button class="vn nv" data-verse="${x.v}" aria-label="Show verse ${x.v} in English">${x.v}</button>`} ${x.h}</div><div class="side"><div class="mg">${mg}</div>${x.c?codeLine(x.c,one.extra):''}</div>${fns}</div>`;
   }).join('');
   const name=async j=>bookInfo(await getAux(testOfBook(j)),j);
   let pv='<span></span>', nx='<span></span>';
@@ -882,9 +889,14 @@ async function showLxx(i,c,hk){
   document.title=`${sing(info.en)} ${chName(c)} (LXX)`;
   save('bible-last',`s${i}-${c}`);
   const rows=vs.map((x,k)=>{
-    const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'')+((x.g||'').includes('class="ra"')?'<div class="rah">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'');
+    const under=x.u||[], used=new Set();   // no word twice: the margin note wins over the line under the verse
+    const mg=(x.n||[]).map(([cls,h])=>{
+      const head=h.match(/^<a class="gl[^"]*"[^>]*>(.*?)<\/a>/)?.[1], u=head&&under.find(w=>w[0]===head);
+      if(u){ used.add(u); if(u[5]) h+=`<span class="rf"><a href="#v${u[2]}-${u[3]}-${u[4]}">NT ${u[5]}</a></span>`; }
+      return `<div class="${cls}">${h}</div>`;
+    }).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'')+((x.g||'').includes('class="ra"')?'<div class="rah">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'');
     const fns=x.f&&x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk lw" href="#" data-g="${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([t,b,c,v,label,more,forms])=>`<a href="#" data-gp="${[f.id,t,b,c,v,forms].join('|')}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}</span>`).join('')}</div>`:'';
-    return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><button class="vn sv" data-k="${k}" aria-label="Show verse ${esc(x.v)} in English and Hebrew">${esc(x.v)}</button> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Tap the number for the English.</span>'}</div><div class="side"><div class="mg">${mg}</div>${x.u&&x.u.length?belowLine(x.u):''}</div>${fns}</div>`;
+    return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><button class="vn sv" data-k="${k}" aria-label="Show verse ${esc(x.v)} in English and Hebrew">${esc(x.v)}</button> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Tap the number for the English.</span>'}</div><div class="side"><div class="mg">${mg}</div>${under.length>used.size?belowLine(under.filter(w=>!used.has(w))):''}</div>${fns}</div>`;
   }).join('');
   const at=info.chs.indexOf(c);
   let pv='<span></span>', nx='<span></span>';
@@ -1012,7 +1024,21 @@ $('sheet').addEventListener('click',e=>{ if(e.target.id==='sheet'||e.target.clos
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('sheet').classList.contains('on')) dismiss(); });
 const KEY=`<div class="top"><span class="lem">Parsing codes</span><button data-close aria-label="Close">✕</button></div><div class="src">As in your Hebrew PDF: a stem letter, then r if there is a wāw retentive, then a number and any endings. A verb’s root follows. Words used fewer than 70 times also have a short meaning.</div><div class="hint">G Qal · Gp Qal passive · N Niphal · D Piel · Dp Pual · tD Hithpael · H Hiphil · Hp Hophal · Št Hishtaphel. Rarer and Aramaic stems are named in brackets.</div><table><tr><th></th><th>SC (perfect)</th><th>PC (imperfect)</th><th>Impv</th><th>Coh/Juss</th></tr><tr><td>3ms</td><td>10</td><td>20</td><td></td><td>40</td></tr><tr><td>3fs</td><td>11</td><td>21</td><td></td><td>41</td></tr><tr><td>2ms</td><td>12</td><td>22</td><td>32</td><td>42</td></tr><tr><td>2fs</td><td>13</td><td>23</td><td>33</td><td>43</td></tr><tr><td>1cs</td><td>14</td><td>24</td><td></td><td>44</td></tr><tr><td>3m/cpl</td><td>15</td><td>25</td><td></td><td>45</td></tr><tr><td>3fpl</td><td>16</td><td>26</td><td></td><td>46</td></tr><tr><td>2mpl</td><td>17</td><td>27</td><td>37</td><td>47</td></tr><tr><td>2fpl</td><td>18</td><td>28</td><td>38</td><td>48</td></tr><tr><td>1cpl</td><td>19</td><td>29</td><td></td><td>49</td></tr></table><table><tr><th></th><th>Participle</th><th>Noun</th><th>Suffix</th><th></th></tr><tr><td>msa</td><td>50</td><td>70</td><td>s0</td><td>3ms</td></tr><tr><td>fsa</td><td>51</td><td>71</td><td>s1</td><td>3fs</td></tr><tr><td>msc</td><td>52</td><td>72</td><td>s2</td><td>2ms</td></tr><tr><td>fsc</td><td>53</td><td>73</td><td>s3</td><td>2fs</td></tr><tr><td>mpla</td><td>55</td><td>75</td><td>s4</td><td>1cs</td></tr><tr><td>fpla</td><td>56</td><td>76</td><td>s5</td><td>3mpl</td></tr><tr><td>mplc</td><td>57</td><td>77</td><td>s6</td><td>3fpl</td></tr><tr><td>fplc</td><td>58</td><td>78</td><td>s7</td><td>2mpl</td></tr><tr><td>Inf abs</td><td>60</td><td></td><td>s8</td><td>2fpl</td></tr><tr><td>Inf con</td><td>65</td><td></td><td>s9</td><td>1cpl</td></tr></table><div class="hint">S noun or adjective · r wāw retentive (wayyiqtol, weqatal) · s pronominal suffix · i interrogative hē · +h paragogic hē · +n paragogic or energic nun · d dual · loc locative hē · e emphatic (determined)</div>`;
 const belowLine=u=>`<div class="below">${u.map(([lem,gloss,b,c,v,label])=>`<span><bdi class="gk">${lem}</bdi> ${gloss}${label?` <a href="#v${b}-${c}-${v}">NT ${label}</a>`:''}</span>`).join('')}</div>`;
-const codeLine=c=>`<div class="codes">${c.map(([n,code,stem,q,root,word,gloss])=>`<a href="#" data-key title="Key to the codes"><b>${n}</b>${q?'<i>Qere</i> ':''}${code}${stem?` (${esc(stem)})`:''}${root||word?` <bdi class="gk">${esc(root||word)}</bdi>`:''}${gloss?` <span class="wg">${esc(gloss)}</span>`:''}</a>`).join('')}</div>`;
+// a rare word with a margin note and a numbered note: one entry, and the numbered one takes the rest
+const hebLetters=s=>s.normalize('NFD').replace(/[^\u05d0-\u05ea]/g,''), pointed=s=>s.normalize('NFD').replace(/[\u0591-\u05af\u05bd]/g,'');
+function oneNote(x){
+  const codes=x.c||[], extra={}, used=new Set();
+  const notes=x.n.filter(n=>n[0]==='h').map(n=>{ const m=n[1].match(/^<b>(.*?)<\/b>(?: — (.*?))??\s*(<span.*)?$/); return m&&{n,word:m[1],gloss:m[2]||'',more:m[3]||''}; }).filter(Boolean);
+  const same=(t,c)=>hebLetters(c[4]||c[5])===hebLetters(t.word);
+  // surest matches first: the same pointed word, then the same meaning, then verb with verb
+  [(t,c)=>c[5]&&pointed(c[5])===pointed(t.word), (t,c)=>same(t,c)&&c[6]===t.gloss, (t,c)=>same(t,c)&&!!c[4]===t.gloss.startsWith('to '), same].forEach(fits=>notes.forEach(t=>{
+    if(used.has(t.n)) return;
+    const j=codes.findIndex((c,j)=>!(j in extra)&&fits(t,c));
+    if(j>=0){ extra[j]=(codes[j][6]?'':t.gloss+' ')+t.more; used.add(t.n); }
+  }));
+  return {notes:x.n.filter(n=>!used.has(n)), extra};
+}
+const codeLine=(c,extra={})=>`<div class="codes">${c.map(([n,code,stem,q,root,word,gloss],j)=>`<a href="#" data-key title="Key to the codes"><b>${n}</b>${q?'<i>Qere</i> ':''}${code}${stem?` (${esc(stem)})`:''}${root||word?` <bdi class="gk">${esc(root||word)}</bdi>`:''}${gloss?` <span class="wg">${esc(gloss)}</span>`:''}</a>${extra[j]?`<span class="also">${extra[j]}</span>`:''}`).join('')}</div>`;
 const top_=lem=>`<div class="top"><span class="lem"><bdi>${esc(lem)}</bdi></span><button data-close aria-label="Close">✕</button></div>`;
 
 async function showReading(id){
