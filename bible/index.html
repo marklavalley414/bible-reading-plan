@@ -426,7 +426,7 @@ const chName=c=>c===0?'Prologue':c;
 const sing=n=>n==='Psalms'?'Psalm':n;
 const lxxChips=(b,on)=>b.chs.map(c=>`<a href="#s${b.i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c===0?'Pr':c}</a>`).join('');
 const bookInfo=(a,i)=>a.books[i<OT?i:i-OT];
-function save(k,v){ try{localStorage.setItem(k,v)}catch(e){} }
+function save(k,v){ try{localStorage.setItem(k,v); if(k==='bible-last') localStorage.setItem('bible-last-name',document.title)}catch(e){} }
 function load(k){ try{return localStorage.getItem(k)}catch(e){return null} }
 function chips(i,n,on){ let h=''; for(let c=1;c<=n;c++) h+=`<a href="#b${i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c}</a>`; return h; }
 

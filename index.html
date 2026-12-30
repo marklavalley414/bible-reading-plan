@@ -301,8 +301,19 @@ button:hover,.btn-sec:hover{background:none}
 .u-actions>a.u-words{flex:1.2;text-decoration:none}
 .u-actions>a{flex:2;background:none;border-width:0 0 0 1px;border-radius:0;font-family:inherit;letter-spacing:0;color:var(--acc)}
 .u-more summary::-webkit-details-marker{display:none}
-.u-actions>a.u-part{display:none;flex:1;text-decoration:none}
-@media(orientation:landscape){.u-actions>a.u-whole{display:none}.u-actions>a.u-part{display:flex}}
+.u-actions>a.u-part{flex:1;text-decoration:none}
+/* upright: the four Bibles on a row of their own, above Today, My words and More */
+@media(orientation:portrait){
+  .u-actions{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
+  .u-actions>a.u-part{grid-column:span 3;order:-1;border-bottom:1px solid var(--line);font-size:16px}
+  .u-actions>a.u-part[href$="#nt"],.u-actions>button{border-left:0}
+  .u-actions>button,.u-actions>.u-words,.u-actions>.u-more{grid-column:span 4}
+}
+.u-cont{display:block;min-height:36px;padding:7px 8px;text-align:center;font-style:italic;color:var(--acc);text-decoration:none;border-bottom:1px solid var(--line);margin-top:-9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u-cont[hidden]{display:none}
+.u-study{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.u-study b{flex-basis:100%;font-weight:400;font-style:italic;color:var(--mut)}
+.u-study a{padding:8px 10px;border:1px solid var(--line);color:var(--acc);text-decoration:none;font-size:15px}
 /* a phone held sideways: no title, month and buttons on one line */
 @media(orientation:landscape) and (max-height:500px){
   header{display:none}
@@ -311,9 +322,10 @@ button:hover,.btn-sec:hover{background:none}
   .u-actions{flex:1 1 470px}
   .u-prog{flex:1 0 100%}.u-prog .u-txt{display:none}.u-track{margin-top:0}
   #sync-status{flex:1 0 100%;font-size:12px;line-height:1.2}
+  .u-cont{flex:1 0 100%;min-height:0;margin:-3px 0 0;padding:3px 8px;font-size:14px}
 }
 @media(max-width:480px){.u-actions>button,.u-actions>a,.u-more summary{font-size:14px;padding:0 4px;min-width:0;white-space:normal;line-height:1.2}}
-.u-more>div{position:absolute;right:0;top:50px;width:min(340px,100%);z-index:150;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.u-more>div{position:absolute;right:0;top:calc(100% + 5px);max-height:calc(100dvh - 160px);overflow-y:auto;width:min(340px,100%);z-index:150;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .u-more .search-wrap{flex-basis:100%}
 .u-more>div>button{min-height:40px;padding:6px 10px;border:1px solid var(--line)}
 .u-more .stats-bar{flex-basis:100%;padding:0;margin:0}
@@ -1527,7 +1539,7 @@ document.addEventListener('visibilitychange',()=>{
   const controls=$('.controls'), month=$('.month-bar'), stats=$('.stats-bar');
   const [earlier,later,review,setup,backup,offline]=month.querySelectorAll('button');
   const named=t=>[...controls.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
-  const today=named('Today'), bible=controls.querySelector('.greek-link');
+  const today=named('Today');
   earlier.textContent='‹'; earlier.setAttribute('aria-label','Earlier month');
   later.textContent='›'; later.setAttribute('aria-label','Later month');
 
@@ -1535,15 +1547,31 @@ document.addEventListener('visibilitychange',()=>{
   const prog=el('div','u-prog','<div class="u-txt"></div><div class="u-track"><i></i></div>');
   const more=el('details','u-more','<summary>More</summary><div></div>');
   more.lastChild.append(controls.querySelector('.search-wrap'),review,setup,backup,offline,stats);
-  const words=el('a','ch-link u-words','My words'); words.href='bible/#learn';
-  bible.classList.add('u-whole');
+  const words=el('a','ch-link u-words','Words'); words.href='bible/#learn';
   const parts=[['nt','NT','Greek New Testament'],['ot','OT','Hebrew Old Testament'],['lxx','LXX','Greek Septuagint'],['eng','English','English Bible']].map(([h,t,full])=>{
     const a=el('a','u-part',t); a.href='bible/#'+h; a.title=full; a.setAttribute('aria-label',full); return a; });
-  const actions=el('nav','u-actions'); actions.append(today,bible,...parts,words,more);
-  const top=el('div','u-top'); top.append(bar,actions,prog,$('#sync-status'));
+  const actions=el('nav','u-actions'); actions.append(today,...parts,words,more);
+  const study=el('div','u-study','<b>Study</b>');
+  [['prep','Word prep'],['hard','Chapter Difficulty'],['lex-nt','NT lexicon'],['lex-ot','OT lexicon'],['lex-lxx','LXX lexicon']].forEach(([h,t])=>{
+    const a=el('a','',t); a.href='bible/#'+h; study.append(a); });
+  more.lastChild.append(study);
+  // the last chapter read in any of the Bibles
+  const cont=el('a','u-cont');
+  const lastRead=()=>{
+    const at=localStorage.getItem('bible-last');
+    cont.hidden=!at;
+    if(!at) return;
+    const name=localStorage.getItem('bible-last-name'), ot=/^b(\d+)-/.exec(at);
+    const which=ot?(+ot[1]<39?' (Hebrew)':' (Greek)'):/^[epa]/.test(at)?' (English)':'';
+    cont.href='bible/#'+at;
+    cont.textContent=name?`Continue: ${name}${which}`:'Continue where you left off';
+  };
+  lastRead();
+  addEventListener('pageshow',lastRead); addEventListener('storage',lastRead);
+  const top=el('div','u-top'); top.append(bar,actions,cont,prog,$('#sync-status'));
   controls.before(top); controls.remove(); month.remove(); $('.legend').remove();
   // the menu closes once something in it is used, or on a tap elsewhere
-  document.addEventListener('click',e=>{ if(more.open&&(!more.contains(e.target)||e.target.closest('.u-more button'))) more.open=false; });
+  document.addEventListener('click',e=>{ if(more.open&&(!more.contains(e.target)||e.target.closest('.u-more button,.u-more a'))) more.open=false; });
 
   const NAMES={ot:'English OT',grk:'Greek NT',eng:'English NT',sept:'Greek LXX',heb:'Hebrew OT',apoc:'Apocrypha'};
   const decorate=()=>{
