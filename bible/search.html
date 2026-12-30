@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Search</title>
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKbf7PsrsPURb4.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKUf7PsrsPURb4.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbCjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbNjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT7LmqeHWdb-MCw.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT73mqeHWdb-MCw.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ee,#17140f);--ink:light-dark(#24201a,#ece4d3);--mut:light-dark(#746a5c,#a29782);
+  --acc:light-dark(#8a2b22,#e29080);--line:light-dark(#e3d9c6,#383126);--hi:light-dark(#f3e6b8,#4a3d17);
+  --fill:light-dark(#8a2b22,#9d4337);--on-fill:light-dark(#fbf7ee,#f8f1e2);
+  --serif:'Greek Text',"Iowan Old Style","Palatino",Cardo,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--serif)}
+a{color:var(--acc);text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-height:44px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:44em;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom))}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 16px 6px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:italic 400 19px var(--serif)}
+header a{padding:8px 0}
+form{display:flex;gap:8px;margin:14px 0 10px}
+input{flex:1;min-height:46px;padding:6px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:20px}
+form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--on-fill)}
+.seg{display:flex;margin:6px 0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{flex:1;padding:4px 2px;min-height:40px;color:var(--acc);font-size:16px;line-height:1.2}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));column-gap:10px}
+[hidden]{display:none!important}
+#count{margin:14px 0 2px;font-size:20px}
+.note{margin:2px 0;color:var(--mut);font-size:15px;font-style:italic}
+.note button{min-height:36px;padding:0;color:var(--acc);font-style:italic;text-decoration:underline}
+#books{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#books button{min-height:36px;padding:2px 10px;border:1px solid var(--line);border-radius:18px;font-size:15px}
+#books button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+#list{list-style:none;margin:0;padding:0}
+#list li{padding:8px 0;border-top:1px solid var(--line)}
+#list .ref{display:inline-block;padding:2px 0;font-size:15px}
+#list p{margin:0;font-size:19px}
+#list p[dir=rtl]{font-size:23px;line-height:1.8;text-align:right}
+#list p[lang=en]{font-size:17px}
+/* underlined as well as bold, so matches show on a black-and-white screen */
+.hit{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;background:var(--hi)}
+#more{display:block;margin:14px auto;padding:0 18px;border:1px solid var(--acc);border-radius:6px;color:var(--acc)}
+.tries button{display:block;padding:2px 0;color:var(--acc);text-align:left}
+footer{margin-top:28px;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header><a href="../">‹ Plan</a><h1>Search</h1><span></span></header>
+<main>
+<form id="f" role="search">
+  <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="A word or phrase" aria-label="A word or phrase">
+  <button>Search</button>
+</form>
+<div class="seg" data-k="t" role="group" aria-label="Which text">
+  <button type="button" data-v="nt">Greek NT</button><button type="button" data-v="lxx">Septuagint</button><button type="button" data-v="he">Hebrew</button><button type="button" data-v="en">English</button>
+</div>
+<div class="pair">
+  <div class="seg" data-k="f" role="group" aria-label="Which forms">
+    <button type="button" data-v="exact">As typed</button><button type="button" data-v="any">Any form of the word</button>
+  </div>
+  <div class="seg" data-k="a" role="group" aria-label="Where the words are">
+    <button type="button" data-v="side">Side by side</button><button type="button" data-v="verse">Same verse</button>
+  </div>
+</div>
+<div id="out" aria-live="polite">
+  <p id="count"></p>
+  <p class="note" id="lemmas"></p>
+  <p class="note" id="other"></p>
+  <div id="books"></div>
+  <ol id="list"></ol>
+  <button type="button" id="more" hidden>Show more</button>
+</div>
+<div id="help">
+  <p class="note">Try one of these:</p>
+  <div class="tries">
+    <button type="button" data-q="πιστεύων εἰς" data-t="nt">πιστεύων εἰς in the Greek New Testament</button>
+    <button type="button" data-q="ἐκτίλλω" data-t="lxx" data-f="any">ἐκτίλλω, any form, in the Septuagint</button>
+    <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
+    <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
+  </div>
+  <p class="note">You can leave out accents, breathing marks and vowel points. End a word with * to match any ending (πιστ*). A phrase is found only when it falls inside one verse.</p>
+</div>
+<footer>Dictionary forms: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const state={q:'',t:'nt',f:'exact',a:'side',bk:''};
+const corpora={};
+const SPLIT=/([\s\u05be\u2014]+)/, LETTER=/\p{L}/u, PAGE=100;
+let shown=PAGE, turn=0;
+
+const letters=s=>s.normalize('NFD').toLowerCase().replace(/ς/g,'σ').replace(/[^\p{L}]/gu,'');
+// rough or smooth breathing, so that a typed εἷς does not also find εἰς
+const breath=s=>{ const d=s.normalize('NFD'); return d.includes('\u0314')?'r':d.includes('\u0313')?'s':''; };
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+function corpus(t){
+  if(!corpora[t]) corpora[t]=fetch(`search/${t}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d=>{
+      const cache=new Map();
+      const key=w=>{ let k=cache.get(w); if(!k){ k={k:letters(w),b:breath(w)}; cache.set(w,k); } return k; };
+      d.words=d.v.map(v=>v[4].split(SPLIT).filter(x=>LETTER.test(x)).map(key));
+      d.lemkeys=(d.lem||[]).map(key);
+      return d;
+    }).catch(e=>{ delete corpora[t]; throw e; });
+  return corpora[t];
+}
+
+const fits=(w,q)=>(q.star?w.k.startsWith(q.k):w.k===q.k) && (!q.b||w.b===q.b);
+function parse(text){
+  return text.split(SPLIT).filter(x=>LETTER.test(x)).map(x=>({k:letters(x),b:breath(x),star:x.trim().endsWith('*'),typed:x}));
+}
+// which dictionary words could this typed word be?
+function lemmasFor(d,q){
+  const ids=new Set();
+  d.lemkeys.forEach((w,i)=>{ if(fits(w,q)) ids.add(i); });
+  if(!ids.size) d.v.forEach((v,n)=>d.words[n].forEach((w,j)=>{ if(fits(w,q)&&v[5][j]>=0) ids.add(v[5][j]); }));
+  return ids;
+}
+
+function search(d,qs,form,where){
+  const sets=form==='any'?qs.map(q=>lemmasFor(d,q)):null;
+  const test=(n,i,j)=>sets?sets[j].has(d.v[n][5][i]):fits(d.words[n][i],qs[j]);
+  const hits=[]; let total=0;
+  for(let n=0;n<d.v.length;n++){
+    const len=d.words[n].length, marked=new Set(); let count=0;
+    if(where==='side'||qs.length===1){
+      for(let i=0;i+qs.length<=len;i++){
+        let j=0; while(j<qs.length && test(n,i+j,j)) j++;
+        if(j===qs.length){ count++; for(let k=0;k<j;k++) marked.add(i+k); }
+      }
+    } else {
+      const used=new Set();
+      const all=qs.every((q,j)=>{ for(let i=0;i<len;i++) if(!used.has(i)&&test(n,i,j)){ used.add(i); return true; } return false; });
+      if(all){ count=1; for(let i=0;i<len;i++) if(qs.some((q,j)=>test(n,i,j))) marked.add(i); }
+    }
+    if(count){ total+=count; hits.push({n,marked,count}); }
+  }
+  return {hits,total,sets};
+}
+
+const bookName=(d,b)=>d.books[b][1];
+function refOf(d,v){ let name=bookName(d,v[0]); if(name==='Psalms') name='Psalm'; return `${name} ${v[1]}:${v[2]}`; }
+function markUp(text,marked){
+  let i=-1;
+  return text.split(SPLIT).map(x=>{ if(!LETTER.test(x)) return esc(x); i++; return marked.has(i)?`<b class="hit">${esc(x)}</b>`:esc(x); }).join('');
+}
+
+function paint(){
+  for(const g of document.querySelectorAll('.seg')) for(const b of g.children) b.setAttribute('aria-pressed',b.dataset.v===state[g.dataset.k]);
+  document.querySelector('[data-k=f]').hidden=state.t==='en';
+  document.querySelector('[data-k=a]').hidden=parse(state.q).length<2;
+}
+function save(){ history.replaceState(null,'',state.q?'#'+new URLSearchParams(state):location.pathname); }
+
+let last=null;
+function list(){
+  const {d,hits}=last;
+  const picked=state.bk===''?hits:hits.filter(h=>d.v[h.n][0]===+state.bk);
+  const he=state.t==='he', lang={nt:'el',lxx:'el',he:'he',en:'en'}[state.t];
+  $('list').innerHTML=picked.slice(0,shown).map(h=>{ const v=d.v[h.n];
+    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked)}</p></li>`; }).join('');
+  $('more').hidden=picked.length<=shown;
+  $('more').textContent=`Show more (${picked.length-Math.min(shown,picked.length)} verses left)`;
+  for(const b of $('books').children) b.setAttribute('aria-pressed',b.dataset.b===state.bk);
+}
+
+const times=(n,v)=>`${n.toLocaleString()} ${n===1?'time':'times'}, in ${v.toLocaleString()} ${v===1?'verse':'verses'}`;
+async function run(){
+  const mine=++turn; paint(); save();
+  const qs=parse(state.q);
+  $('help').hidden=qs.length>0;
+  for(const id of ['lemmas','other','books','list']) $(id).textContent='';
+  $('more').hidden=true;
+  if(!qs.length){ $('count').textContent=''; return; }
+  $('count').textContent='Loading the text…';
+  let d;
+  try{ d=await corpus(state.t); }
+  catch(e){ if(mine===turn) $('count').textContent='The text could not be loaded. Check your connection and tap Search again.'; return; }
+  if(mine!==turn) return;
+  await new Promise(r=>setTimeout(r));
+  const form=state.t==='en'?'exact':state.f;
+  const res=search(d,qs,form,state.a);
+  if(mine!==turn) return;
+  last={d,hits:res.hits}; shown=PAGE;
+  $('count').textContent=res.total?(state.a==='verse'&&qs.length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):'Nothing found.';
+  if(res.sets){
+    $('lemmas').textContent=res.sets.map((s,j)=>{
+      if(!s.size) return `No word “${qs[j].typed}” in this text.`;
+      const names=[...s].slice(0,6).map(i=>d.lem[i]+(d.gloss&&d.gloss[i]?` (${d.gloss[i]})`:''));
+      return names.join(', ')+(s.size>6?` and ${s.size-6} more`:'');
+    }).join(' + ');
+  }
+  if(state.t!=='en'){
+    const alt=search(d,qs,form==='any'?'exact':'any',state.a);
+    if(alt.total!==res.total){
+      const label=form==='any'?'Exactly as typed':'Any form of '+(qs.length>1?'these words':'this word');
+      $('other').innerHTML=`${label}: ${alt.total.toLocaleString()} <button type="button" data-f="${form==='any'?'exact':'any'}">show</button>`;
+    }
+  }
+  const per=new Map();
+  for(const h of res.hits){ const b=d.v[h.n][0]; per.set(b,(per.get(b)||0)+h.count); }
+  if(state.bk!==''&&!per.has(+state.bk)) state.bk='';
+  if(per.size>1) $('books').innerHTML=`<button type="button" data-b="">All books</button>`+
+    [...per].map(([b,n])=>`<button type="button" data-b="${b}">${esc(bookName(d,b))} ${n}</button>`).join('');
+  list(); save();
+}
+
+// Greek, Hebrew or English letters decide which text is searched
+function fitText(){
+  if(/\p{Script=Greek}/u.test(state.q)){ if(state.t!=='nt'&&state.t!=='lxx') state.t='nt'; }
+  else if(/\p{Script=Hebrew}/u.test(state.q)) state.t='he';
+  else if(/\p{Script=Latin}/u.test(state.q)) state.t='en';
+}
+
+$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.trim(); state.bk=''; fitText(); $('q').blur(); run(); });
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.closest('form')) return;
+  const seg=b.closest('.seg');
+  if(seg){ state[seg.dataset.k]=b.dataset.v; state.bk=''; state.q=$('q').value.trim(); run(); }
+  else if(b.dataset.q){ Object.assign(state,{q:b.dataset.q,t:b.dataset.t,f:b.dataset.f||'exact',a:'side',bk:''}); $('q').value=state.q; run(); }
+  else if(b.dataset.f){ state.f=b.dataset.f; state.bk=''; run(); }
+  else if(b.dataset.b!==undefined){ state.bk=b.dataset.b; shown=PAGE; list(); save(); }
+  else if(b.id==='more'){ shown+=PAGE; list(); }
+});
+function fromHash(){
+  const p=new URLSearchParams(location.hash.slice(1));
+  for(const k in state) if(p.get(k)!==null) state[k]=p.get(k);
+  if(!['nt','lxx','he','en'].includes(state.t)) state.t='nt';
+  $('q').value=state.q; run();
+}
+fromHash();
+</script>
+</body>
+</html>
