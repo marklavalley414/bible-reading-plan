@@ -49,6 +49,10 @@ header.inlex #where{color:var(--acc);padding:10px 8px;cursor:pointer}
 #where{font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #where small{font-weight:400;color:var(--mut);margin-left:6px}
 .navr{display:flex;align-items:center}
+.mid{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0}
+.mid #where{min-width:0}
+.mid button{flex:none}
+.mid.still button{display:none}
 .navr a{padding:10px 8px;font-weight:600}
 /* Phones: keep room for the book and chapter. The lexicon stays reachable from Contents. */
 
@@ -346,6 +350,8 @@ select{font-family:var(--serif)}
 header .navr a,#prev,#next{color:var(--acc);font-weight:400}
 #prev,#next{font-size:22px}
 #where{font:italic 400 18px var(--serif)}
+/* narrow phones: closer spacing so long book names fit between the arrows */
+@media(max-width:400px){.mid{gap:0}.mid button{min-width:30px;padding:0}header nav{gap:2px;padding:4px}header .navr a{padding:10px 4px}#where{font-size:16px}}
 .title{margin:10px 0 0}.title h1{font-size:27px;letter-spacing:.04em;line-height:1.3}
 .title p{font:italic 14px var(--serif);margin-top:2px}
 .title.psg h1{font-size:30px;letter-spacing:0}
@@ -406,8 +412,8 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 <body>
 <header><nav>
 <div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a></div>
-<div id="where">Hebrew &amp; Greek Bible</div>
-<div class="navr"><button id="prev" aria-label="Previous chapter">‹</button><a href="#lex-ot" class="lexl" id="lexl">Lexicon</a><button id="next" aria-label="Next chapter">›</button></div>
+<div class="mid"><button id="prev" aria-label="Previous chapter">‹</button><div id="where">Hebrew &amp; Greek Bible</div><button id="next" aria-label="Next chapter">›</button></div>
+<div class="navr"><a href="#lex-ot" class="lexl" id="lexl">Lexicon</a></div>
 </nav><div id="vers" role="group" aria-label="Version" hidden></div><div id="lexback" hidden><button type="button"></button></div></header>
 <main id="view"><p style="text-align:center;color:var(--mut);margin-top:40vh" id="loading">Loading…</p></main>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Word study"><div id="card"></div></div>
@@ -1898,6 +1904,8 @@ function readingPlace(){
 function paintBack(){
   const lex=isLex(location.hash.slice(1)), title=$('where');
   document.querySelector('header').classList.toggle('inlex',lex);
+  const here=location.hash.slice(1);
+  if(!isCard(here)) title.parentNode.classList.toggle('still',!/^(b|v|s|e|p|a|voc)\d/.test(here));
   if(lex){ title.setAttribute('role','button'); title.tabIndex=0; title.title='Back to the letters'; }
   else ['role','tabindex','title'].forEach(n=>title.removeAttribute(n));
   const on=!!readAt&&isLex(location.hash.slice(1));
