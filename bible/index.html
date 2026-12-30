@@ -270,6 +270,12 @@ h2.cn.en{font-size:24px}
   .vr .side .codes a{display:block;white-space:normal;margin:0 0 3px}
   .vr .side .below>span{display:block;margin:0 0 3px}
 }
+/* sideways: text a quarter inch wider, definitions a quarter inch further right */
+@media screen and (orientation:landscape){
+  .vr:not(.en),.vr.ot:not(.en){--t:32px;--r:min(var(--t),calc(max(0px,(100vw - 1100px)/2) + 12px));
+    margin-right:calc(-1 * var(--r));
+    grid-template-columns:minmax(0,1fr) calc(clamp(12rem,calc((100% - var(--r))*.3),17rem) - var(--t) + var(--r))}
+}
 /* iPhones otherwise enlarge some text when turned sideways */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style>
