@@ -198,7 +198,7 @@ h2.cn.en{font-size:24px}
 .heb{font-family:Cardo,"Times New Roman",serif}
 .w{cursor:pointer}
 /* Old Testament verse numbers open the English (BSB) */
-.vt button.bsb{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.3 Cardo,serif;vertical-align:4px;direction:ltr}
+.vt button.bsb,.vt button.nv,.vt button.ev{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.3 Cardo,serif;vertical-align:4px;direction:ltr}
 #card .go{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
 #card .go a{border:1px solid var(--acc);border-radius:6px;padding:8px 12px;text-decoration:none;font-style:normal}
 #card .en{font:21px/1.6 Cardo,serif;margin:4px 0 8px}
@@ -401,7 +401,7 @@ async function getEngAux(){
 }
 async function getEng(i){ if(!cache['e'+i]) cache['e'+i]=await getJSON(`data/e${i}.json`); return cache['e'+i]; }
 const engChips=(i,n,on)=>{ let h=''; for(let c=1;c<=n;c++) h+=`<a href="#e${i}-${c}"${c===on?' class="on" aria-current="page"':''}>${c}</a>`; return h; };
-const engRow=(i,c,[v,t],hit)=>`<div class="vr en${hit?' hi':''}" id="e${i}-${c}-${v}"><div class="vt"><span class="vn">${v}</span> ${t?esc(t):'<span class="gap">Not in the Greek text this translation follows.</span>'}</div></div>`;
+const engRow=(i,c,[v,t],hit)=>`<div class="vr en${hit?' hi':''}" id="e${i}-${c}-${v}"><div class="vt"><button type="button" class="vn ev" data-ev="${i}.${c}.${v}" aria-label="Show verse ${v} in the original">${v}</button> ${t?esc(t):'<span class="gap">Not in the Greek text this translation follows.</span>'}</div></div>`;
 function englishPage(i){ curB=null; septuagintPage(null); curLex=testOfBook(i); $('lexl').setAttribute('href','#lex-'+curLex); }
 async function showEng(i,c,vhi){
   const a=await getEngAux(); i=Math.max(0,Math.min(LAST,i));
@@ -794,7 +794,7 @@ async function showChapter(i,c,vhi){
     let nq=0;   // each Old Testament reference beside a New Testament verse opens that passage
     const mg=x.n.map(([k,h])=>`<div class="${k}">${k==='o'&&!he?h.split('; ').map(r=>`<a href="#" data-q="${nq++}">${r}</a>`).join('; '):h}</div>`).join('');
     const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span>${f.p?`<a class="lem gk" href="#lx${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([b,c,v,label,more])=>`<a href="#" data-ps="${f.id}-${b}-${c}-${v}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}`:`<a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}`}</span>`).join('')}</div>`:'';
-    return `<div class="vr${he?' ot':''}${x.p?' p':''}${x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<span class="vn">${x.v}</span>`} ${x.h}</div><div class="mg">${mg}</div>${x.c?codeLine(x.c):''}${fns}</div>`;
+    return `<div class="vr${he?' ot':''}${x.p?' p':''}${+x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<button class="vn nv" data-verse="${x.v}" aria-label="Show verse ${x.v} in English">${x.v}</button>`} ${x.h}</div><div class="mg">${mg}</div>${x.c?codeLine(x.c):''}${fns}</div>`;
   }).join('');
   const name=async j=>bookInfo(await getAux(testOfBook(j)),j);
   let pv='<span></span>', nx='<span></span>';
@@ -883,7 +883,7 @@ async function showGreekLex(k,hi){
 }
 async function showGreek(el){
   const id=+el.dataset.g, [l,g,n,m]=(await getGreekWords())[id];
-  const from=el.closest('[data-passage]'), back=from?`<div class="hint"><a href="#" data-gp="${from.dataset.passage}">‹ Back to the passage</a></div>`:'';
+  const from=el.closest('[data-passage]'), back=from?`<div class="hint"><a href="#" data-gp="${from.dataset.passage}">‹ Back to the passage</a></div>`:backToVerse(el);
   openCard(`${top_(l)}<div class="gl">${g}</div><div class="src">${times(n,m)}</div><div class="hint"><a href="#" data-glex="${id}">Open in the Septuagint lexicon</a></div>${back}`,true);
 }
 // highlight a word in a New Testament verse, which has no word tags of its own
@@ -980,7 +980,7 @@ async function showPassage(spec){
 }
 const VERB=/\b(Qal|Niphal|Piel|Pual|Hiphil|Hophal|Hithpael|Peal|Peil|Pael|Haphel|Aphel|Saphel|Shaphel|Polel|Poel|Poal|Polal|Pilpel|Polpal|Palel|Pulal|Pilel|Pealal|Hithpolel|Hithpoel|Hithpalpel|Hithpeel|Hithpaal|Ithpaal|Ithpeel|Ithpoel|Nithpael|Hothpaal|Tiphil|Hishtaphel|Ishtaphel)\b/;
 async function showWord(el){
-  const from=el.closest('[data-passage]'), back=from?`<div class="hint"><a href="#" data-ps="${from.dataset.passage}">‹ Back to the passage</a></div>`:'';
+  const from=el.closest('[data-passage]'), back=from?`<div class="hint"><a href="#" data-ps="${from.dataset.passage}">‹ Back to the passage</a></div>`:backToVerse(el);
   const a=await getAux('ot'), id=+el.dataset.w, n=a.all[id][2];
   // a verb the dictionary files under a noun or name is shown with its own entry
   const vb=a.vb&&a.vb[id]&&VERB.test(a.pm[+el.dataset.m])?a.vb[id]:null, [lem,gloss]=vb||a.all[id];
@@ -1007,7 +1007,7 @@ async function showSeptuagint(k){
   const x=shownVerses[k]; if(!x) return;
   const name=shownName+':'+x.v, hasHebrew=lxxBook.he;
   const en=x.e.map(([ref,text])=>`<div class="src">${esc(ref)}</div><div class="en">${esc(text)}</div>`).join('');
-  let he='', go='';
+  let he='', go='', bsb='';
   if(x.h.length){
     try{
       const ot=await getAux('ot');
@@ -1017,23 +1017,67 @@ async function showSeptuagint(k){
         return `<div class="src">${sing(ot.books[b].en)} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl">${row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'')}</div>${readAs}`;
       }));
       he=parts.join('')+'<div class="hint">Tap a Hebrew word for its meaning.</div>';
+      const lit=new Map();
+      for(const [b,c,v] of x.h) for(const [ref,text] of (await getBook(b)).ch[String(c)].find(r=>r.v===v).e||[]) lit.set(ref,text);
+      if(lit.size) bsb=`<div class="ver">Berean Literal Bible (English)</div>${verseList([...lit])}`;
       const [b,c,v]=x.h[0], en=(await getBook(b)).ch[String(c)].find(r=>r.v===v).e?.[0]?.[0].match(/(\d+):(\d+)$/);
       go=goLinks([[`#v${b}-${c}-${v}`,'Hebrew'], en&&[`#e${b}-${en[1]}-${en[2]}`,'English']]);
     }catch(e){ he='<div class="hint">Could not load the Hebrew. Please check your connection and try again.</div>'; }
   }
   openCard(`${top_(name)}${go}
     <div class="ver">English (Brenton, updated)</div>${en||'<div class="hint">The English translation has no separate verse for this one.</div>'}
-    <div class="ver">Hebrew</div>${he||`<div class="hint">${hasHebrew?'No matching Hebrew verse was found. The Septuagint may have added this, or it may belong with a neighboring verse.':'This book is not in the Hebrew Bible.'}</div>`}`,true);
+    ${bsb}<div class="ver">Hebrew</div>${he||`<div class="hint">${hasHebrew?'No matching Hebrew verse was found. The Septuagint may have added this, or it may belong with a neighboring verse.':'This book is not in the Hebrew Bible.'}</div>`}`,true);
   $('card').scrollTop=0;
 }
 function goLinks(list){
   const a=list.filter(Boolean).map(([href,name])=>`<a href="${href}">${name} ›</a>`).join('');
   return a?`<div class="go">${a}</div>`:'';
 }
+const verseList=list=>list.map(([ref,text,,added])=>`<div class="src">${esc(ref)}${added?' · from Rahlfs’ edition':''}</div><div class="en">${esc(text).replace(/\x02/g,'<i class="ra">').replace(/\x03/g,'</i>')}</div>`).join('');
+const dottedNote=list=>list.some(l=>l[1].includes('\x02'))?'<div class="hint">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'';
+const backToVerse=el=>{ const at=el.closest('[data-from]'); return at?`<div class="hint"><a href="#" data-evback="${at.dataset.from}">‹ Back to the verse</a></div>`:''; };
+// the few places where the Greek and English New Testament number verses differently: "book.chapter.verse"
+const GK_EN={'43.19.40':[40,41],'46.13.12':[12,13],'46.13.13':[14],'63.1.15':[14],'65.12.18':[17]};
+const EN_GK={'43.19.41':[40],'46.13.13':[12],'46.13.14':[13],'63.1.14':[14,15],'65.12.17':[17,18]};
+const noSup=h=>h.replace(/<sup[^>]*>.*?<\/sup>/g,'');
+// a Greek New Testament verse number: the English
+async function showNtVerse(v){
+  const i=curB, c=curC, name=shownName+':'+v;
+  let en;
+  try{ const want=GK_EN[`${i}.${c}.${v}`]||[v], book=await getEng(i);
+    en=(book.ch[c]||[]).filter(([n])=>want.includes(n)); }
+  catch(e){ openCard(`${top_(name)}<div class="hint">Could not load the English. Please check your connection and try again.</div>`,true); return; }
+  openCard(`${top_(name)}${goLinks(en.length?[[`#e${i}-${c}-${en[0][0]}`,'English']]:[])}
+    <div class="ver">Berean Literal Bible (English)</div>${verseList(en.map(([n,t])=>[`${shownName}:${n}`,t]))||'<div class="hint">No matching English verse.</div>'}`,true);
+  $('card').scrollTop=0;
+}
+// an English verse number: the Hebrew and Septuagint, or the Greek
+async function showEngVerse(at){
+  const [i,c,v]=at.split('.').map(Number);
+  let name='', go=[], body='';
+  try{
+    const [a,book]=await Promise.all([getEngAux(),getBook(i)]), title=sing(a.books[i].en);
+    name=`${title} ${c}:${v}`;
+    if(i<39){
+      const rows=[];
+      for(const [hc,list] of Object.entries(book.ch)) for(const x of list) if((x.e||[]).some(([l])=>l.endsWith(` ${c}:${v}`))) rows.push([+hc,x]);
+      const he=rows.map(([hc,x])=>`<div class="src">${esc(title)} ${hc}:${x.v}</div><div class="rd he" lang="he" dir="rtl">${noSup(x.h)}</div>${x.n.filter(n=>n[1].includes('read as')).map(n=>`<div class="hint">${n[1]}</div>`).join('')}`).join('');
+      const lxx=[...new Map(rows.flatMap(([,x])=>x.l||[]).map(l=>[l[0],l])).values()];
+      go=[rows.length&&[`#v${i}-${rows[0][0]}-${rows[0][1].v}`,'Hebrew'], lxx.length&&[`#s${lxx[0][2].join('-')}`,'Septuagint']];
+      body=`<div class="ver">Hebrew</div>${he?he+'<div class="hint">Tap a Hebrew word for its meaning.</div>':'<div class="hint">No matching Hebrew verse.</div>'}
+        <div class="ver">Septuagint (Greek)</div>${verseList(lxx)||'<div class="hint">No matching Greek verse in this copy of the Septuagint.</div>'}${dottedNote(lxx)}`;
+    }else{
+      const want=EN_GK[at]||[v], rows=(book.ch[String(c)]||[]).filter(x=>want.includes(+x.v));
+      go=[rows.length&&[`#v${i}-${c}-${rows[0].v}`,'Greek']];
+      body=`<div class="ver">Greek</div>${rows.map(x=>`<div class="src">${esc(title)} ${c}:${x.v}</div><div class="rd" lang="grc">${noSup(x.h)}</div>`).join('')||'<div class="hint">No matching Greek verse.</div>'}`;
+    }
+  }catch(e){ openCard(`${top_(name||'Verse')}<div class="hint">Could not load this verse. Please check your connection and try again.</div>`,true); return; }
+  openCard(`${top_(name)}${goLinks(go)}<div data-from="${at}">${body}</div>`,true);
+  $('card').scrollTop=0;
+}
 function showEnglish(v){
   const x=shownVerses.find(r=>r.v===v); if(!x) return;
-  const part=list=>list.map(([ref,text,,added])=>`<div class="src">${esc(ref)}${added?' · from Rahlfs’ edition':''}</div><div class="en">${esc(text).replace(/\x02/g,'<i class="ra">').replace(/\x03/g,'</i>')}</div>`).join('');
-  const dotted=(x.l||[]).some(l=>l[1].includes('\x02'))?'<div class="hint">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'';
+  const part=verseList, dotted=dottedNote(x.l||[]);
   const at=(x.l||[])[0]?.[2], en=(x.e||[])[0]?.[0].match(/(\d+):(\d+)$/);
   const go=goLinks([at&&[`#s${at.join('-')}`,'Septuagint'], en&&[`#e${curB}-${en[1]}-${en[2]}`,'English']]);
   const none=shownName.startsWith('Ecclesiastes ')?'This copy of the Septuagint does not include Ecclesiastes.':shownName==='Daniel 12'&&v>4?'This free copy of the Septuagint stops at Daniel 12:4.':'No matching Greek verse. The Septuagint, or this free copy of it, leaves it out.';
@@ -1043,6 +1087,12 @@ function showEnglish(v){
     <div class="ver">Berean Literal Bible (English)</div>${part(x.e||[])||'<div class="hint">No matching English verse.</div>'}`,true);
 }
 document.addEventListener('click',e=>{
+  const nv=e.target.closest('button.nv');
+  if(nv){ showNtVerse(+nv.dataset.verse); return; }
+  const ev=e.target.closest('button.ev');
+  if(ev){ showEngVerse(ev.dataset.ev); return; }
+  const eb=e.target.closest('a[data-evback]');
+  if(eb){ e.preventDefault(); showEngVerse(eb.dataset.evback); return; }
   const n=e.target.closest('button.bsb');
   if(n){ showEnglish(+n.dataset.verse); return; }
   const s=e.target.closest('button.sv');
