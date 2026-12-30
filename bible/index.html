@@ -9,12 +9,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
+/* Greek: Gentium Book Plus (SIL Open Font License) */
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKbf7PsrsPURb4.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKUf7PsrsPURb4.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbCjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbNjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT7LmqeHWdb-MCw.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT73mqeHWdb-MCw.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+</style>
+<style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#16191d,#e9e6df);--mut:light-dark(#6b7076,#9aa0a6);--acc:light-dark(#0b4f8a,#7fb6ea);--na:light-dark(#2f7d4f,#7fcf9c);--line:light-dark(#e3e5e8,#262c33);--hi:light-dark(#fff4c2,#3a3416);--panel:light-dark(#f6f7f9,#171c22)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Greek Text',"Instrument Sans",system-ui,sans-serif;overflow-x:clip}
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
-.gk{font-family:Cardo,"Gentium Plus","Times New Roman",serif}
+.gk{font-family:'Greek Text',Cardo,"Gentium Plus","Times New Roman",serif}
 html{scroll-padding-top:72px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px;border-radius:8px}
 button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -28,11 +37,11 @@ header.inlex .navr a.lexl{display:none}
 header.inlex #where{color:var(--acc);padding:10px 8px;cursor:pointer}
 #lexback{display:flex;justify-content:center;padding:0 12px 6px}
 #lexback[hidden]{display:none}
-#lexback button{max-width:100%;min-height:36px;margin:0;padding:4px 20px;border:1px solid var(--acc);border-radius:6px;background:var(--acc);color:var(--bg);font:400 16px/1.2 Cardo,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#lexback button{max-width:100%;min-height:36px;margin:0;padding:4px 20px;border:1px solid var(--acc);border-radius:6px;background:var(--acc);color:var(--bg);font:400 16px/1.2 'Greek Text',Cardo,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 @media(max-height:500px){#lexback{padding-bottom:4px}#lexback button{min-height:30px}}
 #vers{display:flex;justify-content:center;padding:0 12px 6px}
 #vers[hidden]{display:none}
-#vers button{flex:0 1 150px;min-width:0;min-height:36px;margin:0;padding:4px 6px;border:1px solid var(--line);border-left-width:0;border-radius:0;background:none;color:var(--acc);font:400 16px/1.2 Cardo,serif;cursor:pointer}
+#vers button{flex:0 1 150px;min-width:0;min-height:36px;margin:0;padding:4px 6px;border:1px solid var(--line);border-left-width:0;border-radius:0;background:none;color:var(--acc);font:400 16px/1.2 'Greek Text',Cardo,serif;cursor:pointer}
 #vers button:first-child{border-left-width:1px;border-radius:6px 0 0 6px}
 #vers button:last-child{border-radius:0 6px 6px 0}
 #vers button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
@@ -47,16 +56,16 @@ header.inlex #where{color:var(--acc);padding:10px 8px;cursor:pointer}
 <style>
 main{max-width:1100px;margin:0 auto;padding:16px 16px 80px}
 .title{text-align:center;margin:18px 0 6px}
-.title h1{font:400 44px/1.05 Cardo,serif;margin:0}
+.title h1{font:400 44px/1.05 'Greek Text',Cardo,serif;margin:0}
 .title p{margin:6px 0 0;color:var(--mut)}
 .chs{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:12px 0 18px}
 .chs a{min-width:40px;min-height:40px;display:grid;place-items:center;border-radius:8px;font-variant-numeric:tabular-nums}
 .chs a.on{background:var(--acc);color:var(--bg)}
-h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
+h2.cn{font:700 32px/1 'Greek Text',Cardo,serif;text-align:center;margin:22px 0 10px}
 .vr{display:grid;grid-template-columns:minmax(0,1fr) 17rem;column-gap:28px;padding:2px 0}
 .vr.p{margin-top:12px}
-.vt{font:20px/1.62 Cardo,serif}
-.vn{font:700 15px/1 Cardo,serif;color:var(--ink);margin-right:6px;vertical-align:1px}
+.vt{font:20px/1.62 'Greek Text',Cardo,serif}
+.vn{font:700 15px/1 'Greek Text',Cardo,serif;color:var(--ink);margin-right:6px;vertical-align:1px}
 .vr.p .vn{font-size:19px}
 .vt i{font-style:italic}
 .hx{color:var(--acc)}
@@ -64,7 +73,7 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .na{color:var(--na);font-size:10px}
 .mg{font-size:13px;line-height:1.35;color:var(--mut);padding-top:6px}
 .mg div{margin-bottom:4px}
-.mg .h b{font:400 15px Cardo,serif;color:var(--acc)}
+.mg .h b{font:400 15px 'Greek Text',Cardo,serif;color:var(--acc)}
 .mg .n{color:var(--na)}
 .mg .o{font-style:italic}
 .mg .o a{color:var(--acc);text-decoration:none;cursor:pointer}
@@ -84,10 +93,10 @@ h2.cn{font:700 32px/1 Cardo,serif;text-align:center;margin:22px 0 10px}
 .codes .wg{font-size:15px;color:var(--ink);opacity:.8}
 #card table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px;font-variant-numeric:tabular-nums}
 #card th,#card td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}
-.fns a.lem{font:400 16px Cardo,serif}
+.fns a.lem{font:400 16px 'Greek Text',Cardo,serif}
 .vr.hi .vt{background:var(--hi);border-radius:4px}
 .vr.en{display:block;max-width:36em;margin:0 auto;padding:3px 0}
-.vr.en .vt{font:400 20px/1.6 Cardo,serif}
+.vr.en .vt{font:400 20px/1.6 'Greek Text',Cardo,serif}
 h2.cn.en{font-size:24px}
 .apsub{text-align:center;color:var(--mut);font-style:italic;margin:2px 0 14px}
 .apgk{text-align:center;margin:16px 0 0;font-size:15px}
@@ -98,9 +107,9 @@ h2.cn.en{font-size:24px}
 .apnav{display:flex;justify-content:space-between;gap:10px;margin:14px 0 0}
 .apnav button{font:inherit;font-size:14px;color:var(--acc);background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 .apnav button:disabled{visibility:hidden}
-.rah{color:var(--mut);font:italic 13px/1.4 Cardo,serif}
+.rah{color:var(--mut);font:italic 13px/1.4 'Greek Text',Cardo,serif}
 .ra{font-style:normal;text-decoration:underline dotted var(--mut);text-decoration-thickness:1.5px;text-underline-offset:5px}
-.prep h1{font:400 40px/1.05 Cardo,serif;text-align:center;margin:18px 0 4px}
+.prep h1{font:400 40px/1.05 'Greek Text',Cardo,serif;text-align:center;margin:18px 0 4px}
 .prep .dn{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 4px}
 .prep .dn a{min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:20px}
 .prep .dn b{font-size:18px;text-align:center}
@@ -109,7 +118,7 @@ h2.cn.en{font-size:24px}
 .prep h2 small{font-weight:400;color:var(--mut)}
 .prep ul{list-style:none;margin:0;padding:0}
 .prep li{margin:0 0 8px;line-height:1.5}
-.prep li .w{font:400 19px Cardo,serif;color:var(--acc)}
+.prep li .w{font:400 19px 'Greek Text',Cardo,serif;color:var(--acc)}
 .prep li .t{color:var(--mut)}
 #card .vpop mark{background:none;color:var(--acc);text-decoration:underline;text-underline-offset:4px}
 #card .vpop sup,#card .vpop .fm,#card .vpop .na{display:none}
@@ -124,7 +133,7 @@ h2.cn.en{font-size:24px}
 .rank{text-align:center;margin:-4px 0 14px;font-style:italic;font-size:14px;line-height:1.4}
 .rank a{color:var(--mut);border-bottom:1px dotted currentColor}
 .rank a:hover{text-decoration:none}
-.hard h1{font:400 clamp(28px,4.5vw,42px)/1.1 Cardo,serif;margin:14px 0 4px}
+.hard h1{font:400 clamp(28px,4.5vw,42px)/1.1 'Greek Text',Cardo,serif;margin:14px 0 4px}
 .hard .sub{color:var(--mut);margin:0 0 16px}
 .hard .ctl{margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .hard select{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -167,7 +176,7 @@ h2.cn.en{font-size:24px}
 .pn{display:flex;justify-content:space-between;margin-top:30px;border-top:1px solid var(--line);padding-top:14px}
 </style>
 <style>
-.toc h1{font:400 48px/1.05 Cardo,serif;text-align:center;margin:20px 0 4px}
+.toc h1{font:400 48px/1.05 'Greek Text',Cardo,serif;text-align:center;margin:20px 0 4px}
 .toc>p{text-align:center;color:var(--mut);margin:0 0 22px}
 .bk{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}
 .bk b{display:block}.bk .gk{color:var(--mut)}
@@ -179,15 +188,15 @@ h2.cn.en{font-size:24px}
 @media(max-width:600px){.bk{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style>
-.lexh h1{font:400 44px/1.05 Cardo,serif;text-align:center;margin:20px 0 4px}
+.lexh h1{font:400 44px/1.05 'Greek Text',Cardo,serif;text-align:center;margin:20px 0 4px}
 .lexh p{text-align:center;color:var(--mut);margin:0}
 .abc{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:16px auto;max-width:640px}
-.abc a{font:400 26px/1 Cardo,serif;min-width:44px;min-height:44px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line)}
+.abc a{font:400 26px/1 'Greek Text',Cardo,serif;min-width:44px;min-height:44px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line)}
 .lx{columns:2 22rem;column-gap:36px;font-size:15px}
-.lx h3{font:400 32px Cardo,serif;text-align:center;margin:18px 0 6px;break-after:avoid}
+.lx h3{font:400 32px 'Greek Text',Cardo,serif;text-align:center;margin:18px 0 6px;break-after:avoid}
 .lx h3 a{color:var(--ink)}
 .le{break-inside:avoid;padding:3px 6px;margin:0 -6px;border-radius:6px}
-.le b{font:400 18px Cardo,serif;color:var(--acc)}
+.le b{font:400 18px 'Greek Text',Cardo,serif;color:var(--acc)}
 .le .c{color:var(--mut)}.le .ln{color:var(--mut);font-size:13px}
 .le.hi{background:var(--hi)}
 </style>
@@ -197,28 +206,28 @@ h2.cn.en{font-size:24px}
 #card{background:var(--bg);width:min(720px,100%);max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 20px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
 @media(min-width:760px){#sheet.on{place-items:center}#card{border-radius:16px}}
 #card .top{display:flex;justify-content:space-between;align-items:center}
-#card .lem{font:400 32px/1.1 Cardo,serif}
+#card .lem{font:400 32px/1.1 'Greek Text',Cardo,serif}
 #card .src{color:var(--mut);font-size:14px}
-#card .rd{font:21px/1.6 Cardo,serif;margin:14px 0 8px}
+#card .rd{font:21px/1.6 'Greek Text',Cardo,serif;margin:14px 0 8px}
 #card .rd a{text-decoration:underline;text-underline-offset:3px}
 #card .ref{color:var(--mut);font-size:14px}
 #card .hint{color:var(--mut);font-size:13px;margin-top:12px}
-#card .gl{font:22px/1.4 Cardo,serif;margin:12px 0 6px}
+#card .gl{font:22px/1.4 'Greek Text',Cardo,serif;margin:12px 0 6px}
 </style>
 <style>
 /* Hebrew runs right to left, a little larger so the vowel points stay legible */
 .vt.he,#card .rd.he{direction:rtl;text-align:right;font-size:25px;line-height:1.95}
 #card .rd.he{font-size:26px}
-.heb{font-family:Cardo,"Times New Roman",serif}
+.heb{font-family:'Greek Text',Cardo,"Times New Roman",serif}
 .w{cursor:pointer}
 /* Old Testament verse numbers open the English (BSB) */
-.vt button.bsb,.vt button.nv,.vt button.ev{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.3 Cardo,serif;vertical-align:4px;direction:ltr}
+.vt button.bsb,.vt button.nv,.vt button.ev{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.3 'Greek Text',Cardo,serif;vertical-align:4px;direction:ltr}
 #card .go{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
 #card .go a{border:1px solid var(--acc);border-radius:6px;padding:8px 12px;text-decoration:none;font-style:normal}
-#card .en{font:21px/1.6 Cardo,serif;margin:4px 0 8px}
+#card .en{font:21px/1.6 'Greek Text',Cardo,serif;margin:4px 0 8px}
 #card .ver{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--line);font-weight:700;color:var(--acc)}
 /* Septuagint: the highlighted verse number opens the English and the Hebrew */
-.vt button.sv,.vt button.ap{min-width:0;min-height:0;padding:2px 7px;margin-right:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.4 Cardo,serif;vertical-align:3px}
+.vt button.sv,.vt button.ap{min-width:0;min-height:0;padding:2px 7px;margin-right:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.4 'Greek Text',Cardo,serif;vertical-align:3px}
 .vt .gap{color:var(--mut);font-size:16px;font-style:italic}
 #card .rd .w{cursor:pointer}
 /* names of people and places */
@@ -228,13 +237,13 @@ h2.cn.en{font-size:24px}
 .parse{color:var(--mut);font-size:14px}
 .allch{text-align:center;margin:8px 0 14px}
 .allch summary{display:inline-block;cursor:pointer;color:var(--acc);font-weight:600;border:1px solid var(--line);border-radius:10px;padding:8px 16px}
-.part{text-align:center;font:400 30px Cardo,serif;margin:30px 0 6px}
+.part{text-align:center;font:400 30px 'Greek Text',Cardo,serif;margin:30px 0 6px}
 @media(max-width:900px){.vt.he{font-size:24px}}
 /* Old Testament word helps: meanings in the margin, practice passages under the verse */
 .mg .rf{display:block;font-size:12px}
 .lw{cursor:pointer}
 .vr[id^="s"] .vt .gw{cursor:pointer}
-.mg .h a.gl{font:400 18px Cardo,serif}
+.mg .h a.gl{font:400 18px 'Greek Text',Cardo,serif}
 #card .rd .lw.tg,#card .rd .tg{cursor:pointer}
 .mg .ct{font-size:11px}
 .fns .more{font-size:11px}
@@ -286,7 +295,7 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .vback{margin:6px 0 0}
 .vnote{color:var(--mut);font-size:13px;text-align:center}
 .vw{display:grid;grid-template-columns:2rem minmax(0,1fr);padding:9px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.5}
-.vv{font:700 15px/1.7 Cardo,serif;color:var(--mut)}
+.vv{font:700 15px/1.7 'Greek Text',Cardo,serif;color:var(--mut)}
 .vw .gk{font-size:20px}
 .vrefs{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;font-size:14px}
 .vrefs a{display:inline-block;padding:5px 0;white-space:nowrap}
@@ -302,9 +311,9 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
 .bulb[aria-expanded="true"]{color:light-dark(#b7791f,#ffd54f)}
 .bulb[aria-expanded="true"] .glass{fill:currentColor;fill-opacity:.3}
 .known{color:var(--mut);font-size:13px;text-align:center;margin-top:18px}
-.known button{margin:3px 4px;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font:16px Cardo,serif;color:var(--mut);cursor:pointer}
+.known button{margin:3px 4px;padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font:16px 'Greek Text',Cardo,serif;color:var(--mut);cursor:pointer}
 #card .rd .vred{font:inherit;color:light-dark(#c62828,#ff6b61);font-weight:700;padding:0;border:0;background:none;cursor:pointer}
-#card .vgl{font:20px/1.4 Cardo,serif;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+#card .vgl{font:20px/1.4 'Greek Text',Cardo,serif;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .listen svg,#lstop svg{width:22px;height:22px}
 #lstop{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;width:48px;height:48px;border-radius:50%;background:var(--bg);border:1px solid var(--line);color:var(--acc);display:none;place-items:center;padding:0}
 #lstop.on{display:grid}
@@ -317,7 +326,7 @@ h2.cn.two .listen{width:56px;height:52px;align-content:center;row-gap:3px}
   --acc:light-dark(#8a2b22,#e29080);--na:light-dark(#3f6b4a,#8fbf98);--line:light-dark(#e3d9c6,#383126);
   --hi:light-dark(#f3e6b8,#4a3d17);--panel:light-dark(#f4eee0,#201c15);
   --fill:light-dark(#8a2b22,#9d4337);--on-fill:light-dark(#fbf7ee,#f8f1e2);
-  --serif:"Iowan Old Style","Palatino",Cardo,Georgia,serif}
+  --serif:'Greek Text',"Iowan Old Style","Palatino",Cardo,Georgia,serif}
 body{font-family:var(--serif)}
 select{font-family:var(--serif)}
 header .navr a,#prev,#next{color:var(--acc);font-weight:400}
@@ -328,7 +337,7 @@ header .navr a,#prev,#next{color:var(--acc);font-weight:400}
 .title.psg h1{font-size:30px;letter-spacing:0}
 .allch{margin:4px 0}
 .allch summary{border:0;font:italic 400 15px var(--serif);color:var(--mut);padding:8px 14px}
-h2.cn:not(.en){font:400 58px/1 Cardo,serif;color:var(--acc);margin:10px 0 8px}
+h2.cn:not(.en){font:400 58px/1 'Greek Text',Cardo,serif;color:var(--acc);margin:10px 0 8px}
 h2.cn.has:not(.en){display:block}
 h2.cn.has:not(.en)::before{content:none}
 h2.cn:not(.en) .vgap{display:none}

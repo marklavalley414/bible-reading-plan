@@ -74,6 +74,12 @@ document.addEventListener('DOMContentLoaded',()=>{
         await pages.put(css,sheet);   // last, so it stands for "all the fonts are here"
       });
 
+      if(![...hadPages].some(u=>u.includes('/gentiumbookplus/'))) jobs.push(async()=>{
+        const html=await (await get(`${ROOT}bible/index.html?fresh=greek`)).text();
+        for(const font of new Set(html.match(/https:\/\/fonts\.gstatic\.com\/s\/gentiumbookplus\/[^)]+/g)||[]))
+          await pages.put(font,await get(font));
+      });
+
       const hadData=await kept(data), have=JSON.parse(localStorage.getItem('offline_have')||'{}');
       localStorage.setItem('offline_total',Object.keys(list.data).length);
       for(const [path,hash] of Object.entries(list.data))
