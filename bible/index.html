@@ -241,6 +241,24 @@ h2.cn.en{font-size:24px}
 @media(max-width:500px){header .navr a.lexl,#where small{display:none}header nav{padding:4px 6px}header .navr a{padding:10px 6px}}
 </style>
 <style>
+/* upright, the box is not there: the notes lie under the text as before */
+.side{display:contents}
+/* sideways (and computer screens): definitions beside the text */
+@media screen and (orientation:landscape){
+  .vr,.vr.ot{grid-template-columns:minmax(0,1fr) clamp(12rem,30%,17rem);grid-template-rows:auto 1fr;column-gap:22px}
+  .vr>.vt{grid-column:1;grid-row:1}
+  .vr>.fns{grid-column:1;grid-row:2;align-self:start}
+  .vr>.side{display:block;grid-column:2;grid-row:1/span 2;min-width:0;padding-top:6px;overflow-wrap:break-word}
+  .vr .side .mg,.vr.ot .side .mg{display:block;padding:0}
+  .vr.ot .side .mg .rf{display:block;margin-left:0}
+  .vr .side .codes,.vr .side .below{display:block;margin:0;line-height:1.5}
+  .vr .side .codes a{display:block;white-space:normal;margin:0 0 3px}
+  .vr .side .below>span{display:block;margin:0 0 3px}
+}
+/* iPhones otherwise enlarge some text when turned sideways */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+</style>
+<style>
 /* Listen: a quiet speaker beside each chapter number */
 h2.cn.has{display:flex;justify-content:center;align-items:center;gap:4px}
 h2.cn.has::before{content:"";width:44px;flex:none}
@@ -342,6 +360,17 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 .part{font:italic 400 28px var(--serif);border-bottom:3px double var(--line);padding-bottom:8px}
 .bk{border-top-color:var(--line)}
 @media(max-width:500px){.title h1{font-size:25px}}
+/* phones, either way up: smaller type */
+@media screen and (max-width:500px),screen and (max-height:500px){
+  .vt{font-size:18px}
+  .vt.he{font-size:22px;line-height:1.9}
+  .vr.en .vt{font-size:17.5px}
+  .mg,.fns,.codes{font-size:12px}
+  .below{font-size:13px}
+  .codes .gk,.below .gk,.fns a.lem,.mg .h b,.mg .h a.gl{font-size:16px}
+  .codes .wg{font-size:14px}
+  .vt button.bsb,.vt button.nv,.vt button.ev,.vt button.sv,.vt button.ap{font-size:14px}
+}
 </style>
 <script src="../offline.js"></script>
 </head>
@@ -802,7 +831,7 @@ async function showChapter(i,c,vhi){
     let nq=0;   // each Old Testament reference beside a New Testament verse opens that passage
     const mg=x.n.map(([k,h])=>`<div class="${k}">${k==='o'&&!he?h.split('; ').map(r=>`<a href="#" data-q="${nq++}">${r}</a>`).join('; '):h}</div>`).join('');
     const fns=x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span>${f.p?`<a class="lem gk" href="#lx${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([b,c,v,label,more])=>`<a href="#" data-ps="${f.id}-${b}-${c}-${v}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}`:`<a class="lem gk" href="${f.t}"><bdi>${f.lem}</bdi></a> — ${f.refs}`}</span>`).join('')}</div>`:'';
-    return `<div class="vr${he?' ot':''}${x.p?' p':''}${+x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<button class="vn nv" data-verse="${x.v}" aria-label="Show verse ${x.v} in English">${x.v}</button>`} ${x.h}</div><div class="mg">${mg}</div>${x.c?codeLine(x.c):''}${fns}</div>`;
+    return `<div class="vr${he?' ot':''}${x.p?' p':''}${+x.v===vhi?' hi':''}" id="v${i}-${c}-${x.v}"><div class="vt${he?' he':''}"${he?' lang="he" dir="rtl"':''}>${he?`<button class="vn bsb" data-verse="${x.v}" aria-label="Show verse ${x.v} in Greek and English">${x.v}</button>`:`<button class="vn nv" data-verse="${x.v}" aria-label="Show verse ${x.v} in English">${x.v}</button>`} ${x.h}</div><div class="side"><div class="mg">${mg}</div>${x.c?codeLine(x.c):''}</div>${fns}</div>`;
   }).join('');
   const name=async j=>bookInfo(await getAux(testOfBook(j)),j);
   let pv='<span></span>', nx='<span></span>';
@@ -834,7 +863,7 @@ async function showLxx(i,c,hk){
   const rows=vs.map((x,k)=>{
     const mg=(x.n||[]).map(([cls,h])=>`<div class="${cls}">${h}</div>`).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'')+((x.g||'').includes('class="ra"')?'<div class="rah">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'');
     const fns=x.f&&x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk lw" href="#" data-g="${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([t,b,c,v,label,more,forms])=>`<a href="#" data-gp="${[f.id,t,b,c,v,forms].join('|')}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}</span>`).join('')}</div>`:'';
-    return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><button class="vn sv" data-k="${k}" aria-label="Show verse ${esc(x.v)} in English and Hebrew">${esc(x.v)}</button> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Tap the number for the English.</span>'}</div><div class="mg">${mg}</div>${x.u&&x.u.length?belowLine(x.u):''}${fns}</div>`;
+    return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><button class="vn sv" data-k="${k}" aria-label="Show verse ${esc(x.v)} in English and Hebrew">${esc(x.v)}</button> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Tap the number for the English.</span>'}</div><div class="side"><div class="mg">${mg}</div>${x.u&&x.u.length?belowLine(x.u):''}</div>${fns}</div>`;
   }).join('');
   const at=info.chs.indexOf(c);
   let pv='<span></span>', nx='<span></span>';
