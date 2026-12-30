@@ -259,6 +259,7 @@ h2.cn.en{font-size:24px}
 /* upright, the box is not there: the notes lie under the text as before */
 .side{display:contents}
 .codes .also{margin-right:14px}
+.codes a.rare .gk{color:var(--acc)}
 .codes .also .rf{margin-left:6px}
 .codes .also a{margin:0;color:var(--acc);display:inline;white-space:nowrap}
 /* sideways (and computer screens): definitions beside the text */
@@ -1030,15 +1031,19 @@ function oneNote(x){
   const codes=x.c||[], extra={}, used=new Set();
   const notes=x.n.filter(n=>n[0]==='h').map(n=>{ const m=n[1].match(/^<b>(.*?)<\/b>(?: — (.*?))??\s*(<span.*)?$/); return m&&{n,word:m[1],gloss:m[2]||'',more:m[3]||''}; }).filter(Boolean);
   const same=(t,c)=>hebLetters(c[4]||c[5])===hebLetters(t.word);
-  // surest matches first: the same pointed word, then the same meaning, then verb with verb
-  [(t,c)=>c[5]&&pointed(c[5])===pointed(t.word), (t,c)=>same(t,c)&&c[6]===t.gloss, (t,c)=>same(t,c)&&!!c[4]===t.gloss.startsWith('to '), same].forEach(fits=>notes.forEach(t=>{
+  // verb with verb and noun with noun first; across the two only if no second word in the verse needs the note
+  const kind=(t,c)=>!!c[4]===/^(to|be) /.test(t.gloss), spelled=(t,c)=>c[5]&&pointed(c[5])===pointed(t.word);
+  const marked=[...String(x.h||x.g||x.t||'').matchAll(/class="w hx"[^>]*>(.*?)<\/span>/g)].map(m=>hebLetters(m[1]));
+  const room=t=>marked.filter(w=>w.includes(hebLetters(t.word))).length<=codes.filter(c=>same(t,c)).length;
+  [(t,c)=>kind(t,c)&&spelled(t,c), (t,c)=>kind(t,c)&&same(t,c)&&c[6]===t.gloss, (t,c)=>kind(t,c)&&same(t,c), (t,c)=>spelled(t,c)&&room(t), (t,c)=>same(t,c)&&room(t)].forEach(fits=>notes.forEach(t=>{
     if(used.has(t.n)) return;
     const j=codes.findIndex((c,j)=>!(j in extra)&&fits(t,c));
-    if(j>=0){ extra[j]=(codes[j][6]?'':t.gloss+' ')+t.more; used.add(t.n); }
+    if(j>=0){ const c=codes[j], misfiled=!c[4]&&/^to /.test(c[6])&&!/^(to|be) /.test(t.gloss);   // a noun carrying a verb's meaning
+    extra[j]=(c[6]&&!misfiled?'':t.gloss+' ')+t.more; used.add(t.n); }
   }));
   return {notes:x.n.filter(n=>!used.has(n)), extra};
 }
-const codeLine=(c,extra={})=>`<div class="codes">${c.map(([n,code,stem,q,root,word,gloss],j)=>`<a href="#" data-key title="Key to the codes"><b>${n}</b>${q?'<i>Qere</i> ':''}${code}${stem?` (${esc(stem)})`:''}${root||word?` <bdi class="gk">${esc(root||word)}</bdi>`:''}${gloss?` <span class="wg">${esc(gloss)}</span>`:''}</a>${extra[j]?`<span class="also">${extra[j]}</span>`:''}`).join('')}</div>`;
+const codeLine=(c,extra={})=>`<div class="codes">${c.map(([n,code,stem,q,root,word,gloss],j)=>`<a href="#" data-key title="Key to the codes"${j in extra?' class="rare"':''}><b>${n}</b>${q?'<i>Qere</i> ':''}${code}${stem?` (${esc(stem)})`:''}${root||word?` <bdi class="gk">${esc(root||word)}</bdi>`:''}${gloss?` <span class="wg">${esc(gloss)}</span>`:''}</a>${extra[j]?`<span class="also">${extra[j]}</span>`:''}`).join('')}</div>`;
 const top_=lem=>`<div class="top"><span class="lem"><bdi>${esc(lem)}</bdi></span><button data-close aria-label="Close">✕</button></div>`;
 
 async function showReading(id){
