@@ -49,6 +49,7 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 #list p[dir=rtl]{font-size:23px;line-height:1.8;text-align:right}
 #list p[lang=en]{font-size:17px}
 /* underlined as well as bold, so matches show on a black-and-white screen */
+.gap{background:var(--hi)}
 .hit{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;background:var(--hi)}
 #more{display:block;margin:14px auto;padding:0 18px;border:1px solid var(--acc);border-radius:6px;color:var(--acc)}
 .tries button{display:block;padding:2px 0;color:var(--acc);text-align:left}
@@ -89,7 +90,7 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">You can leave out accents, breathing marks and vowel points. End a word with * to match any ending (πιστ*). A phrase is found only when it falls inside one verse.</p>
+  <p class="note">You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse.</p>
 </div>
 <footer>Dictionary forms: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
 </main>
@@ -119,8 +120,9 @@ function corpus(t){
 
 const fits=(w,q)=>(q.star?w.k.startsWith(q.k):w.k===q.k) && (!q.b||w.b===q.b);
 function parse(text){
-  return text.split(SPLIT).filter(x=>LETTER.test(x)).map(x=>({k:letters(x),b:breath(x),star:x.trim().endsWith('*'),typed:x}));
+  return text.split(SPLIT).filter(x=>x==='*'||LETTER.test(x)).map(x=>({k:letters(x),b:breath(x),any:x==='*',star:x.endsWith('*'),typed:x}));
 }
+const real=qs=>qs.filter(q=>!q.any);
 // which dictionary words could this typed word be?
 function lemmasFor(d,q){
   const ids=new Set();
@@ -130,37 +132,40 @@ function lemmasFor(d,q){
 }
 
 function search(d,qs,form,where){
-  const sets=form==='any'?qs.map(q=>lemmasFor(d,q)):null;
-  const test=(n,i,j)=>sets?sets[j].has(d.v[n][5][i]):fits(d.words[n][i],qs[j]);
+  const verseWide=where==='verse'&&real(qs).length>1;
+  if(verseWide) qs=real(qs);   // a * means nothing when the words may be anywhere
+  const sets=form==='any'?qs.map(q=>q.any?null:lemmasFor(d,q)):null;
+  const test=(n,i,j)=>qs[j].any||(sets?sets[j].has(d.v[n][5][i]):fits(d.words[n][i],qs[j]));
   const hits=[]; let total=0;
   for(let n=0;n<d.v.length;n++){
-    const len=d.words[n].length, marked=new Set(); let count=0;
-    if(where==='side'||qs.length===1){
+    const len=d.words[n].length, marked=new Set(), filled=new Set(); let count=0;
+    if(!verseWide){
       for(let i=0;i+qs.length<=len;i++){
         let j=0; while(j<qs.length && test(n,i+j,j)) j++;
-        if(j===qs.length){ count++; for(let k=0;k<j;k++) marked.add(i+k); }
+        if(j===qs.length){ count++; for(let k=0;k<j;k++) (qs[k].any?filled:marked).add(i+k); }
       }
     } else {
       const used=new Set();
       const all=qs.every((q,j)=>{ for(let i=0;i<len;i++) if(!used.has(i)&&test(n,i,j)){ used.add(i); return true; } return false; });
       if(all){ count=1; for(let i=0;i<len;i++) if(qs.some((q,j)=>test(n,i,j))) marked.add(i); }
     }
-    if(count){ total+=count; hits.push({n,marked,count}); }
+    if(count){ total+=count; hits.push({n,marked,filled,count}); }
   }
   return {hits,total,sets};
 }
 
 const bookName=(d,b)=>d.books[b][1];
 function refOf(d,v){ let name=bookName(d,v[0]); if(name==='Psalms') name='Psalm'; return `${name} ${v[1]}:${v[2]}`; }
-function markUp(text,marked){
+function markUp(text,marked,filled){
   let i=-1;
-  return text.split(SPLIT).map(x=>{ if(!LETTER.test(x)) return esc(x); i++; return marked.has(i)?`<b class="hit">${esc(x)}</b>`:esc(x); }).join('');
+  return text.split(SPLIT).map(x=>{ if(!LETTER.test(x)) return esc(x); i++;
+    return marked.has(i)?`<b class="hit">${esc(x)}</b>`:filled.has(i)?`<span class="gap">${esc(x)}</span>`:esc(x); }).join('');
 }
 
 function paint(){
   for(const g of document.querySelectorAll('.seg')) for(const b of g.children) b.setAttribute('aria-pressed',b.dataset.v===state[g.dataset.k]);
   document.querySelector('[data-k=f]').hidden=state.t==='en';
-  document.querySelector('[data-k=a]').hidden=parse(state.q).length<2;
+  document.querySelector('[data-k=a]').hidden=real(parse(state.q)).length<2;
 }
 function save(){ history.replaceState(null,'',state.q?'#'+new URLSearchParams(state):location.pathname); }
 
@@ -170,7 +175,7 @@ function list(){
   const picked=state.bk===''?hits:hits.filter(h=>d.v[h.n][0]===+state.bk);
   const he=state.t==='he', lang={nt:'el',lxx:'el',he:'he',en:'en'}[state.t];
   $('list').innerHTML=picked.slice(0,shown).map(h=>{ const v=d.v[h.n];
-    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked)}</p></li>`; }).join('');
+    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p></li>`; }).join('');
   $('more').hidden=picked.length<=shown;
   $('more').textContent=`Show more (${picked.length-Math.min(shown,picked.length)} verses left)`;
   for(const b of $('books').children) b.setAttribute('aria-pressed',b.dataset.b===state.bk);
@@ -183,7 +188,7 @@ async function run(){
   $('help').hidden=qs.length>0;
   for(const id of ['lemmas','other','books','list']) $(id).textContent='';
   $('more').hidden=true;
-  if(!qs.length){ $('count').textContent=''; return; }
+  if(!real(qs).length){ $('count').textContent=qs.length?'Type at least one word along with the *.':''; return; }
   $('count').textContent='Loading the text…';
   let d;
   try{ d=await corpus(state.t); }
@@ -194,10 +199,15 @@ async function run(){
   const res=search(d,qs,form,state.a);
   if(mine!==turn) return;
   last={d,hits:res.hits}; shown=PAGE;
-  $('count').textContent=res.total?(state.a==='verse'&&qs.length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):'Nothing found.';
+  $('count').textContent=res.total?(state.a==='verse'&&real(qs).length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):'Nothing found.';
+  if(state.a==='verse'&&real(qs).length>1&&real(qs).length<qs.length){
+    $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The * is ignored with Same verse.</span>');
+  }
   if(res.sets){
+    const typed=state.a==='verse'&&real(qs).length>1?real(qs):qs;
     $('lemmas').textContent=res.sets.map((s,j)=>{
-      if(!s.size) return `No word “${qs[j].typed}” in this text.`;
+      if(!s) return '*';
+      if(!s.size) return `No word “${typed[j].typed}” in this text.`;
       const names=[...s].slice(0,6).map(i=>d.lem[i]+(d.gloss&&d.gloss[i]?` (${d.gloss[i]})`:''));
       return names.join(', ')+(s.size>6?` and ${s.size-6} more`:'');
     }).join(' + ');
@@ -205,7 +215,7 @@ async function run(){
   if(state.t!=='en'){
     const alt=search(d,qs,form==='any'?'exact':'any',state.a);
     if(alt.total!==res.total){
-      const label=form==='any'?'Exactly as typed':'Any form of '+(qs.length>1?'these words':'this word');
+      const label=form==='any'?'Exactly as typed':'Any form of '+(real(qs).length>1?'these words':'this word');
       $('other').innerHTML=`${label}: ${alt.total.toLocaleString()} <button type="button" data-f="${form==='any'?'exact':'any'}">show</button>`;
     }
   }
