@@ -22,7 +22,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 </style>
 <style>
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-header nav{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;padding:4px 12px}
+header nav{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:4px;padding:4px 12px}
+header nav>.navr:last-child{justify-content:flex-end}
 #where{font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #where small{font-weight:400;color:var(--mut);margin-left:6px}
 .navr{display:flex;align-items:center}
@@ -339,7 +340,7 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 </head>
 <body>
 <header><nav>
-<div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a><a href="#toc" aria-label="Contents">Contents</a></div>
+<div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a></div>
 <div id="where">Hebrew &amp; Greek Bible</div>
 <div class="navr"><button id="prev" aria-label="Previous chapter">‹</button><a href="#lex-ot" class="lexl" id="lexl">Lexicon</a><button id="next" aria-label="Next chapter">›</button></div>
 </nav></header>
