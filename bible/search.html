@@ -38,6 +38,14 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 #pick,#only,#gbtn,#gon{display:block;width:100%;min-height:40px;margin:6px 0;padding:4px 8px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-size:16px;line-height:1.3}
 #only[aria-pressed="true"],#gon[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 #picker h2,#gram h2{margin:14px 0 0;font:italic 400 17px var(--serif);color:var(--mut)}
+#gram .tabs{display:flex;margin:14px 0 4px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#gram .tabs button{flex:1;min-height:40px;color:var(--acc)}
+#gram .tabs button+button{border-left:1px solid var(--line)}
+#gram .tabs button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
+#gword{display:block;width:100%;margin:6px 0;font-size:19px}
+#gram .wide{display:block;width:100%;margin:8px 0;border:1px dashed var(--acc);border-radius:6px;color:var(--acc)}
+#gmsg{color:var(--acc)}
+#gmsg:empty{display:none}
 #gram .gbar{display:flex;justify-content:space-between;gap:8px}
 #gram .gbar button:first-child{color:var(--acc)}
 #picker .done,#gram .done{display:block;margin:8px 0 8px auto;padding:0 22px;border-radius:6px;background:var(--fill);color:var(--on-fill)}
@@ -108,13 +116,13 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek New Testament, Grammar finds words by part of speech, tense, case and so on: every word of that kind, or one word you type. Copy references puts the list of verses found on your clipboard.</p>
+  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek New Testament, Grammar finds words by part of speech, tense, case and so on: every word of that kind, or one word you type; Add another word looks for two together. Copy references puts the list of verses found on your clipboard.</p>
 </div>
 <footer>Dictionary forms: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',gsel:'',gon:'',bk:''};
+const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',gsel:'',gsel2:'',w1:'',w2:'',two:'',grel:'side',gon:'',bk:''};
 const corpora={};
 const SPLIT=/([\s\u05be\u2014]+)/, LETTER=/\p{L}/u, PAGE=100;
 let shown=PAGE, turn=0;
@@ -157,30 +165,56 @@ function rowsFor(pos,moods){
   }
   return {'N-':['c','n','g'],'A-':['c','n','g','d'],'RA':['c','n','g'],'R':['k','c','n','g'],'D-':['d']}[pos]||[];
 }
-// state.gsel is like "V-;t=A;m=DP": several letters in a row mean any of them
-function selected(){
-  const [pos,...rest]=state.gsel.split(';');
+// state.gsel (and gsel2, for a second word) is like "V-;t=A;m=DP": several letters in a row mean any of them
+const SEL=['gsel','gsel2'], WORD=['w1','w2'];
+const RELS=[['side','Side by side'],['order','In order'],['verse','Any order']];
+function selected(i=0){
+  const [pos,...rest]=state[SEL[i]].split(';');
   return {pos:POS.some(x=>x[0]===pos)?pos:'', has:Object.fromEntries(rest.map(x=>x.split('=')))};
 }
 const keep=(pos,has)=>[pos,...rowsFor(pos,has.m).filter(k=>has[k]).map(k=>`${k}=${has[k]}`)].join(';');
-function described(){
-  const {pos,has}=selected(); if(!pos) return '';
+function described(i=0){
+  const {pos,has}=selected(i); if(!pos) return '';
   const say=k=>has[k]?ROWS[k][2].filter(x=>has[k].includes(x[0])).map(x=>x[1].toLowerCase()).join(' or '):'';
   const text=[...['d','t','v','m','c','n','g','k'].map(say),POS.find(x=>x[0]===pos)[1].toLowerCase()].filter(Boolean).join(' ')+(has.p?`, ${say('p')} person`:'');
   return text[0].toUpperCase()+text.slice(1);
 }
-function matcher(){
-  const {pos,has}=selected();
+// with two words, each needs a part of speech or a particular word
+const slotReady=i=>!!(selected(i).pos||state[WORD[i]].trim());
+const gramReady=()=>state.two?slotReady(0)&&slotReady(1):!!selected().pos;
+function summary(){
+  if(!state.two) return described();
+  const one=i=>{ const d=described(i), w=state[WORD[i]].trim(); return d&&w?`${d} (${w})`:d||w; };
+  // a grammar name in second place reads better without its capital; a Greek word keeps its own
+  const next=described(1)?one(1)[0].toLowerCase()+one(1).slice(1):one(1);
+  return `${one(0)} + ${next}${{side:'',order:', in order',verse:', any order'}[state.grel]||''}`;
+}
+function matcher(i=0){
+  const {pos,has}=selected(i);
   return tag=>(pos==='R'?tag[0]==='R'&&tag[1]!=='A':tag.startsWith(pos))&&Object.keys(has).every(k=>has[k].includes(tag[ROWS[k][1]]));
 }
-const gramOn=()=>!!(state.gon&&state.t==='nt'&&selected().pos);
-function grammarSearch(d,ids){
-  const match=matcher(), fit=d.tags.map(match), only=new Set(chosen(d.name)), hits=[]; let total=0;
+const gramOn=()=>!!(state.gon&&state.t==='nt'&&gramReady());
+// does word "at" of verse v fit this grammar and, if one was typed, this dictionary word?
+function slotTest(d,i,ids){
+  const fit=selected(i).pos?d.tags.map(matcher(i)):null;
+  return (v,at)=>(!fit||(v[6][at]>=0&&fit[v[6][at]]))&&(!ids||ids.has(v[5][at]));
+}
+function grammarSearch(d,tests){
+  const only=new Set(chosen(d.name)), hits=[]; let total=0;
   d.v.forEach((v,n)=>{
     if(only.size&&!only.has(d.books[v[0]][0])) return;
-    const marked=new Set();
-    v[6].forEach((t,i)=>{ if(t>=0&&fit[t]&&(!ids||ids.has(v[5][i]))) marked.add(i); });
-    if(marked.size){ total+=marked.size; hits.push({p:0,n,marked,filled:new Set(),count:marked.size}); }
+    const all=v[6].map((t,i)=>i), marked=new Set(); let count=0;
+    const [first,second]=tests.map(test=>all.filter(i=>test(v,i)));
+    if(!second){ first.forEach(i=>marked.add(i)); count=marked.size; }
+    else if(state.grel==='side'){
+      const next=new Set(second);
+      first.forEach(i=>{ if(next.has(i+1)){ count++; marked.add(i).add(i+1); } });
+    } else {
+      // "In order": the second word later in the verse; "Any order": any two different words
+      const pair=(i,j)=>state.grel==='order'?i<j:i!==j;
+      first.forEach(i=>second.forEach(j=>{ if(pair(i,j)){ count=1; marked.add(i).add(j); } }));
+    }
+    if(count){ total+=count; hits.push({p:0,n,marked,filled:new Set(),count}); }
   });
   return {hits,total};
 }
@@ -285,9 +319,9 @@ function paint(){
   $('only').textContent=(anyChosen()?'✓ Searching only ':'Search only ')+what;
   const nt=state.t==='nt';
   $('gbtn').hidden=!nt; $('gbtn').textContent=`Grammar ${$('gram').hidden?'▾':'▴'}`;
-  $('gon').hidden=!nt||!$('gram').hidden||!selected().pos;
+  $('gon').hidden=!nt||!$('gram').hidden||!gramReady();
   $('gon').setAttribute('aria-pressed',gramOn());
-  $('gon').textContent=(gramOn()?'✓ ':'Search for: ')+described();
+  $('gon').textContent=(gramOn()?'✓ ':'Search for: ')+(gramReady()?summary():'');
   document.querySelector('[data-k=f]').hidden=state.t==='en'||gramOn();
   document.querySelector('[data-k=a]').hidden=real(parse(state.q)).length<2||gramOn();
 }
@@ -416,9 +450,10 @@ function choose(b){
   state.bk=''; paint(); save();
 }
 
-// every word of this grammar, or one dictionary word where it has this grammar
+// every word of this grammar (or one dictionary word where it has it), or two such words together
 async function runGrammar(mine,qs){
-  if(qs.length>1){ $('count').textContent='Grammar search takes one word, or none.'; return; }
+  const two=!!state.two;
+  if(!two&&qs.length>1){ $('count').textContent='Grammar search takes one word, or none. For two words, tap Grammar, then Add another word.'; return; }
   $('count').textContent='Loading the text…';
   let d;
   try{ d=await load('nt'); }
@@ -427,23 +462,45 @@ async function runGrammar(mine,qs){
   if(mine!==turn) return;
   // a copy of the text saved before grammar was added has no tags
   if(!d.tags){ delete corpora.nt; $('count').textContent='Grammar search needs the newest text. Connect to the internet and reload this page.'; return; }
-  const ids=qs.length?lemmasFor(d,qs[0]):null;
-  if(ids&&!ids.size){ $('count').textContent=`No word “${qs[0].typed}” in this text.`; return; }
-  const res=grammarSearch(d,ids);
+  const typed=two?WORD.map(k=>parse(state[k])):[qs], found=[], tests=[];
+  for(let i=0;i<typed.length;i++){
+    const words=real(typed[i]);
+    if(words.length>1){ $('count').textContent='Type one word in each box.'; return; }
+    const ids=words.length?lemmasFor(d,words[0]):null;
+    if(ids&&!ids.size){ $('count').textContent=`No word “${words[0].typed}” in this text.`; return; }
+    found.push(ids?[...ids].map(x=>d.lem[x]).slice(0,6).join(', '):'');
+    tests.push(slotTest(d,i,ids));
+  }
+  const res=grammarSearch(d,tests);
   last={parts:[d],hits:res.hits}; shown=PAGE;
-  $('count').textContent=res.total?times(res.total,res.hits.length):anyChosen()?'Nothing found in the books chosen.':'Nothing found.';
-  const found=ids?[...ids].map(i=>d.lem[i]).slice(0,6).join(', '):'';
-  $('lemmas').textContent=described()+(found?`: ${found}`:'');
+  const loose=two&&state.grel!=='side';
+  $('count').textContent=!res.total?(anyChosen()?'Nothing found in the books chosen.':'Nothing found.'):
+    loose?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length);
+  $('lemmas').textContent=two?summary():described()+(found[0]?`: ${found[0]}`:'');
+  if(two&&qs.length) $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The search box is not used with two words. Type them inside Grammar.</span>');
   paint(); list(); save();
 }
 
 // ---- the grammar chooser
+let tab=0;
 function drawGram(){
-  const {pos,has}=selected();
+  if(!state.two) tab=0;
+  const {pos,has}=selected(tab);
   const go='<div class="gbar"><button type="button" data-act="gclear">Clear</button><button type="button" class="done" data-act="gsearch">Search this grammar</button></div>';
   const row=(title,chips)=>`<h2>${title}</h2><div class="chips">${chips}</div>`;
-  $('gram').innerHTML=go+row('Part of speech',POS.map(([v,t])=>toggleChip(`data-gk="pos" data-gv="${v}"`,t,pos===v)).join(''))
-    +rowsFor(pos,has.m).map(k=>row(ROWS[k][0],ROWS[k][2].map(([v,t])=>toggleChip(`data-gk="${k}" data-gv="${v}"`,t,(has[k]||'').includes(v))).join(''))).join('')+go;
+  const pair=state.two?row('How the two words sit',RELS.map(([v,t])=>toggleChip(`data-grel="${v}"`,t,state.grel===v)).join(''))
+    +'<div class="tabs">'+[0,1].map(i=>toggleChip(`data-gtab="${i}"`,`Word ${i+1}`,tab===i)).join('')+'</div>'
+    +`<p class="note" id="gsum"></p><input id="gword" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="A particular word (optional)" aria-label="A particular word for word ${tab+1}">`:'';
+  const second=`<button type="button" class="wide" data-act="${state.two?'gremove':'gadd'}">${state.two?'Remove the second word':'+ Add another word'}</button>`;
+  $('gram').innerHTML=go+'<p class="note" id="gmsg"></p>'+(state.two?'':second)+pair
+    +row('Part of speech',POS.map(([v,t])=>toggleChip(`data-gk="pos" data-gv="${v}"`,t,pos===v)).join(''))
+    +rowsFor(pos,has.m).map(k=>row(ROWS[k][0],ROWS[k][2].map(([v,t])=>toggleChip(`data-gk="${k}" data-gv="${v}"`,t,(has[k]||'').includes(v))).join(''))).join('')
+    +(state.two?second:'')+go;
+  if(state.two){ $('gword').value=state[WORD[tab]]; sumLine(); }
+}
+function sumLine(){
+  const one=i=>[described(i),state[WORD[i]].trim()].filter(Boolean).join(', ')||'not chosen yet';
+  $('gsum').textContent=`Word 1: ${one(0)}. Word 2: ${one(1)}.`;
 }
 function setGram(open){
   $('gram').hidden=!open; $('gbtn').setAttribute('aria-expanded',open);
@@ -451,11 +508,34 @@ function setGram(open){
   paint();
 }
 function chooseGram(b){
-  let {pos,has}=selected(); const k=b.dataset.gk, v=b.dataset.gv;
+  let {pos,has}=selected(tab); const k=b.dataset.gk, v=b.dataset.gv;
   if(k==='pos'){ pos=pos===v?'':v; }
   else { const now=has[k]||''; has[k]=now.includes(v)?now.replace(v,''):now+v; }
-  state.gsel=pos?keep(pos,has):''; if(!pos) state.gon='';
+  state[SEL[tab]]=pos?keep(pos,has):''; if(!gramReady()) state.gon='';
   drawGram(); paint(); save();
+}
+// the buttons of the chooser that are not grammar choices
+function gramButton(b){
+  if(b.dataset.gtab!==undefined) tab=+b.dataset.gtab;
+  else if(b.dataset.grel) state.grel=b.dataset.grel;
+  else if(b.dataset.act==='gclear'){ Object.assign(state,{gsel:'',gsel2:'',w1:'',w2:'',two:'',grel:'side',gon:''}); }
+  else if(b.dataset.act==='gadd'){
+    // a word already in the search box becomes the first word
+    state.two='1'; state.w1=$('q').value.trim(); state.q=''; $('q').value=''; state.gon=''; tab=1;
+  }
+  else if(b.dataset.act==='gremove'){
+    if(state.w1.trim()){ state.q=state.w1.trim(); $('q').value=state.q; }
+    Object.assign(state,{gsel2:'',w1:'',w2:'',two:'',grel:'side',gon:''}); tab=0;
+  }
+  drawGram(); paint(); save();
+}
+function gramSearch(){
+  state.q=$('q').value.trim();
+  if(state.two){
+    if(!gramReady()){ $('gmsg').textContent='Give each word a part of speech or type a particular word.'; $('gmsg').scrollIntoView({block:'center'}); return; }
+    state.q=''; $('q').value='';
+  } else fitText();
+  state.gon=gramReady()?'1':''; state.bk=''; setGram(false); $('q').blur(); run(); scrollTo(0,0);
 }
 
 // Greek, Hebrew or English letters decide which text is searched
@@ -473,8 +553,8 @@ document.addEventListener('click',e=>{
   else if(b.id==='pick'){ const open=$('picker').hidden; state.q=$('q').value.trim(); setPicker(open); if(open) drawPicker(); else run(); }
   else if(b.id==='gbtn'){ const open=$('gram').hidden; state.q=$('q').value.trim(); if(open) setPicker(false); setGram(open); if(open) drawGram(); else run(); }
   else if(b.dataset.gk) chooseGram(b);
-  else if(b.dataset.act==='gclear'){ state.gsel=''; state.gon=''; drawGram(); paint(); save(); }
-  else if(b.dataset.act==='gsearch'){ state.q=$('q').value.trim(); fitText(); state.gon=selected().pos?'1':''; state.bk=''; setGram(false); $('q').blur(); run(); scrollTo(0,0); }
+  else if(b.dataset.gtab!==undefined||b.dataset.grel||['gclear','gadd','gremove'].includes(b.dataset.act)) gramButton(b);
+  else if(b.dataset.act==='gsearch') gramSearch();
   else if(b.id==='gon'){ const q=$('q').value.trim(), off=gramOn()&&q===state.q; state.q=q; fitText(); state.gon=off?'':'1'; state.bk=''; $('q').blur(); run(); }
   else if(b.id==='only'){ const q=$('q').value.trim(), off=anyChosen()&&q===state.q; state.q=q; fitText(); state.lim=off?'':'1'; state.bk=''; $('q').blur(); run(); }
   else if(b.dataset.act==='done'){ state.q=$('q').value.trim(); setPicker(false); if(!anyTicked()) state.lim=''; run(); scrollTo(0,0); }
@@ -486,6 +566,8 @@ document.addEventListener('click',e=>{
   else if(b.id==='share') navigator.share({text:references().join('\n')}).catch(()=>{});
   else if(b.id==='more'){ shown+=PAGE; list(); }
 });
+document.addEventListener('input',e=>{ if(e.target.id!=='gword') return; state[WORD[tab]]=e.target.value; if(!gramReady()) state.gon=''; sumLine(); save(); });
+document.addEventListener('keydown',e=>{ if(e.target.id==='gword'&&e.key==='Enter'){ e.preventDefault(); gramSearch(); } });
 function fromHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   for(const k in state) if(p.get(k)!==null) state[k]=p.get(k);
