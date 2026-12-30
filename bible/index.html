@@ -24,6 +24,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 header nav{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:4px;padding:4px 12px}
 header nav>.navr:last-child{justify-content:flex-end}
+#vers{display:flex;justify-content:center;padding:0 12px 6px}
+#vers[hidden]{display:none}
+#vers button{flex:0 1 150px;min-width:0;min-height:36px;margin:0;padding:4px 6px;border:1px solid var(--line);border-left-width:0;border-radius:0;background:none;color:var(--acc);font:400 16px/1.2 Cardo,serif;cursor:pointer}
+#vers button:first-child{border-left-width:1px;border-radius:6px 0 0 6px}
+#vers button:last-child{border-radius:0 6px 6px 0}
+#vers button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+@media(max-height:500px){header nav{padding-top:0;padding-bottom:0}#vers{padding-bottom:4px}#vers button{min-height:30px}}
 #where{font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #where small{font-weight:400;color:var(--mut);margin-left:6px}
 .navr{display:flex;align-items:center}
@@ -343,7 +350,7 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 <div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a></div>
 <div id="where">Hebrew &amp; Greek Bible</div>
 <div class="navr"><button id="prev" aria-label="Previous chapter">‹</button><a href="#lex-ot" class="lexl" id="lexl">Lexicon</a><button id="next" aria-label="Next chapter">›</button></div>
-</nav></header>
+</nav><div id="vers" role="group" aria-label="Version" hidden></div></header>
 <main id="view"><p style="text-align:center;color:var(--mut);margin-top:40vh" id="loading">Loading…</p></main>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Word study"><div id="card"></div></div>
 
@@ -1710,6 +1717,93 @@ async function step(d){
 }
 $('prev').addEventListener('click',()=>step(-1));
 $('next').addEventListener('click',()=>step(1));
+// The version buttons under the top bar
+const VERS={he:'Hebrew',gk:'Greek',lxx:'Septuagint',en:'English'};
+const APOC_LXX={20:2,21:3,22:6,23:5,24:4,39:7,41:7,43:8,44:8,45:8,46:0,47:1};   // Septuagint book -> Apocrypha book
+let versTurn=0, apVerse=null;
+async function paintVers(){
+  const turn=++versTurn, bar=$('vers'), first=view.querySelector('.vr');
+  let list=[], on='';
+  if(first){
+    const kind=first.id.charAt(0), i=parseInt(first.id.slice(1),10);
+    const three=['he',i!==20&&'lxx','en'];   // Ecclesiastes is not in this Septuagint
+    if(kind==='v'){ list=i<39?three:['gk','en']; on=i<39?'he':'gk'; }
+    else if(kind==='e'){ list=i<39?three:['gk','en']; on='en'; }
+    else if(kind==='s'){ const b=(await getLxxAux()).books[i]; list=b.he?['he','lxx','en']:APOC_LXX[i]!=null?['lxx','en']:[]; on='lxx'; }
+    else if(first.querySelector('button.ap')){ list=['lxx','en']; on='en'; }
+  }
+  if(turn!==versTurn) return;
+  list=list.filter(Boolean);
+  bar.hidden=!list.length;
+  bar.innerHTML=list.map(k=>`<button type="button" data-ver="${k}"${k===on?' aria-current="page"':''}>${VERS[k]}</button>`).join('');
+  if(apVerse!=null&&first&&!first.id){   // arriving on an Apocrypha page: go to the verse
+    const b=[...view.querySelectorAll('button.ap')].find(x=>x.textContent===String(apVerse));
+    apVerse=null;
+    if(b){ const row=b.closest('.vr'); row.classList.add('hi'); row.scrollIntoView({block:'center'}); }
+  }
+}
+new MutationObserver(paintVers).observe(view,{childList:true});
+
+// the same place as this verse in another version: an address, or null
+async function sameVerse(row,to){
+  const num=t=>t&&t.match(/(\d+):(\d+)$/);
+  if(!row.id){   // an Apocrypha page
+    for(const [L,c,v] of apShown[+row.querySelector('button.ap').dataset.ap].refs){
+      const k=(await getLxxBook(L)).ch[c].findIndex(r=>r.v===v&&r.g);
+      if(k>=0) return {hash:`s${L}-${c}-${k}`,top:k===0};
+    }
+    return null;
+  }
+  const kind=row.id.charAt(0), [i,c,v]=row.id.slice(1).split('-').map(Number);
+  if(kind==='s'){
+    const x=(await getLxxBook(i)).ch[c][v];
+    if(x.h.length){
+      const [b,hc,hv]=x.h[0];
+      if(to==='he') return {hash:`v${b}-${hc}-${hv}`,top:hv===1};
+      const m=num((await getBook(b)).ch[hc].find(r=>r.v===hv)?.e?.[0]?.[0]);
+      return m?{hash:`e${b}-${m[1]}-${m[2]}`,top:m[2]==='1'}:null;
+    }
+    if(to!=='en'||APOC_LXX[i]==null) return null;
+    const n=APOC_LXX[i], book=await getApoc(n);
+    for(const [key,ch] of Object.entries(book.ch)){
+      const hit=ch.v.find(([,,refs])=>(refs||[]).some(r=>r[0]===i&&String(r[1])===String(c)&&r[2]===x.v));
+      if(hit) return {hash:`a${n}.${key}`,verse:hit[0],top:hit[0]===ch.v[0][0]};
+    }
+    return null;
+  }
+  if(i>=39){
+    const n=(to==='en'?GK_EN:EN_GK)[`${i}.${c}.${v}`]?.[0]??v;
+    return {hash:`${to==='en'?'e':'v'}${i}-${c}-${n}`,top:n===1};
+  }
+  let hc=c, x=null;
+  const book=await getBook(i);
+  if(kind==='v') x=book.ch[c].find(r=>r.v===v);
+  else for(const [key,rows] of Object.entries(book.ch)){
+    x=rows.find(r=>(r.e||[]).some(([l])=>l.endsWith(` ${c}:${v}`)));
+    if(x){ hc=+key; break; }
+  }
+  if(!x) return null;
+  if(to==='he') return {hash:`v${i}-${hc}-${x.v}`,top:x.v===1};
+  if(to==='lxx') return x.l?.[0]?{hash:`s${x.l[0][2].join('-')}`,top:x.l[0][2][2]===0}:null;
+  const m=num(x.e?.[0]?.[0]);
+  return m?{hash:`e${i}-${m[1]}-${m[2]}`,top:m[2]==='1'}:null;
+}
+async function otherVersion(to){
+  const rows=[...view.querySelectorAll('.vr')], edge=document.querySelector('header').getBoundingClientRect().bottom;
+  const below=r=>r.getBoundingClientRect().bottom>edge+30;
+  // the highlighted verse while it is still in sight, so that switching back and forth stays put
+  const at=rows.find(r=>r.classList.contains('hi')&&below(r)&&r.getBoundingClientRect().top<innerHeight-30)||rows.find(below)||rows[0];
+  if(!at) return;
+  const start=at===rows[0]&&scrollY<60;
+  let t=null;
+  try{ for(const row of rows.slice(rows.indexOf(at),rows.indexOf(at)+40)){ t=await sameVerse(row,to); if(t) break; } }
+  catch(e){ openCard(`${top_(VERS[to])}<div class="hint">Could not load it. Please check your connection and try again.</div>`,true); return; }
+  if(!t){ openCard(`${top_(VERS[to])}<div class="hint">There is no matching verse in the ${VERS[to]}.</div>`,true); return; }
+  apVerse=t.verse!=null&&!(start&&t.top)?t.verse:null;
+  // from the top of a chapter, go to the top of the chapter
+  location.hash=start&&t.top&&/^[ves]/.test(t.hash)?t.hash.replace(/^v/,'b').replace(/-\d+$/,''):t.hash;
+}
+$('vers').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&&!b.hasAttribute('aria-current')) otherVersion(b.dataset.ver); });
 addEventListener('hashchange',route);
 // Open where reading stopped last time
 if(!location.hash&&load('bible-last')) history.replaceState(null,'','#'+load('bible-last'));
