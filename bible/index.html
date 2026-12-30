@@ -198,7 +198,9 @@ h2.cn.en{font-size:24px}
 .heb{font-family:Cardo,"Times New Roman",serif}
 .w{cursor:pointer}
 /* Old Testament verse numbers open the English (BSB) */
-.vt button.bsb{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font:700 15px/1.3 Cardo,serif;vertical-align:4px;direction:ltr}
+.vt button.bsb{min-width:0;min-height:0;padding:2px 7px;margin-inline-end:8px;border:0;border-radius:5px;background:light-dark(#ffe45c,#7a6400);color:light-dark(#16191d,#fff);font:700 15px/1.3 Cardo,serif;vertical-align:4px;direction:ltr}
+#card .go{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+#card .go a{border:1px solid var(--acc);border-radius:6px;padding:8px 12px;text-decoration:none;font-style:normal}
 #card .en{font:21px/1.6 Cardo,serif;margin:4px 0 8px}
 #card .ver{margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--line);font-weight:700;color:var(--acc)}
 /* Septuagint: the highlighted verse number opens the English and the Hebrew */
@@ -315,7 +317,6 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 .vn{color:var(--acc)}
 .vt{font-size:21px;line-height:1.7}
 .vt.he{font-size:26px;line-height:2}
-.vt button.bsb{border-color:var(--line);color:var(--acc)}
 .vt.il{line-height:1.5}
 .prep h2{font:600 19px var(--serif)}
 .hard .sorts button{border-radius:4px}
@@ -1006,7 +1007,7 @@ async function showSeptuagint(k){
   const x=shownVerses[k]; if(!x) return;
   const name=shownName+':'+x.v, hasHebrew=lxxBook.he;
   const en=x.e.map(([ref,text])=>`<div class="src">${esc(ref)}</div><div class="en">${esc(text)}</div>`).join('');
-  let he='';
+  let he='', go='';
   if(x.h.length){
     try{
       const ot=await getAux('ot');
@@ -1016,20 +1017,29 @@ async function showSeptuagint(k){
         return `<div class="src">${sing(ot.books[b].en)} ${c}:${v}</div><div class="rd he" lang="he" dir="rtl">${row.h.replace(/<sup[^>]*>.*?<\/sup>/g,'')}</div>${readAs}`;
       }));
       he=parts.join('')+'<div class="hint">Tap a Hebrew word for its meaning.</div>';
+      const [b,c,v]=x.h[0], en=(await getBook(b)).ch[String(c)].find(r=>r.v===v).e?.[0]?.[0].match(/(\d+):(\d+)$/);
+      go=goLinks([[`#v${b}-${c}-${v}`,'Hebrew'], en&&[`#e${b}-${en[1]}-${en[2]}`,'English']]);
     }catch(e){ he='<div class="hint">Could not load the Hebrew. Please check your connection and try again.</div>'; }
   }
-  openCard(`${top_(name)}
+  openCard(`${top_(name)}${go}
     <div class="ver">English (Brenton, updated)</div>${en||'<div class="hint">The English translation has no separate verse for this one.</div>'}
     <div class="ver">Hebrew</div>${he||`<div class="hint">${hasHebrew?'No matching Hebrew verse was found. The Septuagint may have added this, or it may belong with a neighboring verse.':'This book is not in the Hebrew Bible.'}</div>`}`,true);
   $('card').scrollTop=0;
 }
+function goLinks(list){
+  const a=list.filter(Boolean).map(([href,name])=>`<a href="${href}">${name} ›</a>`).join('');
+  return a?`<div class="go">${a}</div>`:'';
+}
 function showEnglish(v){
   const x=shownVerses.find(r=>r.v===v); if(!x) return;
-  const part=list=>list.map(([ref,text])=>`<div class="src">${esc(ref)}</div><div class="en">${esc(text)}</div>`).join('');
+  const part=list=>list.map(([ref,text,,added])=>`<div class="src">${esc(ref)}${added?' · from Rahlfs’ edition':''}</div><div class="en">${esc(text).replace(/\x02/g,'<i class="ra">').replace(/\x03/g,'</i>')}</div>`).join('');
+  const dotted=(x.l||[]).some(l=>l[1].includes('\x02'))?'<div class="hint">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'';
+  const at=(x.l||[])[0]?.[2], en=(x.e||[])[0]?.[0].match(/(\d+):(\d+)$/);
+  const go=goLinks([at&&[`#s${at.join('-')}`,'Septuagint'], en&&[`#e${curB}-${en[1]}-${en[2]}`,'English']]);
   const none=shownName.startsWith('Ecclesiastes ')?'This copy of the Septuagint does not include Ecclesiastes.':shownName==='Daniel 12'&&v>4?'This free copy of the Septuagint stops at Daniel 12:4.':'No matching Greek verse. The Septuagint, or this free copy of it, leaves it out.';
   const caution=/^Exodus (3[5-9]|40)$/.test(shownName)&&(x.l||[]).length?'<div class="hint">Exodus 35–40 is arranged very differently in Greek, so this match may not be exact.</div>':'';
-  openCard(`${top_(shownName+':'+v)}
-    <div class="ver">Septuagint (Greek)</div>${part(x.l||[])||`<div class="hint">${none}</div>`}${caution}
+  openCard(`${top_(shownName+':'+v)}${go}
+    <div class="ver">Septuagint (Greek)</div>${part(x.l||[])||`<div class="hint">${none}</div>`}${dotted}${caution}
     <div class="ver">Berean Literal Bible (English)</div>${part(x.e||[])||'<div class="hint">No matching English verse.</div>'}`,true);
 }
 document.addEventListener('click',e=>{
