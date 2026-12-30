@@ -456,6 +456,8 @@ async function getLxxAux(){
   if(!auxes.lxx) auxes.lxx=getJSON('data/lxx-aux.json').catch(e=>{ delete auxes.lxx; throw e; });
   return auxes.lxx;
 }
+const lxxOrder=a=>[...a.books].sort((x,y)=>(x.at??x.i)-(y.at??y.i));
+const lxxBeside=(a,i,d)=>{ const o=lxxOrder(a); return o[o.findIndex(b=>b.i===i)+d]; };
 async function getLxxBook(i){ if(!cache['l'+i]) cache['l'+i]=await getJSON(`data/l${i}.json`); return cache['l'+i]; }
 const chName=c=>c===0?'Prologue':c;
 const sing=n=>n==='Psalms'?'Psalm':n;
@@ -638,11 +640,11 @@ async function showToc(){
   <h2 class="part" id="part-ot">Hebrew OT</h2>${list(ot)}
   <h2 class="part" id="part-nt">Greek NT</h2><p class="vnote"><a href="#prep">Word prep for tomorrow</a> · <a href="#hard">Chapter Difficulty</a></p>${list(nt)}
   <h2 class="part" id="part-eng">English Bible (Berean Literal)</h2>${en.books.map((b,i)=>`<div class="bk"><div><b>${b.en}</b></div><div class="chs">${engChips(i,b.n,0)}</div></div>`).join('')}
-  <h2 class="part" id="part-lxx">Greek LXX</h2>${lx7.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
+  <h2 class="part" id="part-lxx">Greek LXX</h2>${lxxOrder(lx7).map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
   <div class="note"><p><b>How to use it.</b> The buttons under the top bar show the same place in another version. In the Septuagint section, tap any Greek word for its meaning. There, words used one to five times are red and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are red, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are red and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
   <p>Septuagint word helps: dictionary forms from the CCAT/CATSS morphologically analyzed Septuagint by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); meanings from STEPBible.org, Translators Brief lexicon of Extended Strongs for Greek (CC BY 4.0), and Wong’s lexicon; New Testament counts from MorphGNT. Words are counted in the Greek printed here and matched by computer, so some counts may be a little off. Where the free copy of Swete lacks a verse or part of one that Brenton’s English has, it is supplied from Rahlfs’ edition (CCAT data, by way of the same source); supplied words within a verse have a dotted underline.</p>
-  <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. This free copy of the Greek is missing some verses (for example Daniel 12:5–13 and parts of Wisdom); where it can, the page still gives the English. Verses are matched automatically.</p>
+  <p>Septuagint section: Greek from Swete, as above. English: LXX2012, Brenton’s translation updated to American English (public domain), eBible.org. Its free copy lacks some verses (filled from Rahlfs’ edition and marked) and all of Ecclesiastes, whose Greek is Brenton’s edition (public domain), eBible.org. Verses are matched automatically.</p>
   <p>English Bible: Berean Literal Bible, dedicated to the public domain (LiteralBible.com). Its Old Testament is still a draft. Words in [brackets] were added by the translators, and a small + after “you” means it is plural.</p>
   <p>New Testament: SBL Greek New Testament (Society of Biblical Literature and Logos Bible Software, CC BY 4.0); verses SBLGNT omits are supplied from the Robinson–Pierpont Byzantine Textform. Morphology: MorphGNT. Glosses: Dodson Greek Lexicon; Louw-Nida numbers from MACULA Greek. NA28 readings from the SBLGNT apparatus. Quotations from Nestle 1904; allusions from OpenBible.info cross-references. Septuagint readings from the CCAT/Eliran Wong LXX data (CC BY-NC-SA); Apostolic Fathers from J. Tauber's edition.</p></div></div>`;
   window.scrollTo(0,0);
@@ -905,13 +907,13 @@ async function showLxx(i,c,hk){
     }).join('')+(x.r?'<div class="rah">Verse from Rahlfs’ edition: the free copy of Swete lacks it.</div>':'')+((x.g||'').includes('class="ra"')?'<div class="rah">Dotted words are from Rahlfs’ edition: the free copy of Swete lacks them.</div>':'');
     const fns=x.f&&x.f.length?`<div class="fns">${x.f.map(f=>`<span><span class="fm">${f.m}</span><a class="lem gk lw" href="#" data-g="${f.id}"><bdi>${f.lem}</bdi></a> — ${f.p.map(([t,b,c,v,label,more,forms])=>`<a href="#" data-gp="${[f.id,t,b,c,v,forms].join('|')}">${label}</a>${more?` <span class="more">(${more} more new word${more>1?'s':''})</span>`:''}`).join(' · ')}</span>`).join('')}</div>`:'';
     return `<div class="vr ot${k===hk?' hi':''}" id="s${i}-${c}-${k}"><div class="vt" lang="grc"><span class="vn sv">${esc(x.v)}</span> ${x.g||'<span class="gap">This free copy of the Greek is missing this verse. Use the English button above.</span>'}</div><div class="side"><div class="mg">${mg}</div>${under.length>used.size?belowLine(under.filter(w=>!used.has(w))):''}</div>${fns}</div>`;
-  }).join('');
+  }).join('')+(info.src?`<p class="rah">${esc(info.src)}</p>`:'');
   const at=info.chs.indexOf(c);
   let pv='<span></span>', nx='<span></span>';
   if(at>0) pv=`<a href="#s${i}-${info.chs[at-1]}">‹ ${sing(info.en)} ${chName(info.chs[at-1])}</a>`;
-  else if(i>0){ const p=a.books[i-1]; pv=`<a href="#s${p.i}-${p.chs[p.chs.length-1]}">‹ ${p.en}</a>`; }
+  else if(lxxBeside(a,i,-1)){ const p=lxxBeside(a,i,-1); pv=`<a href="#s${p.i}-${p.chs[p.chs.length-1]}">‹ ${p.en}</a>`; }
   if(at<info.chs.length-1) nx=`<a href="#s${i}-${info.chs[at+1]}">${sing(info.en)} ${chName(info.chs[at+1])} ›</a>`;
-  else if(i<a.books.length-1){ const q=a.books[i+1]; nx=`<a href="#s${q.i}-${q.chs[0]}">${q.en} ›</a>`; }
+  else if(lxxBeside(a,i,1)){ const q=lxxBeside(a,i,1); nx=`<a href="#s${q.i}-${q.chs[0]}">${q.en} ›</a>`; }
   const chs=`<div class="chs">${lxxChips(info,c)}</div>`;
   view.innerHTML=`${at===0?`<div class="title"><h1>${esc(info.t)}</h1><p>${info.en} · Septuagint${info.note?` (${esc(info.note)})`:''}</p></div>`:''}${info.chs.length>30?`<details class="allch"><summary>All ${info.chs.length} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${chName(c)}</h2><div class="ilbar"><button type="button" id="ilb" aria-pressed="false">Interlinear</button><p hidden></p></div>${rows}<div class="pn">${pv}${nx}</div>`;
   view.querySelectorAll('.vr .vt').forEach(vt=>{ ilWords(vt); vt.querySelectorAll('.gw').forEach((w,j)=>w.dataset.k=j); });
@@ -1176,7 +1178,7 @@ function showEnglish(v){
   const part=verseList, dotted=dottedNote(x.l||[]);
   const at=(x.l||[])[0]?.[2], en=(x.e||[])[0]?.[0].match(/(\d+):(\d+)$/);
   const go=goLinks([at&&[`#s${at.join('-')}`,'Septuagint'], en&&[`#e${curB}-${en[1]}-${en[2]}`,'English']]);
-  const none=shownName.startsWith('Ecclesiastes ')?'This copy of the Septuagint does not include Ecclesiastes.':shownName==='Daniel 12'&&v>4?'This free copy of the Septuagint stops at Daniel 12:4.':'No matching Greek verse. The Septuagint, or this free copy of it, leaves it out.';
+  const none=shownName==='Daniel 12'&&v>4?'This free copy of the Septuagint stops at Daniel 12:4.':'No matching Greek verse. The Septuagint, or this free copy of it, leaves it out.';
   const caution=/^Exodus (3[5-9]|40)$/.test(shownName)&&(x.l||[]).length?'<div class="hint">Exodus 35–40 is arranged very differently in Greek, so this match may not be exact.</div>':'';
   openCard(`${top_(shownName+':'+v)}${go}
     <div class="ver">Septuagint (Greek)</div>${part(x.l||[])||`<div class="hint">${none}</div>`}${dotted}${caution}
@@ -1789,7 +1791,7 @@ async function step(d){
   if(curS!=null){
     const a=await getLxxAux(), b=a.books[curS], k=b.chs.indexOf(curC)+d;
     if(k>=0&&k<b.chs.length){ location.hash=`s${curS}-${b.chs[k]}`; return; }
-    const q=a.books[curS+d]; if(q) location.hash=`s${q.i}-${q.chs[d>0?0:q.chs.length-1]}`;
+    const q=lxxBeside(a,curS,d); if(q) location.hash=`s${q.i}-${q.chs[d>0?0:q.chs.length-1]}`;
     return;
   }
   if(curB==null) return;
@@ -1814,7 +1816,7 @@ async function paintVers(){
   let list=[], on='';
   if(first){
     const kind=first.id.charAt(0), i=parseInt(first.id.slice(1),10);
-    const three=['he',i!==20&&'lxx','en'];   // Ecclesiastes is not in this Septuagint
+    const three=['he','lxx','en'];
     if(kind==='v'){ list=i<39?three:['gk','en']; on=i<39?'he':'gk'; }
     else if(kind==='e'){ list=i<39?three:['gk','en']; on='en'; }
     else if(kind==='s'){ const b=(await getLxxAux()).books[i]; list=b.he?['he','lxx','en']:APOC_LXX[i]!=null?['lxx','en']:[]; on='lxx'; }
