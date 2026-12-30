@@ -35,13 +35,20 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));column-gap:10px}
+#pick,#only{display:block;width:100%;min-height:40px;margin:6px 0;padding:4px 8px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-size:16px;line-height:1.3}
+#only[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+#picker h2{margin:14px 0 0;font:italic 400 17px var(--serif);color:var(--mut)}
+#picker .done{display:block;margin:8px 0 8px auto;padding:0 22px;border-radius:6px;background:var(--fill);color:var(--on-fill)}
 [hidden]{display:none!important}
 #count{margin:14px 0 2px;font-size:20px}
 .note{margin:2px 0;color:var(--mut);font-size:15px;font-style:italic}
 .note button{min-height:36px;padding:0;color:var(--acc);font-style:italic;text-decoration:underline}
-#books{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-#books button{min-height:36px;padding:2px 10px;border:1px solid var(--line);border-radius:18px;font-size:15px}
-#books button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+#books,.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#books button,.chips button{min-height:36px;padding:2px 10px;border:1px solid var(--line);border-radius:18px;font-size:15px}
+#books button[aria-pressed="true"],.chips button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+#export{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#export button{min-height:40px;padding:0 14px;border:1px solid var(--acc);border-radius:6px;color:var(--acc);font-size:15px}
+#refs{width:100%;font:16px/1.5 var(--serif);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
 #list{list-style:none;margin:0;padding:0}
 #list li{padding:8px 0;border-top:1px solid var(--line)}
 #list .ref{display:inline-block;padding:2px 0;font-size:15px}
@@ -66,6 +73,9 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
 <div class="seg" data-k="t" role="group" aria-label="Which text">
   <button type="button" data-v="nt">Greek NT</button><button type="button" data-v="lxx">LXX</button><button type="button" data-v="he">Hebrew</button><button type="button" data-v="en">English</button>
 </div>
+<button type="button" id="pick" aria-expanded="false" aria-controls="picker">Choose books</button>
+<div id="picker" hidden></div>
+<button type="button" id="only" aria-pressed="false" hidden></button>
 <div class="pair">
   <div class="seg" data-k="f" role="group" aria-label="Which forms">
     <button type="button" data-v="exact">As typed</button><button type="button" data-v="any">Any form of the word</button>
@@ -79,6 +89,8 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
   <p class="note" id="lemmas"></p>
   <p class="note" id="other"></p>
   <div id="books"></div>
+  <div id="export" hidden><button type="button" id="copy">Copy references</button><button type="button" id="share">Share…</button></div>
+  <textarea id="refs" rows="8" aria-label="The references, ready to copy" readonly hidden></textarea>
   <ol id="list"></ol>
   <button type="button" id="more" hidden>Show more</button>
 </div>
@@ -91,13 +103,13 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse.</p>
+  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. Copy references puts the list of verses found on your clipboard.</p>
 </div>
 <footer>Dictionary forms: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const state={q:'',t:'nt',f:'exact',a:'side',bk:''};
+const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',bk:''};
 const corpora={};
 const SPLIT=/([\s\u05be\u2014]+)/, LETTER=/\p{L}/u, PAGE=100;
 let shown=PAGE, turn=0;
@@ -107,12 +119,26 @@ const letters=s=>s.normalize('NFD').toLowerCase().replace(/ς/g,'σ').replace(/[
 const breath=s=>{ const d=s.normalize('NFD'); return d.includes('\u0314')?'r':d.includes('\u0313')?'s':''; };
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 
+// Chosen books. Hebrew, Greek NT and English number them alike (Genesis 0, Matthew 39),
+// so a choice carries across; the Septuagint has its own list.
+const BOUNDS={nt:[39,65],he:[0,38],en:[0,65],lxx:[0,999]};
+const TEXT_NAME={nt:'Greek NT',lxx:'Septuagint',he:'Hebrew Bible',en:'English'};
+const NAMES={};
+const bookKey=t=>t==='lxx'?'lbks':'bks';
+const allChosen=t=>state[bookKey(t)].split(',').filter(Boolean).map(Number);
+const ticked=t=>allChosen(t).filter(n=>n>=BOUNDS[t][0]&&n<=BOUNDS[t][1]);
+// the books picked only limit a search while "Search only" is on
+const chosen=t=>state.lim?ticked(t):[];
+const anyTicked=()=>PARTS[state.t].some(t=>ticked(t).length);
+const anyChosen=()=>PARTS[state.t].some(t=>chosen(t).length);
 // "NT + LXX" searches the two Greek texts one after the other
 const PARTS={nt:['nt'],lxx:['lxx'],both:['nt','lxx'],he:['he'],en:['en']};
 const PART_NAME=['Greek NT','Septuagint'];
 function load(t){
   if(!corpora[t]) corpora[t]=fetch(`search/${t}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
     .then(d=>{
+      d.name=t;
+      NAMES[t]=new Map(d.books);
       const cache=new Map();
       const key=w=>{ let k=cache.get(w); if(!k){ k={k:letters(w),b:breath(w)}; cache.set(w,k); } return k; };
       d.words=d.v.map(v=>v[4].split(SPLIT).filter(x=>LETTER.test(x)).map(key));
@@ -133,7 +159,7 @@ function tapText(now,v){
 
 const fits=(w,q)=>(q.star?w.k.startsWith(q.k):w.k===q.k) && (!q.b||w.b===q.b);
 function parse(text){
-  return text.split(SPLIT).filter(x=>x==='*'||LETTER.test(x)).map(x=>({k:letters(x),b:breath(x),any:x==='*',star:x.endsWith('*'),typed:x}));
+  return text.replace(/["“”„«»]/g,'').split(SPLIT).filter(x=>x==='*'||LETTER.test(x)).map(x=>({k:letters(x),b:breath(x),any:x==='*',star:x.endsWith('*'),typed:x}));
 }
 const real=qs=>qs.filter(q=>!q.any);
 // which dictionary words could this typed word be?
@@ -163,8 +189,10 @@ function search(parts,qs,form,where){
   const sets=form==='any'?lemmaSets(parts,qs):null;
   const hits=[]; let total=0;
   parts.forEach((d,p)=>{
+    const only=new Set(chosen(d.name));
     const test=(n,i,j)=>qs[j].any||(sets?sets[p][j].has(d.v[n][5][i]):fits(d.words[n][i],qs[j]));
     for(let n=0;n<d.v.length;n++){
+      if(only.size&&!only.has(d.books[d.v[n][0]][0])) continue;
       const len=d.words[n].length, marked=new Set(), filled=new Set(); let count=0;
       if(!verseWide){
         for(let i=0;i+qs.length<=len;i++){
@@ -195,6 +223,12 @@ function paint(){
     const v=b.dataset.v, now=state[g.dataset.k];
     b.setAttribute('aria-pressed',v===now||(now==='both'&&(v==='nt'||v==='lxx')));
   }
+  const one=PARTS[state.t].length===1&&ticked(state.t).sort((x,y)=>x-y), names=NAMES[state.t];
+  const what=!one?'the chosen books':one.length<=3&&names?one.map(n=>names.get(n)).join(', '):`the ${one.length} chosen books`;
+  $('pick').textContent=`Choose books ${$('picker').hidden?'▾':'▴'}`;
+  $('only').hidden=!$('picker').hidden||!anyTicked();
+  $('only').setAttribute('aria-pressed',anyChosen());
+  $('only').textContent=(anyChosen()?'✓ Searching only ':'Search only ')+what;
   document.querySelector('[data-k=f]').hidden=state.t==='en';
   document.querySelector('[data-k=a]').hidden=real(parse(state.q)).length<2;
 }
@@ -215,7 +249,7 @@ function chips(){
   const chip=(v,label,on)=>`<button type="button" data-b="${v}" aria-pressed="${on}">${esc(label)}</button>`;
   const mine=[...books].filter(([k])=>+k.split(':')[0]===open);
   let html='';
-  if(multi ? texts.size>1 : books.size>1) html+=chip('',multi?'Both':'All books',state.bk==='');
+  if(multi ? texts.size>1 : books.size>1) html+=chip('',multi?'Both':anyChosen()?'All chosen':'All books',state.bk==='');
   if(multi&&texts.size>1) html+=[...texts].map(([p,n])=>chip(p,`${PART_NAME[p]} ${n.toLocaleString()}`,open===p)).join('');
   if(mine.length>1&&(!multi||open!==null)) html+=(multi&&texts.size>1?'<span style="flex-basis:100%"></span>':'')+
     mine.map(([k,n])=>chip(k,`${bookName(parts[open],+k.split(':')[1])} ${n}`,state.bk===k)).join('');
@@ -225,6 +259,7 @@ function list(){
   chips();
   const {parts,hits}=last;
   const picked=hits.filter(inChoice);
+  $('export').hidden=!picked.length; $('share').hidden=!navigator.share; $('refs').hidden=true; $('copy').textContent='Copy references';
   const he=state.t==='he', lang={nt:'el',lxx:'el',both:'el',he:'he',en:'en'}[state.t];
   $('list').innerHTML=picked.slice(0,shown).map(h=>{ const d=parts[h.p], v=d.v[h.n];
     return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))}${parts.length>1&&h.p===1?' LXX':''} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p></li>`; }).join('');
@@ -232,13 +267,25 @@ function list(){
   $('more').textContent=`Show more (${picked.length-Math.min(shown,picked.length)} verses left)`;
 }
 
+// every reference in the results (not only those shown so far), one to a line
+function references(){
+  const {parts,hits}=last;
+  return hits.filter(inChoice).map(h=>refOf(parts[h.p],parts[h.p].v[h.n])+(parts.length>1&&h.p===1?' LXX':''));
+}
+async function copyRefs(){
+  const list=references();
+  try{ await navigator.clipboard.writeText(list.join('\n'));
+    $('copy').textContent=`Copied ${list.length.toLocaleString()} ${list.length===1?'reference':'references'}`; }
+  catch(e){ const box=$('refs'); box.value=list.join('\n'); box.hidden=false; box.focus(); box.select(); }
+}
+
 const times=(n,v)=>`${n.toLocaleString()} ${n===1?'time':'times'}, in ${v.toLocaleString()} ${v===1?'verse':'verses'}`;
 async function run(){
   const mine=++turn; paint(); save();
   const qs=parse(state.q);
-  $('help').hidden=qs.length>0;
+  $('help').hidden=qs.length>0||!$('picker').hidden;
   for(const id of ['lemmas','other','books','list']) $(id).textContent='';
-  $('more').hidden=true;
+  $('more').hidden=$('export').hidden=$('refs').hidden=true;
   if(!real(qs).length){ $('count').textContent=qs.length?'Type at least one word along with the *.':''; return; }
   $('count').textContent='Loading the text…';
   let parts;
@@ -250,7 +297,10 @@ async function run(){
   const res=search(parts,qs,form,state.a);
   if(mine!==turn) return;
   last={parts,hits:res.hits}; shown=PAGE;
-  $('count').textContent=res.total?(state.a==='verse'&&real(qs).length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):'Nothing found.';
+  $('count').textContent=res.total?(state.a==='verse'&&real(qs).length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):anyChosen()?'Nothing found in the books chosen.':'Nothing found.';
+  paint();
+  if(state.t==='both'&&anyChosen()) for(const t of PARTS.both) if(!chosen(t).length)
+    $('count').insertAdjacentHTML('beforeend',`<span class="note" style="display:block">All of the ${TEXT_NAME[t]} is searched, since no books are chosen there.</span>`);
   if(state.a==='verse'&&real(qs).length>1&&real(qs).length<qs.length){
     $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The * is ignored with Same verse.</span>');
   }
@@ -277,6 +327,34 @@ async function run(){
   list(); save();
 }
 
+const toggleChip=(data,label,on)=>`<button type="button" ${data} aria-pressed="${on}">${esc(label)}</button>`;
+async function drawPicker(){
+  if($('picker').hidden) return;
+  const t=state.t;
+  if(!PARTS[t].every(x=>NAMES[x])) $('picker').innerHTML='<p class="note">Loading the books…</p>';
+  try{ await corpus(t); }
+  catch(e){ $('picker').innerHTML='<p class="note">The books could not be loaded. Check your connection and try again.</p>'; return; }
+  if(t!==state.t||$('picker').hidden) return;
+  const done='<button type="button" class="done" data-act="done">Done</button>';
+  $('picker').innerHTML=done+PARTS[t].map(x=>{ const on=new Set(ticked(x));
+    return `<h2>${TEXT_NAME[x]}</h2><div class="chips">${toggleChip(`data-all="${x}"`,'All books',!on.size)}${[...NAMES[x]].map(([n,name])=>toggleChip(`data-bk="${n}" data-in="${x}"`,name,on.has(n))).join('')}</div>`; }).join('')+done;
+  paint();
+}
+function setPicker(open){
+  $('picker').hidden=!open; $('pick').setAttribute('aria-expanded',open);
+  $('out').hidden=open; if(open) $('help').hidden=true; else $('picker').textContent='';
+  paint();
+}
+// turning books on and off; the search runs again when the chooser closes
+function choose(b){
+  const t=b.dataset.in||b.dataset.all, key=bookKey(t);
+  if(b.dataset.all){ state[key]=allChosen(t).filter(n=>n<BOUNDS[t][0]||n>BOUNDS[t][1]).join(','); }
+  else { const n=+b.dataset.bk, all=allChosen(t); state[key]=(all.includes(n)?all.filter(x=>x!==n):[...all,n]).join(','); }
+  const on=new Set(ticked(t));
+  for(const c of b.parentElement.children) c.setAttribute('aria-pressed',c.dataset.all?!on.size:on.has(+c.dataset.bk));
+  state.bk=''; paint(); save();
+}
+
 // Greek, Hebrew or English letters decide which text is searched
 function fitText(){
   if(/\p{Script=Greek}/u.test(state.q)){ if(!['nt','lxx','both'].includes(state.t)) state.t='nt'; }
@@ -284,14 +362,20 @@ function fitText(){
   else if(/\p{Script=Latin}/u.test(state.q)) state.t='en';
 }
 
-$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.trim(); state.bk=''; fitText(); $('q').blur(); run(); });
+$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.trim(); state.bk=''; state.lim=''; fitText(); $('q').blur(); setPicker(false); run(); });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||b.closest('form')) return;
   const seg=b.closest('.seg');
-  if(seg){ const k=seg.dataset.k; state[k]=k==='t'?tapText(state.t,b.dataset.v):b.dataset.v; state.bk=''; state.q=$('q').value.trim(); run(); }
-  else if(b.dataset.q){ Object.assign(state,{q:b.dataset.q,t:b.dataset.t,f:b.dataset.f||'exact',a:'side',bk:''}); $('q').value=state.q; run(); }
+  if(seg){ const k=seg.dataset.k, v=b.dataset.v; state[k]=k==='t'?tapText(state.t,v):v; state.bk=''; state.q=$('q').value.trim(); if($('picker').hidden) run(); else { paint(); save(); drawPicker(); } }
+  else if(b.id==='pick'){ const open=$('picker').hidden; state.q=$('q').value.trim(); setPicker(open); if(open) drawPicker(); else run(); }
+  else if(b.id==='only'){ const q=$('q').value.trim(), off=anyChosen()&&q===state.q; state.q=q; fitText(); state.lim=off?'':'1'; state.bk=''; $('q').blur(); run(); }
+  else if(b.dataset.act==='done'){ state.q=$('q').value.trim(); setPicker(false); if(!anyTicked()) state.lim=''; run(); scrollTo(0,0); }
+  else if(b.dataset.bk!==undefined||b.dataset.all) choose(b);
+  else if(b.dataset.q){ Object.assign(state,{q:b.dataset.q,t:b.dataset.t,f:b.dataset.f||'exact',a:'side',bks:'',lbks:'',lim:'',bk:''}); $('q').value=state.q; run(); }
   else if(b.dataset.f){ state.f=b.dataset.f; state.bk=''; run(); }
   else if(b.dataset.b!==undefined){ state.bk=b.dataset.b; shown=PAGE; list(); save(); }
+  else if(b.id==='copy') copyRefs();
+  else if(b.id==='share') navigator.share({text:references().join('\n')}).catch(()=>{});
   else if(b.id==='more'){ shown+=PAGE; list(); }
 });
 function fromHash(){
