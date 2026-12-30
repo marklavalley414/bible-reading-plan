@@ -13,7 +13,7 @@ self.addEventListener('fetch',e=>{
     return;
   }
   if(!r.url.startsWith(ROOT)||u.searchParams.has('fresh')) return;
-  const text=r.url.startsWith(ROOT+'bible/data/');
+  const text=r.url.startsWith(ROOT+'bible/data/')||r.url.startsWith(ROOT+'bible/search/');
   if(!text&&r.mode!=='navigate'&&!/\/(offline\.js|apple-touch-icon\.png)$/.test(u.pathname)) return;
   u.search=''; u.hash='';
   e.respondWith(webFirst(e,u.href.replace(/index\.html$/,''),text?DATA:PAGES));

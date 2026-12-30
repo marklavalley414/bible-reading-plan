@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const jobs=[];
 
       const hadPages=await kept(pages), stamp=new Date().toDateString(), old=localStorage.getItem('offline_pages')!==stamp;
-      for(const [key,file] of [['','index.html'],['bible/','bible/index.html'],['offline.js','offline.js'],['bible/apple-touch-icon.png','bible/apple-touch-icon.png']])
+      for(const [key,file] of [['','index.html'],['bible/','bible/index.html'],['offline.js','offline.js'],['bible/search.html','bible/search.html'],['bible/apple-touch-icon.png','bible/apple-touch-icon.png']])
         if(old||!hadPages.has(ROOT+key)) jobs.push(async()=>pages.put(ROOT+key,await get(`${ROOT}${file}?fresh=${Date.now()}`,{cache:'no-cache'})));
       if(![...hadPages].some(u=>u.startsWith('https://fonts.googleapis.com/'))) jobs.push(async()=>{
         const html=await (await get(`${ROOT}bible/index.html?fresh=fonts`)).text();

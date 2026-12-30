@@ -307,7 +307,7 @@ button:hover,.btn-sec:hover{background:none}
   .u-actions{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
   .u-actions>a.u-part{grid-column:span 3;order:-1;border-bottom:1px solid var(--line);font-size:16px}
   .u-actions>a.u-part[href$="#nt"],.u-actions>button{border-left:0}
-  .u-actions>button,.u-actions>.u-words,.u-actions>.u-more{grid-column:span 4}
+  .u-actions>button,.u-actions>.u-words,.u-actions>.u-more{grid-column:span 3}
 }
 .u-cont{display:block;min-height:36px;padding:7px 8px;text-align:center;font-style:italic;color:var(--acc);text-decoration:none;border-bottom:1px solid var(--line);margin-top:-9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .u-cont[hidden]{display:none}
@@ -1665,7 +1665,8 @@ document.addEventListener('visibilitychange',()=>{
   const words=el('a','ch-link u-words','Words'); words.href='bible/#learn';
   const parts=[['nt','NT','Greek New Testament'],['ot','OT','Hebrew Old Testament'],['lxx','LXX','Greek Septuagint'],['eng','English','English Bible']].map(([h,t,full])=>{
     const a=el('a','u-part',t); a.href='bible/#'+h; a.title=full; a.setAttribute('aria-label',full); return a; });
-  const actions=el('nav','u-actions'); actions.append(today,...parts,words,more);
+  const find=el('a','ch-link u-words u-find','Search'); find.href='bible/search.html';
+  const actions=el('nav','u-actions'); actions.append(today,...parts,words,find,more);
   const study=el('div','u-study','<b>Study</b>');
   [['prep','Word prep'],['hard','Chapter Difficulty'],['lex-nt','NT lexicon'],['lex-ot','OT lexicon'],['lex-lxx','LXX lexicon']].forEach(([h,t])=>{
     const a=el('a','',t); a.href='bible/#'+h; study.append(a); });
