@@ -31,7 +31,7 @@ form{display:flex;gap:8px;margin:14px 0 10px}
 input{flex:1;min-height:46px;padding:6px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:20px}
 form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--on-fill)}
 .seg{display:flex;margin:6px 0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{flex:1;padding:4px 2px;min-height:40px;color:var(--acc);font-size:16px;line-height:1.2}
+.seg button{flex:1 1 auto;padding:4px 2px;min-height:40px;color:var(--acc);font-size:16px;line-height:1.2}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));column-gap:10px}
@@ -64,7 +64,7 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
   <button>Search</button>
 </form>
 <div class="seg" data-k="t" role="group" aria-label="Which text">
-  <button type="button" data-v="nt">Greek NT</button><button type="button" data-v="lxx">Septuagint</button><button type="button" data-v="he">Hebrew</button><button type="button" data-v="en">English</button>
+  <button type="button" data-v="nt">Greek NT</button><button type="button" data-v="lxx">LXX</button><button type="button" data-v="he">Hebrew</button><button type="button" data-v="en">English</button>
 </div>
 <div class="pair">
   <div class="seg" data-k="f" role="group" aria-label="Which forms">
@@ -87,10 +87,11 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
   <div class="tries">
     <button type="button" data-q="πιστεύων εἰς" data-t="nt">πιστεύων εἰς in the Greek New Testament</button>
     <button type="button" data-q="ἐκτίλλω" data-t="lxx" data-f="any">ἐκτίλλω, any form, in the Septuagint</button>
+    <button type="button" data-q="ἱλαστήριον" data-t="both" data-f="any">ἱλαστήριον in the New Testament and Septuagint together</button>
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse.</p>
+  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse.</p>
 </div>
 <footer>Dictionary forms: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
 </main>
@@ -106,16 +107,28 @@ const letters=s=>s.normalize('NFD').toLowerCase().replace(/ς/g,'σ').replace(/[
 const breath=s=>{ const d=s.normalize('NFD'); return d.includes('\u0314')?'r':d.includes('\u0313')?'s':''; };
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 
-function corpus(t){
+// "NT + LXX" searches the two Greek texts one after the other
+const PARTS={nt:['nt'],lxx:['lxx'],both:['nt','lxx'],he:['he'],en:['en']};
+const PART_NAME=['Greek NT','Septuagint'];
+function load(t){
   if(!corpora[t]) corpora[t]=fetch(`search/${t}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
     .then(d=>{
       const cache=new Map();
       const key=w=>{ let k=cache.get(w); if(!k){ k={k:letters(w),b:breath(w)}; cache.set(w,k); } return k; };
       d.words=d.v.map(v=>v[4].split(SPLIT).filter(x=>LETTER.test(x)).map(key));
       d.lemkeys=(d.lem||[]).map(key);
+      // other spellings of a dictionary word, such as the Septuagint data's σοῦ for σύ
+      d.also=Object.entries(d.also||{}).map(([i,list])=>[+i,list.map(key)]);
       return d;
     }).catch(e=>{ delete corpora[t]; throw e; });
   return corpora[t];
+}
+const corpus=t=>Promise.all(PARTS[t].map(load));
+// which text is chosen after tapping one of the four buttons
+function tapText(now,v){
+  if(v!=='nt'&&v!=='lxx') return v;
+  if(now==='both') return v==='nt'?'lxx':'nt';   // tapping a lit one puts it out
+  return (now==='nt'||now==='lxx')&&now!==v?'both':v;
 }
 
 const fits=(w,q)=>(q.star?w.k.startsWith(q.k):w.k===q.k) && (!q.b||w.b===q.b);
@@ -127,30 +140,45 @@ const real=qs=>qs.filter(q=>!q.any);
 function lemmasFor(d,q){
   const ids=new Set();
   d.lemkeys.forEach((w,i)=>{ if(fits(w,q)) ids.add(i); });
+  d.also.forEach(([i,list])=>{ if(list.some(w=>fits(w,q))) ids.add(i); });
   if(!ids.size) d.v.forEach((v,n)=>d.words[n].forEach((w,j)=>{ if(fits(w,q)&&v[5][j]>=0) ids.add(v[5][j]); }));
   return ids;
 }
+const lemmaName=w=>`${w.k} ${w.b}`;
+function lemmaSets(parts,qs){
+  const sets=parts.map(d=>qs.map(q=>q.any?null:lemmasFor(d,q)));
+  // a form found in only one text still finds its dictionary word in the other
+  if(parts.length>1) qs.forEach((q,j)=>{
+    if(q.any) return;
+    const names=new Set();
+    parts.forEach((d,p)=>sets[p][j].forEach(i=>names.add(lemmaName(d.lemkeys[i]))));
+    parts.forEach((d,p)=>d.lemkeys.forEach((w,i)=>{ if(names.has(lemmaName(w))) sets[p][j].add(i); }));
+  });
+  return sets;
+}
 
-function search(d,qs,form,where){
+function search(parts,qs,form,where){
   const verseWide=where==='verse'&&real(qs).length>1;
   if(verseWide) qs=real(qs);   // a * means nothing when the words may be anywhere
-  const sets=form==='any'?qs.map(q=>q.any?null:lemmasFor(d,q)):null;
-  const test=(n,i,j)=>qs[j].any||(sets?sets[j].has(d.v[n][5][i]):fits(d.words[n][i],qs[j]));
+  const sets=form==='any'?lemmaSets(parts,qs):null;
   const hits=[]; let total=0;
-  for(let n=0;n<d.v.length;n++){
-    const len=d.words[n].length, marked=new Set(), filled=new Set(); let count=0;
-    if(!verseWide){
-      for(let i=0;i+qs.length<=len;i++){
-        let j=0; while(j<qs.length && test(n,i+j,j)) j++;
-        if(j===qs.length){ count++; for(let k=0;k<j;k++) (qs[k].any?filled:marked).add(i+k); }
+  parts.forEach((d,p)=>{
+    const test=(n,i,j)=>qs[j].any||(sets?sets[p][j].has(d.v[n][5][i]):fits(d.words[n][i],qs[j]));
+    for(let n=0;n<d.v.length;n++){
+      const len=d.words[n].length, marked=new Set(), filled=new Set(); let count=0;
+      if(!verseWide){
+        for(let i=0;i+qs.length<=len;i++){
+          let j=0; while(j<qs.length && test(n,i+j,j)) j++;
+          if(j===qs.length){ count++; for(let k=0;k<j;k++) (qs[k].any?filled:marked).add(i+k); }
+        }
+      } else {
+        const used=new Set();
+        const all=qs.every((q,j)=>{ for(let i=0;i<len;i++) if(!used.has(i)&&test(n,i,j)){ used.add(i); return true; } return false; });
+        if(all){ count=1; for(let i=0;i<len;i++) if(qs.some((q,j)=>test(n,i,j))) marked.add(i); }
       }
-    } else {
-      const used=new Set();
-      const all=qs.every((q,j)=>{ for(let i=0;i<len;i++) if(!used.has(i)&&test(n,i,j)){ used.add(i); return true; } return false; });
-      if(all){ count=1; for(let i=0;i<len;i++) if(qs.some((q,j)=>test(n,i,j))) marked.add(i); }
+      if(count){ total+=count; hits.push({p,n,marked,filled,count}); }
     }
-    if(count){ total+=count; hits.push({n,marked,filled,count}); }
-  }
+  });
   return {hits,total,sets};
 }
 
@@ -163,22 +191,45 @@ function markUp(text,marked,filled){
 }
 
 function paint(){
-  for(const g of document.querySelectorAll('.seg')) for(const b of g.children) b.setAttribute('aria-pressed',b.dataset.v===state[g.dataset.k]);
+  for(const g of document.querySelectorAll('.seg')) for(const b of g.children){
+    const v=b.dataset.v, now=state[g.dataset.k];
+    b.setAttribute('aria-pressed',v===now||(now==='both'&&(v==='nt'||v==='lxx')));
+  }
   document.querySelector('[data-k=f]').hidden=state.t==='en';
   document.querySelector('[data-k=a]').hidden=real(parse(state.q)).length<2;
 }
 function save(){ history.replaceState(null,'',state.q?'#'+new URLSearchParams(state):location.pathname); }
 
 let last=null;
+// state.bk is '' (everything), '1' (one of the two Greek texts) or '1:16' (one book)
+const inChoice=h=>{ if(state.bk==='') return true; const [p,b]=state.bk.split(':'); return h.p===+p && (b===undefined||last.parts[h.p].v[h.n][0]===+b); };
+function chips(){
+  const {parts,hits}=last, multi=parts.length>1;
+  const texts=new Map(), books=new Map();
+  for(const h of hits){
+    const k=`${h.p}:${parts[h.p].v[h.n][0]}`;
+    texts.set(h.p,(texts.get(h.p)||0)+h.count); books.set(k,(books.get(k)||0)+h.count);
+  }
+  if(state.bk!==''&&!(multi&&texts.has(+state.bk)&&!state.bk.includes(':'))&&!books.has(state.bk)) state.bk='';
+  const open=multi?(state.bk===''?null:+state.bk.split(':')[0]):0;
+  const chip=(v,label,on)=>`<button type="button" data-b="${v}" aria-pressed="${on}">${esc(label)}</button>`;
+  const mine=[...books].filter(([k])=>+k.split(':')[0]===open);
+  let html='';
+  if(multi ? texts.size>1 : books.size>1) html+=chip('',multi?'Both':'All books',state.bk==='');
+  if(multi&&texts.size>1) html+=[...texts].map(([p,n])=>chip(p,`${PART_NAME[p]} ${n.toLocaleString()}`,open===p)).join('');
+  if(mine.length>1&&(!multi||open!==null)) html+=(multi&&texts.size>1?'<span style="flex-basis:100%"></span>':'')+
+    mine.map(([k,n])=>chip(k,`${bookName(parts[open],+k.split(':')[1])} ${n}`,state.bk===k)).join('');
+  $('books').innerHTML=html;
+}
 function list(){
-  const {d,hits}=last;
-  const picked=state.bk===''?hits:hits.filter(h=>d.v[h.n][0]===+state.bk);
-  const he=state.t==='he', lang={nt:'el',lxx:'el',he:'he',en:'en'}[state.t];
-  $('list').innerHTML=picked.slice(0,shown).map(h=>{ const v=d.v[h.n];
-    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p></li>`; }).join('');
+  chips();
+  const {parts,hits}=last;
+  const picked=hits.filter(inChoice);
+  const he=state.t==='he', lang={nt:'el',lxx:'el',both:'el',he:'he',en:'en'}[state.t];
+  $('list').innerHTML=picked.slice(0,shown).map(h=>{ const d=parts[h.p], v=d.v[h.n];
+    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))}${parts.length>1&&h.p===1?' LXX':''} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p></li>`; }).join('');
   $('more').hidden=picked.length<=shown;
   $('more').textContent=`Show more (${picked.length-Math.min(shown,picked.length)} verses left)`;
-  for(const b of $('books').children) b.setAttribute('aria-pressed',b.dataset.b===state.bk);
 }
 
 const times=(n,v)=>`${n.toLocaleString()} ${n===1?'time':'times'}, in ${v.toLocaleString()} ${v===1?'verse':'verses'}`;
@@ -190,46 +241,45 @@ async function run(){
   $('more').hidden=true;
   if(!real(qs).length){ $('count').textContent=qs.length?'Type at least one word along with the *.':''; return; }
   $('count').textContent='Loading the text…';
-  let d;
-  try{ d=await corpus(state.t); }
+  let parts;
+  try{ parts=await corpus(state.t); }
   catch(e){ if(mine===turn) $('count').textContent='The text could not be loaded. Check your connection and tap Search again.'; return; }
   if(mine!==turn) return;
   await new Promise(r=>setTimeout(r));
   const form=state.t==='en'?'exact':state.f;
-  const res=search(d,qs,form,state.a);
+  const res=search(parts,qs,form,state.a);
   if(mine!==turn) return;
-  last={d,hits:res.hits}; shown=PAGE;
+  last={parts,hits:res.hits}; shown=PAGE;
   $('count').textContent=res.total?(state.a==='verse'&&real(qs).length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):'Nothing found.';
   if(state.a==='verse'&&real(qs).length>1&&real(qs).length<qs.length){
     $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The * is ignored with Same verse.</span>');
   }
   if(res.sets){
     const typed=state.a==='verse'&&real(qs).length>1?real(qs):qs;
-    $('lemmas').textContent=res.sets.map((s,j)=>{
-      if(!s) return '*';
-      if(!s.size) return `No word “${typed[j].typed}” in this text.`;
-      const names=[...s].slice(0,6).map(i=>d.lem[i]+(d.gloss&&d.gloss[i]?` (${d.gloss[i]})`:''));
-      return names.join(', ')+(s.size>6?` and ${s.size-6} more`:'');
+    $('lemmas').textContent=typed.map((q,j)=>{
+      if(q.any) return '*';
+      const found=new Map();
+      parts.forEach((d,p)=>res.sets[p][j].forEach(i=>{
+        const k=d.lem[i].normalize('NFC'), g=d.gloss&&d.gloss[i];
+        if(!found.has(k)||g) found.set(k,d.lem[i]+(g?` (${g})`:''));
+      }));
+      if(!found.size) return `No word “${q.typed}” in this text.`;
+      return [...found.values()].slice(0,6).join(', ')+(found.size>6?` and ${found.size-6} more`:'');
     }).join(' + ');
   }
   if(state.t!=='en'){
-    const alt=search(d,qs,form==='any'?'exact':'any',state.a);
+    const alt=search(parts,qs,form==='any'?'exact':'any',state.a);
     if(alt.total!==res.total){
       const label=form==='any'?'Exactly as typed':'Any form of '+(real(qs).length>1?'these words':'this word');
       $('other').innerHTML=`${label}: ${alt.total.toLocaleString()} <button type="button" data-f="${form==='any'?'exact':'any'}">show</button>`;
     }
   }
-  const per=new Map();
-  for(const h of res.hits){ const b=d.v[h.n][0]; per.set(b,(per.get(b)||0)+h.count); }
-  if(state.bk!==''&&!per.has(+state.bk)) state.bk='';
-  if(per.size>1) $('books').innerHTML=`<button type="button" data-b="">All books</button>`+
-    [...per].map(([b,n])=>`<button type="button" data-b="${b}">${esc(bookName(d,b))} ${n}</button>`).join('');
   list(); save();
 }
 
 // Greek, Hebrew or English letters decide which text is searched
 function fitText(){
-  if(/\p{Script=Greek}/u.test(state.q)){ if(state.t!=='nt'&&state.t!=='lxx') state.t='nt'; }
+  if(/\p{Script=Greek}/u.test(state.q)){ if(!['nt','lxx','both'].includes(state.t)) state.t='nt'; }
   else if(/\p{Script=Hebrew}/u.test(state.q)) state.t='he';
   else if(/\p{Script=Latin}/u.test(state.q)) state.t='en';
 }
@@ -238,7 +288,7 @@ $('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.t
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||b.closest('form')) return;
   const seg=b.closest('.seg');
-  if(seg){ state[seg.dataset.k]=b.dataset.v; state.bk=''; state.q=$('q').value.trim(); run(); }
+  if(seg){ const k=seg.dataset.k; state[k]=k==='t'?tapText(state.t,b.dataset.v):b.dataset.v; state.bk=''; state.q=$('q').value.trim(); run(); }
   else if(b.dataset.q){ Object.assign(state,{q:b.dataset.q,t:b.dataset.t,f:b.dataset.f||'exact',a:'side',bk:''}); $('q').value=state.q; run(); }
   else if(b.dataset.f){ state.f=b.dataset.f; state.bk=''; run(); }
   else if(b.dataset.b!==undefined){ state.bk=b.dataset.b; shown=PAGE; list(); save(); }
@@ -247,7 +297,7 @@ document.addEventListener('click',e=>{
 function fromHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   for(const k in state) if(p.get(k)!==null) state[k]=p.get(k);
-  if(!['nt','lxx','he','en'].includes(state.t)) state.t='nt';
+  if(!PARTS[state.t]) state.t='nt';
   $('q').value=state.q; run();
 }
 fromHash();
