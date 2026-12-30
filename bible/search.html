@@ -422,7 +422,7 @@ const SHORT=Object.fromEntries('Genesis:Gen|Exodus:Ex|Leviticus:Lev|Numbers:Num|
 function references(){
   const {parts,hits}=last;
   return hits.filter(inChoice).map(h=>{ const d=parts[h.p], v=d.v[h.n], name=bookName(d,v[0]);
-    return `${SHORT[name]||name} ${v[1]}:${v[2]}`+(parts.length>1&&h.p===1?' LXX':''); });
+    return `${SHORT[name]||name} ${v[1]}:${v[2]}`+(PARTS[state.t][h.p]==='lxx'?' LXX':''); });
 }
 async function copyRefs(){
   const list=references();
