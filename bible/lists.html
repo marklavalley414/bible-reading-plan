@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lists</title>
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400;1,700&display=swap">
+<style>
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKbf7PsrsPURb4.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKUf7PsrsPURb4.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbCjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbNjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT7LmqeHWdb-MCw.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT73mqeHWdb-MCw.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ee,#17140f);--ink:light-dark(#24201a,#ece4d3);--mut:light-dark(#746a5c,#a29782);
+  --acc:light-dark(#8a2b22,#e29080);--line:light-dark(#e3d9c6,#383126);
+  --fill:light-dark(#8a2b22,#9d4337);--on-fill:light-dark(#fbf7ee,#f8f1e2);
+  --serif:'Gentium Book Plus','Greek Text',Cardo,"Iowan Old Style",Palatino,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 var(--serif)}
+a{color:var(--acc);text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:44em;margin:0 auto;padding:0 16px calc(60px + env(safe-area-inset-bottom))}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 16px 6px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:italic 400 19px var(--serif);text-align:center}
+header a{padding:8px 0;justify-self:start}
+[hidden]{display:none!important}
+.note{margin:6px 0;color:var(--mut);font-size:15px;font-style:italic}
+.note button{min-height:36px;padding:0 4px;color:var(--acc);font-style:italic;text-decoration:underline}
+.wide{display:block;width:100%;margin:14px 0;border:1px dashed var(--acc);border-radius:6px;color:var(--acc)}
+#all{list-style:none;margin:8px 0;padding:0}
+#all li{border-bottom:1px solid var(--line)}
+#all a{display:flex;justify-content:space-between;gap:10px;padding:12px 0;font-size:20px;color:var(--ink)}
+#all small{color:var(--mut);font-size:14px;white-space:nowrap}
+.bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar button{min-width:48px;padding:0 14px;border:1px solid var(--line);border-radius:6px;color:var(--acc)}
+.bar .main{margin-left:auto;background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.bar button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+h2{margin:14px 0 6px;font:700 22px var(--serif)}
+.line{margin:0;padding:3px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.line.entry{padding-left:1.4em;text-indent:-1.4em}
+.line.blank{height:.8em}
+.ref{display:inline;min-height:0;padding:0;border:0;color:var(--acc);text-decoration:underline;text-underline-offset:3px;font:inherit;text-indent:0;text-align:inherit}
+#editor{min-height:55vh;margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;outline:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:19px}
+#editor:focus{border-color:var(--acc)}
+#editor div,#editor p{margin:0;padding:3px 0}
+.tools{display:flex;justify-content:space-between;margin-top:28px;border-top:1px solid var(--line);padding-top:8px}
+.tools button{color:var(--acc);font-size:15px}
+#pop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}
+#card{width:100%;max-width:34em;max-height:80vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#card header{display:flex;justify-content:space-between;gap:8px;padding:4px 14px}
+#card h3{margin:0;align-self:center;font:700 19px var(--serif)}
+#card header button{color:var(--acc)}
+#text{overflow:auto;padding:4px 14px 10px;font-size:19px}
+#text p{margin:6px 0}
+#text sup{color:var(--acc);font-size:12px;margin-right:4px}
+#card footer{padding:6px 14px 10px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><a href="../" id="back">‹ Plan</a><h1>Lists</h1><span></span></header>
+<main>
+<section id="home">
+  <ul id="all"></ul>
+  <p class="note" id="none" hidden>No lists yet.</p>
+  <button type="button" class="wide" data-act="new">+ New list</button>
+  <p class="note">Each line is one entry. In Edit you can paste entries in, with bold and italics. When you tap Done, the entries that begin with a reference are put in Bible order (Genesis to Revelation). A line without a reference is a heading: it stays put, and the entries under it are ordered beneath it. To keep a second line with an entry, press Shift and Return. Tap any reference to read it in the Berean Literal.</p>
+</section>
+<section id="one" hidden>
+  <div class="bar">
+    <button type="button" data-cmd="bold" aria-label="Bold" aria-pressed="false" hidden><b>B</b></button>
+    <button type="button" data-cmd="italic" aria-label="Italic" aria-pressed="false" hidden><i>I</i></button>
+    <button type="button" class="main" id="mode" data-act="edit">Edit</button>
+  </div>
+  <h2 id="name"></h2>
+  <p class="note" id="said" hidden></p>
+  <div id="view"></div>
+  <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="The entries in this list" spellcheck="false" hidden></div>
+  <div class="tools"><button type="button" data-act="rename">Rename list</button><button type="button" data-act="delete">Delete list</button></div>
+</section>
+<p class="note" id="status"></p>
+</main>
+<div id="pop" hidden>
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
+    <header><h3 id="title"></h3><button type="button" data-act="close">Close</button></header>
+    <div id="text"></div>
+    <footer>Berean Literal Bible · <a id="chapter" href="./">Open the chapter ›</a></footer>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+// ---- references: the books in Bible order, each with the short forms people use
+const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse`
+  .split('|').map(x=>x.split('='));
+const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
+const alias=new Map(), full=new Set();
+BOOKS.forEach(([name,short],i)=>{ full.add(squash(name)); for(const a of [name,...short.split(' ')]) alias.set(squash(a),i); });
+['psalm','songofsolomon'].forEach(a=>full.add(a));
+const ONE_CHAPTER=new Set([30,56,62,63,64]);
+// short forms that are also ordinary words: in the middle of a sentence they need a verse number
+const WORDS=new Set('is am ac ex ob mar act sos na pr ru'.split(' '));
+const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|\p{L}+))\.?\s?(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(?:\s?[-–—]\s?(\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3'};
+function read(m){
+  const name=squash(m[1].replace(/^(III|II|I|First|Second|Third)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
+  const book=alias.get(name); if(book===undefined) return null;
+  let [ch,v,c2,v2]=[m[2],m[3],m[4],m[5]].map(x=>x?+x:0);
+  if(ONE_CHAPTER.has(book)&&!v){ v=ch; ch=1; if(c2&&!v2){ v2=c2; c2=1; } }
+  else if(v&&c2&&!v2){ v2=c2; c2=ch; }
+  return {book,ch,v,c2:c2||ch,v2:v2||(c2&&c2!==ch?0:v),name};
+}
+// every reference in a piece of running text
+function refsIn(text){
+  const found=[]; REF.lastIndex=0; let m;
+  while((m=REF.exec(text))){
+    const r=read(m);
+    const sure=r&&(m.index===0||(m[1][0]!==m[1][0].toLowerCase()&&(m[3]||full.has(r.name)||!WORDS.has(r.name))));
+    if(sure) found.push({...r,at:m.index,len:m[0].length});
+    else REF.lastIndex=m.index+1;
+  }
+  return found;
+}
+// the reference an entry begins with, after any bullet or number
+function leading(text){
+  const t=text.replace(/^[\s•·◦▪*\-–—\[("“]+/,'');
+  for(const s of [t,t.replace(/^\d{1,3}[.)]\s+/,'')]){ const r=refsIn(s)[0]; if(r&&r.at===0) return r; }
+  return null;
+}
+
+// ---- lines. A line is kept as text with only <b>, <i> and <br> in it.
+const BLOCK=/^(P|DIV|LI|UL|OL|H[1-6]|TR|TABLE|THEAD|TBODY|BLOCKQUOTE|PRE|SECTION|ARTICLE|HR|DL|DT|DD)$/;
+function toLines(root){
+  const lines=[]; let runs=[];
+  const flush=()=>{
+    while(runs.length&&runs[runs.length-1].br) runs.pop();
+    let html='', b=false, i=false;
+    for(const r of runs){
+      const nb=!r.br&&r.b, ni=!r.br&&r.i;
+      if(b!==nb||i!==ni){ if(i) html+='</i>'; if(b) html+='</b>'; if(nb) html+='<b>'; if(ni) html+='<i>'; b=nb; i=ni; }
+      html+=r.br?'<br>':esc(r.text);
+    }
+    if(i) html+='</i>'; if(b) html+='</b>';
+    lines.push(/^(<\/?[bi]>|\s|\u00a0)*$/.test(html)?'':html.replace(/\s+$/,'')); runs=[];
+  };
+  const walk=(node,b,i,pre)=>{
+    if(node.nodeType===3){
+      let text=pre?node.nodeValue:node.nodeValue.replace(/[\n\r\t ]+/g,' ');
+      if(!runs.length) text=text.replace(/^[\n\r ]+/,'');
+      if(text) runs.push({text,b,i});
+      return;
+    }
+    if(node.nodeType!==1||/^(SCRIPT|STYLE|META|LINK|TITLE|HEAD|TEMPLATE)$/.test(node.tagName)) return;
+    const tag=node.tagName;
+    if(tag==='BR'){ runs.push({br:true}); return; }
+    const w=node.style.fontWeight, s=node.style.fontStyle;
+    b=w?(w==='bold'||w==='bolder'||+w>=600):b||/^(B|STRONG|H[1-6])$/.test(tag);
+    i=s?s==='italic':i||tag==='I'||tag==='EM';
+    pre=pre||tag==='PRE'||/^pre/.test(node.style.whiteSpace);
+    if(!BLOCK.test(tag)){ node.childNodes.forEach(n=>walk(n,b,i,pre)); return; }
+    if(runs.length) flush();
+    const before=lines.length;
+    node.childNodes.forEach(n=>walk(n,b,i,pre));
+    if(runs.length||lines.length===before) flush();
+  };
+  root.childNodes.forEach(n=>walk(n,false,false,false));
+  if(runs.length) flush();
+  return lines;
+}
+const parsed=html=>new DOMParser().parseFromString(html,'text/html').body;
+// whatever comes from storage or another device is cleaned again before it is shown
+const clean=lines=>(Array.isArray(lines)?lines:[]).map(l=>toLines(parsed(`<div>${l}</div>`))[0]||'');
+const textOf=html=>parsed(html.replace(/<br>/g,'\n')).textContent;
+
+// entries go in Bible order; headings and blank lines stay where they are
+function ordered(lines){
+  const out=lines.slice(); let slots=[];
+  const settle=()=>{
+    const sorted=slots.map(n=>({line:lines[n],r:leading(textOf(lines[n]))}))
+      .sort((x,y)=>x.r.book-y.r.book||x.r.ch-y.r.ch||x.r.v-y.r.v||x.r.c2-y.r.c2||x.r.v2-y.r.v2);
+    slots.forEach((n,k)=>out[n]=sorted[k].line); slots=[];
+  };
+  lines.forEach((l,n)=>{ if(!l) return; if(leading(textOf(l))) slots.push(n); else settle(); });
+  settle();
+  return out;
+}
+
+// ---- the lists, kept on this device as {id:{name, lines, t, sent, gone}}
+const store=()=>{ try{ return JSON.parse(localStorage.getItem('lists'))||{}; }catch(e){ return {}; } };
+function keep(all){
+  try{ localStorage.setItem('lists',JSON.stringify(all)); return true; }
+  catch(e){ $('status').textContent='There is no room left on this device to save that.'; return false; }
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const entries=x=>x.lines.filter(l=>l&&leading(textOf(l))).length;
+let openId='', editing=false, before=null;
+
+function change(id,with_){
+  const all=store(); all[id]={...all[id],...with_,t:Date.now()};
+  if(keep(all)) queueSync();
+}
+
+// ---- showing
+function drawHome(){
+  const all=Object.entries(store()).filter(([,x])=>!x.gone).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  $('all').innerHTML=all.map(([id,x])=>{ const n=entries(x); return `<li><a href="#${id}"><span>${esc(x.name)}</span><small>${n} ${n===1?'entry':'entries'}</small></a></li>`; }).join('');
+  $('none').hidden=all.length>0;
+}
+function drawView(){
+  const x=store()[openId];
+  $('name').textContent=x.name;
+  const box=$('view'); box.textContent='';
+  const lines=clean(x.lines);
+  if(!lines.some(Boolean)) box.innerHTML='<p class="note">This list is empty. Tap Edit to type or paste entries.</p>';
+  else for(const html of lines){
+    const p=document.createElement('p'); p.dir='auto';
+    p.className='line'+(!html?' blank':leading(textOf(html))?' entry':'');
+    p.innerHTML=html;
+    const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT), nodes=[];
+    while(walker.nextNode()) nodes.push(walker.currentNode);
+    for(const node of nodes){
+      for(const r of refsIn(node.nodeValue).reverse()){
+        const mid=node.splitText(r.at); mid.splitText(r.len);
+        const b=document.createElement('button'); b.type='button'; b.className='ref';
+        Object.assign(b.dataset,{book:r.book,ch:r.ch,v:r.v,c2:r.c2,v2:r.v2});
+        b.textContent=mid.nodeValue; mid.replaceWith(b);
+      }
+    }
+    box.append(p);
+  }
+}
+function show(){
+  if(editing) finish();
+  const id=location.hash.slice(1), x=store()[id];
+  openId=x&&!x.gone?id:'';
+  $('home').hidden=!!openId; $('one').hidden=!openId; $('said').hidden=true;
+  $('back').textContent=openId?'‹ Lists':'‹ Plan'; $('back').setAttribute('href',openId?'#':'../');
+  if(openId) drawView(); else drawHome();
+  scrollTo(0,0);
+}
+
+// ---- editing
+function mode(on){
+  editing=on;
+  $('editor').hidden=!on; $('view').hidden=on;
+  document.querySelectorAll('[data-cmd]').forEach(b=>b.hidden=!on);
+  $('mode').textContent=on?'Done':'Edit'; $('mode').dataset.act=on?'done':'edit';
+}
+function edit(){
+  const x=store()[openId];
+  const lines=clean(x.lines);
+  $('editor').innerHTML=(lines.length?lines:['']).map(l=>`<div dir="auto">${l||'<br>'}</div>`).join('');
+  before=null; $('said').hidden=true; mode(true);
+  $('editor').focus({preventScroll:true});
+}
+function typed(){
+  const lines=toLines($('editor'));
+  while(lines.length&&!lines[lines.length-1]) lines.pop();
+  return lines;
+}
+// saved as you type, in the order you type
+function saveTyping(){
+  if(!editing||!openId) return;
+  const lines=typed();
+  if(JSON.stringify(lines)!==JSON.stringify(store()[openId].lines)) change(openId,{lines});
+}
+let typing=0;
+function finish(){
+  clearTimeout(typing);
+  if(!openId){ mode(false); return; }
+  const lines=typed(), sorted=ordered(lines), moved=sorted.some((l,n)=>l!==lines[n]);
+  if(JSON.stringify(sorted)!==JSON.stringify(store()[openId].lines)) change(openId,{lines:sorted});
+  before=moved?lines:null;
+  mode(false); drawView();
+  $('said').hidden=!moved;
+  if(moved) $('said').innerHTML='Put in Bible order. <button type="button" data-act="undo">Undo</button>';
+  sync();
+}
+
+document.addEventListener('paste',e=>{
+  if(e.target.closest===undefined||!$('editor').contains(e.target)) return;
+  e.preventDefault();
+  const html=e.clipboardData.getData('text/html'), text=e.clipboardData.getData('text/plain');
+  const lines=html?toLines(parsed(html)):text.replace(/\r\n?/g,'\n').split('\n').map(esc);
+  while(lines.length&&!lines[0]) lines.shift();
+  while(lines.length&&!lines[lines.length-1]) lines.pop();
+  if(!lines.length) return;
+  document.execCommand('insertHTML',false,lines.length===1?lines[0]:lines.map(l=>`<div dir="auto">${l||'<br>'}</div>`).join(''));
+});
+// dropped text would bring its own fonts with it
+$('editor').addEventListener('drop',e=>e.preventDefault());
+$('editor').addEventListener('input',()=>{ clearTimeout(typing); typing=setTimeout(saveTyping,800); });
+document.addEventListener('selectionchange',()=>{
+  if(editing) document.querySelectorAll('[data-cmd]').forEach(b=>b.setAttribute('aria-pressed',document.queryCommandState(b.dataset.cmd)));
+});
+// the B and I buttons must not take the selection away
+document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('pointerdown',e=>e.preventDefault()));
+document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('mousedown',e=>e.preventDefault()));
+
+// ---- the pop-up
+const texts={};
+const bookText=i=>texts[i]||(texts[i]=fetch(`data/e${i}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+  .catch(e=>{ delete texts[i]; throw e; }));
+let asked=0, opener=null;
+async function popUp(b){
+  const {book,ch,v,c2,v2}=Object.fromEntries(Object.entries(b.dataset).map(([k,x])=>[k,+x]));
+  const mine=++asked, one=ONE_CHAPTER.has(book);
+  let name=BOOKS[book][0]; if(name==='Psalms') name='Psalm';
+  const from=one?`${v||''}`:`${ch}${v?':'+v:''}`;
+  const to=c2!==ch?`–${c2}${v2?':'+v2:''}`:v2&&v2!==v?`–${v2}`:'';
+  $('title').textContent=`${name} ${from}${to}`.trim();
+  $('text').innerHTML='<p class="note">Loading…</p>';
+  $('chapter').href=`./#e${book}-${ch}`;
+  opener=b; $('pop').hidden=false; document.body.style.overflow='hidden';
+  $('card').querySelector('button').focus();
+  let data;
+  try{ data=await bookText(book); }
+  catch(e){ if(mine===asked) $('text').innerHTML='<p class="note">The text could not be loaded. Check your connection and try again.</p>'; return; }
+  if(mine!==asked) return;
+  let html='';
+  for(let c=ch;c<=Math.min(c2,ch+4);c++){
+    for(const [n,line] of data.ch[c]||[]){
+      if(c===ch&&v&&n<v) continue;
+      if(c===c2&&v2&&n>v2) continue;
+      html+=`<p><sup>${c2!==ch?c+':':''}${n}</sup>${esc(parsed(line).textContent)}</p>`;
+    }
+  }
+  if(c2>ch+4) html+='<p class="note">Open the chapter to read further.</p>';
+  $('text').innerHTML=html||'<p class="note">There is no such chapter or verse. Check the reference.</p>';
+  $('text').scrollTop=0;
+}
+function close(){
+  asked++; $('pop').hidden=true; document.body.style.overflow='';
+  if(opener) opener.focus({preventScroll:true});
+}
+
+document.addEventListener('click',e=>{
+  if(e.target===$('pop')) return close();
+  const b=e.target.closest('button'); if(!b) return;
+  const act=b.dataset.act;
+  if(b.classList.contains('ref')) popUp(b);
+  else if(b.dataset.cmd){ document.execCommand(b.dataset.cmd); b.setAttribute('aria-pressed',document.queryCommandState(b.dataset.cmd)); saveTyping(); }
+  else if(act==='close') close();
+  else if(act==='new'){
+    const name=(prompt('A name for the new list:')||'').trim(); if(!name) return;
+    const id=newId(); change(id,{name,lines:[]});
+    location.hash=id; show(); edit();
+  }
+  else if(act==='edit') edit();
+  else if(act==='done') finish();
+  else if(act==='undo'&&before){ change(openId,{lines:before}); before=null; $('said').hidden=true; drawView(); }
+  else if(act==='rename'){
+    const name=(prompt('A new name for this list:',store()[openId].name)||'').trim(); if(!name) return;
+    change(openId,{name}); $('name').textContent=name;
+  }
+  else if(act==='delete'){
+    if(!confirm(`Delete the list “${store()[openId].name}”?`)) return;
+    clearTimeout(typing); mode(false); change(openId,{gone:true,lines:[]}); location.hash='';
+  }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('pop').hidden) close(); });
+addEventListener('hashchange',()=>{ if(location.hash.slice(1)!==openId) show(); });
+
+// ---- sync, with the same server and passphrase as the reading plan
+const SYNC_URL='https://bible-progress-sync.marklavalley.workers.dev/';
+let syncTimer=0, syncing=false;
+function queueSync(){ clearTimeout(syncTimer); syncTimer=setTimeout(sync,1500); }
+const same=(a,b)=>!!a.gone===!!b.gone&&a.name===b.name&&JSON.stringify(a.lines)===JSON.stringify(b.lines);
+function theirs(entry){
+  if(!entry.v) return {gone:true,name:'',lines:[]};
+  try{ const x=JSON.parse(entry.v); return {name:String(x.name),lines:clean(x.lines)}; }catch(e){ return null; }
+}
+async function sync(){
+  const pass=localStorage.getItem('sync_passphrase')||'';
+  if(!pass){ $('status').textContent='Sync is off on this device, so these lists are saved here only.'; return; }
+  if(syncing||editing){ queueSync(); return; }
+  syncing=true;
+  const headers={'Content-Type':'application/json','X-Auth-Key':pass};
+  try{
+    const res=await fetch(SYNC_URL,{cache:'no-store',headers});
+    if(res.status===401){ $('status').textContent='The sync passphrase was not accepted.'; return; }
+    if(!res.ok) throw new Error(res.status);
+    const server=(await res.json()).notes||{};
+    if(editing){ queueSync(); return; }
+    const all=store(), copies={};
+    for(const [key,entry] of Object.entries(server)){
+      if(!key.startsWith('ls_')) continue;
+      const id=key.slice(3), mine=all[id];
+      if(mine&&entry.t===mine.sent) continue;          // nothing new from elsewhere
+      const other=theirs(entry); if(!other) continue;
+      // changed both here and elsewhere since the last sync: keep what was here as a second list
+      if(mine&&mine.t!==mine.sent&&!mine.gone&&!same(mine,other)) copies[newId()]={name:`${mine.name} (other copy)`,lines:mine.lines,t:Date.now()};
+      all[id]={...other,t:entry.t,sent:entry.t};
+    }
+    Object.assign(all,copies);
+    if(!keep(all)) return;
+    const notes={};
+    for(const [id,x] of Object.entries(all)) if(x.t!==x.sent) notes['ls_'+id]={v:x.gone?'':JSON.stringify({name:x.name,lines:x.lines}),t:x.t};
+    if(Object.keys(notes).length){
+      const put=await fetch(SYNC_URL,{method:'POST',cache:'no-store',headers,body:JSON.stringify({checks:{},notes})});
+      if(!put.ok) throw new Error(put.status);
+      const now=store();
+      for(const [key,entry] of Object.entries(notes)){ const x=now[key.slice(3)]; if(x&&x.t===entry.t) x.sent=entry.t; }
+      keep(now);
+    }
+    $('status').textContent='Synced';
+    if(!editing){ if(openId&&store()[openId]&&!store()[openId].gone){ if(!before) drawView(); } else if(!openId) drawHome(); else location.hash=''; }
+  }catch(e){ $('status').textContent='Offline, will sync later'; }
+  finally{ syncing=false; }
+}
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveTyping(); else sync(); });
+addEventListener('pagehide',saveTyping);
+
+show(); sync();
+</script>
+</body>
+</html>

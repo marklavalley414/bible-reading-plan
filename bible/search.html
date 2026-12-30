@@ -116,13 +116,13 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek New Testament, Grammar finds words by part of speech, tense, case and so on: every word of that kind, or one word you type; Add another word looks for up to four together. Copy references puts the list of verses found on your clipboard.</p>
+  <p class="note">Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek and Hebrew texts, Grammar finds words by part of speech, tense or stem, case and so on: every word of that kind, or one word you type; Add another word looks for up to four together. Changing between Greek and Hebrew clears the grammar choices. Copy references puts the list of verses found on your clipboard.</p>
 </div>
-<footer>Dictionary forms: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
+<footer>Dictionary forms and grammar: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0).</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',gsel:'',gsel2:'',gsel3:'',gsel4:'',w1:'',w2:'',w3:'',w4:'',nw:'',grel:'side',gon:'',bk:''};
+const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',gf:'',gsel:'',gsel2:'',gsel3:'',gsel4:'',w1:'',w2:'',w3:'',w4:'',nw:'',grel:'side',gon:'',bk:''};
 const corpora={};
 const SPLIT=/([\s\u05be\u2014]+)/, LETTER=/\p{L}/u, PAGE=100;
 let shown=PAGE, turn=0;
@@ -144,7 +144,7 @@ const ticked=t=>allChosen(t).filter(n=>n>=BOUNDS[t][0]&&n<=BOUNDS[t][1]);
 const chosen=t=>state.lim?ticked(t):[];
 const anyTicked=()=>PARTS[state.t].some(t=>ticked(t).length);
 const anyChosen=()=>PARTS[state.t].some(t=>chosen(t).length);
-// ---- grammar (Greek New Testament). A word's tag is part of speech (2 letters) then
+// ---- grammar. The Greek New Testament and the Septuagint share these choices. A word's tag is part of speech (2 letters) then
 // person, tense, voice, mood, case, number, gender, degree, as MorphGNT writes them.
 const POS=[['V-','Verb'],['N-','Noun'],['A-','Adjective'],['RA','Article'],['R','Pronoun'],['P-','Preposition'],['C-','Conjunction'],['D-','Adverb'],['X-','Particle'],['I-','Interjection']];
 const ROWS={
@@ -165,6 +165,45 @@ function rowsFor(pos,moods){
   }
   return {'N-':['c','n','g'],'A-':['c','n','g','d'],'RA':['c','n','g'],'R':['k','c','n','g'],'D-':['d']}[pos]||[];
 }
+// Hebrew. A tag is what is attached to the word, then each of its parts as eight letters:
+// part of speech, stem, form, person, gender, number, state, kind of pronoun
+const HPOS=[['V','Verb'],['N','Noun'],['M','Name'],['A','Adjective'],['U','Number'],['R','Pronoun'],['P','Preposition'],['C','Conjunction'],['H','Article'],['D','Adverb'],['G','Negative'],['Q','Question word'],['O','Object marker'],['X','Particle'],['I','Interjection']];
+const HROWS={
+  s:['Stem',1,[['q','Qal'],['n','Niphal'],['p','Piel'],['u','Pual'],['h','Hiphil'],['o','Hophal'],['t','Hithpael'],['x','Other','other stem']]],
+  f:['Form',2,[['p','Perfect'],['i','Imperfect'],['w','Wayyiqtol'],['q','Weqatal'],['v','Imperative'],['j','Jussive'],['c','Cohortative'],['n','Infinitive construct'],['a','Infinitive absolute'],['r','Participle'],['s','Passive participle']]],
+  k:['Kind',7,[['p','Personal'],['d','Demonstrative'],['r','Relative'],['q','Interrogative'],['i','Indefinite']]],
+  p:['Person',3,[['1','1st'],['2','2nd'],['3','3rd']]],
+  g:['Gender',4,[['m','Masculine'],['f','Feminine'],['c','Common']]],
+  n:['Number',5,[['s','Singular'],['p','Plural'],['d','Dual']]],
+  st:['State',6,[['a','Absolute'],['c','Construct']]],
+  w:['Attached to the word',0,[['a','And','and'],['h','The article','the article'],['p','A preposition','a preposition'],['s','A suffix','a suffix'],['d','Directional hē','directional hē']]]};
+function hebrewRows(pos,forms){
+  if(pos==='V'){
+    const finite=!forms||/[piwqvjc]/.test(forms), part=/[rs]/.test(forms||'');
+    return ['s','f',...(finite?['p']:[]),...(finite||part?['g','n']:[]),...(part?['st']:[])];
+  }
+  return {N:['g','n','st'],A:['g','n','st'],U:['g','n','st'],R:['k','p','g','n']}[pos]||[];
+}
+const GREEK={pos:POS, rows:ROWS, always:[], order:['d','t','v','m','c','n','g','k'],
+  rowsFor:(pos,has)=>rowsFor(pos,has.m),
+  match:(tag,pos,has)=>(pos==='R'?tag[0]==='R'&&tag[1]!=='A':tag.startsWith(pos))&&Object.keys(has).every(k=>has[k].includes(tag[ROWS[k][1]]))};
+const HEBREW={pos:HPOS, rows:HROWS, always:['w'], order:['s','f','g','n','st','k'],
+  rowsFor:(pos,has)=>hebrewRows(pos,has.f),
+  match:(tag,pos,has)=>{
+    const [attached,...parts]=tag.split('|');
+    if(has.w&&![...has.w].every(x=>attached.includes(x))) return false;
+    const keys=Object.keys(has).filter(k=>k!=='w');
+    return !pos||parts.some(part=>part[0]===pos&&keys.every(k=>has[k].includes(part[HROWS[k][1]])));
+  }};
+const lang=()=>state.t==='he'?HEBREW:GREEK;
+// Greek and Hebrew choices do not carry over to one another
+function fitGrammar(){
+  if(state.t==='en') return;
+  const f=state.t==='he'?'he':'';
+  if(state.gf===f) return;
+  SEL.forEach((k,i)=>{ state[k]=''; state[WORD[i]]=''; });
+  Object.assign(state,{nw:'',grel:'side',gon:'',gf:f}); tab=0;
+}
 // state.gsel (and gsel2 to gsel4, for further words) is like "V-;t=A;m=DP": several letters in a row mean any of them
 const SEL=['gsel','gsel2','gsel3','gsel4'], WORD=['w1','w2','w3','w4'], MOST=SEL.length;
 // how many words the grammar search is looking for
@@ -174,36 +213,41 @@ const slots=()=>[...Array(count()).keys()];
 const RELS=[['side','Side by side'],['order','In order'],['verse','Any order']];
 function selected(i=0){
   const [pos,...rest]=state[SEL[i]].split(';');
-  return {pos:POS.some(x=>x[0]===pos)?pos:'', has:Object.fromEntries(rest.map(x=>x.split('=')))};
+  return {pos:lang().pos.some(x=>x[0]===pos)?pos:'', has:Object.fromEntries(rest.map(x=>x.split('=')))};
 }
-const keep=(pos,has)=>[pos,...rowsFor(pos,has.m).filter(k=>has[k]).map(k=>`${k}=${has[k]}`)].join(';');
+const keep=(pos,has)=>[pos,...[...lang().rowsFor(pos,has),...lang().always].filter(k=>has[k]).map(k=>`${k}=${has[k]}`)].join(';');
 function described(i=0){
-  const {pos,has}=selected(i); if(!pos) return '';
-  const say=k=>has[k]?ROWS[k][2].filter(x=>has[k].includes(x[0])).map(x=>x[1].toLowerCase()).join(' or '):'';
-  const text=[...['d','t','v','m','c','n','g','k'].map(say),POS.find(x=>x[0]===pos)[1].toLowerCase()].filter(Boolean).join(' ')+(has.p?`, ${say('p')} person`:'');
+  const {pos,has}=selected(i), L=lang(); if(!pos&&!has.w) return '';
+  const picked=k=>has[k]?L.rows[k][2].filter(x=>has[k].includes(x[0])):[];
+  const say=k=>picked(k).map(x=>x[2]||(k==='s'?x[1]:x[1].toLowerCase())).join(' or ');
+  const name=pos?L.pos.find(x=>x[0]===pos)[1].toLowerCase():'word';
+  let text=[...L.order.map(say),name].filter(Boolean).join(' ')+(has.p?`, ${say('p')} person`:'');
+  if(has.w) text+=`${has.p?',':''} with ${picked('w').map(x=>x[2]).join(' and ')}`;
   return text[0].toUpperCase()+text.slice(1);
 }
-// with more than one word, each needs a part of speech or a particular word
-const slotReady=i=>!!(selected(i).pos||state[WORD[i]].trim());
-const gramReady=()=>multi()?slots().every(slotReady):!!selected().pos;
+// with more than one word, each needs some grammar or a particular word
+const slotReady=i=>!!(described(i)||state[WORD[i]].trim());
+const gramReady=()=>multi()?slots().every(slotReady):!!described();
+// a stem keeps its capital when its name comes after another
+const lower=n=>/^(Qal|Niphal|Piel|Pual|Hiphil|Hophal|Hithpael)\b/.test(n)?n:n[0].toLowerCase()+n.slice(1);
 function summary(){
   if(!multi()) return described();
-  // a grammar name after the first reads better without its capital; a Greek word keeps its own
+  // a grammar name after the first reads better without its capital; a Greek or Hebrew word keeps its own
   const names=slots().map(i=>{ const d=described(i), w=state[WORD[i]].trim(), name=d&&w?`${d} (${w})`:d||w;
-    return i&&d?name[0].toLowerCase()+name.slice(1):name; });
+    return i&&d?lower(name):name; });
   return names.join(' + ')+({side:'',order:', in order',verse:', any order'}[state.grel]||'');
 }
 function matcher(i=0){
-  const {pos,has}=selected(i);
-  return tag=>(pos==='R'?tag[0]==='R'&&tag[1]!=='A':tag.startsWith(pos))&&Object.keys(has).every(k=>has[k].includes(tag[ROWS[k][1]]));
+  const {pos,has}=selected(i), {match}=lang();
+  return tag=>match(tag,pos,has);
 }
-const gramOn=()=>!!(state.gon&&state.t==='nt'&&gramReady());
+const gramOn=()=>!!(state.gon&&state.t!=='en'&&gramReady());
 // does word "at" of verse v fit this grammar and, if one was typed, this dictionary word?
 function slotTest(d,i,ids){
-  const fit=selected(i).pos?d.tags.map(matcher(i)):null;
+  const fit=described(i)?d.tags.map(matcher(i)):null;
   return (v,at)=>(!fit||(v[6][at]>=0&&fit[v[6][at]]))&&(!ids||ids.has(v[5][at]));
 }
-function grammarSearch(d,tests){
+function grammarSearch(d,tests,p){
   const only=new Set(chosen(d.name)), hits=[]; let total=0;
   d.v.forEach((v,n)=>{
     if(only.size&&!only.has(d.books[v[0]][0])) return;
@@ -226,7 +270,7 @@ function grammarSearch(d,tests){
         lists[k].some(i=>!used.has(i)&&(used.add(i),place(k+1,used,fixed)||!used.delete(i))));
       lists.forEach((l,k)=>l.forEach(i=>{ if(!marked.has(i)&&place(0,new Set([i]),k)){ count=1; marked.add(i); } }));
     }
-    if(count){ total+=count; hits.push({p:0,n,marked,filled:new Set(),count}); }
+    if(count){ total+=count; hits.push({p,n,marked,filled:new Set(),count}); }
   });
   return {hits,total};
 }
@@ -319,6 +363,7 @@ function markUp(text,marked,filled){
 }
 
 function paint(){
+  fitGrammar();
   for(const g of document.querySelectorAll('.seg')) for(const b of g.children){
     const v=b.dataset.v, now=state[g.dataset.k];
     b.setAttribute('aria-pressed',v===now||(now==='both'&&(v==='nt'||v==='lxx')));
@@ -329,9 +374,9 @@ function paint(){
   $('only').hidden=!$('picker').hidden||!anyTicked();
   $('only').setAttribute('aria-pressed',anyChosen());
   $('only').textContent=(anyChosen()?'✓ Searching only ':'Search only ')+what;
-  const nt=state.t==='nt';
-  $('gbtn').hidden=!nt; $('gbtn').textContent=`Grammar ${$('gram').hidden?'▾':'▴'}`;
-  $('gon').hidden=!nt||!$('gram').hidden||!gramReady();
+  const grammar=state.t!=='en';
+  $('gbtn').hidden=!grammar; $('gbtn').textContent=`Grammar ${$('gram').hidden?'▾':'▴'}`;
+  $('gon').hidden=!grammar||!$('gram').hidden||!gramReady();
   $('gon').setAttribute('aria-pressed',gramOn());
   $('gon').textContent=(gramOn()?'✓ ':'Search for: ')+(gramReady()?summary():'');
   document.querySelector('[data-k=f]').hidden=state.t==='en'||gramOn();
@@ -467,46 +512,50 @@ async function runGrammar(mine,qs){
   const many=multi();
   if(!many&&qs.length>1){ $('count').textContent='Grammar search takes one word, or none. For more words, tap Grammar, then Add another word.'; return; }
   $('count').textContent='Loading the text…';
-  let d;
-  try{ d=await load('nt'); }
+  let parts;
+  try{ parts=await corpus(state.t); }
   catch(e){ if(mine===turn) $('count').textContent='The text could not be loaded. Check your connection and try again.'; return; }
   await new Promise(r=>setTimeout(r));
   if(mine!==turn) return;
   // a copy of the text saved before grammar was added has no tags
-  if(!d.tags){ delete corpora.nt; $('count').textContent='Grammar search needs the newest text. Connect to the internet and reload this page.'; return; }
-  const typed=many?slots().map(i=>parse(state[WORD[i]])):[qs], found=[], tests=[];
+  if(parts.some(d=>!d.tags)){ for(const t of PARTS[state.t]) delete corpora[t]; $('count').textContent='Grammar search needs the newest text. Connect to the internet and reload this page.'; return; }
+  const typed=many?slots().map(i=>parse(state[WORD[i]])):[qs], found=[], tests=parts.map(()=>[]);
   for(let i=0;i<typed.length;i++){
     const words=real(typed[i]);
     if(words.length>1){ $('count').textContent='Type one word in each box.'; return; }
-    const ids=words.length?lemmasFor(d,words[0]):null;
-    if(ids&&!ids.size){ $('count').textContent=`No word “${words[0].typed}” in this text.`; return; }
-    found.push(ids?[...ids].map(x=>d.lem[x]).slice(0,6).join(', '):'');
-    tests.push(slotTest(d,i,ids));
+    const sets=words.length?lemmaSets(parts,words):null;
+    if(sets&&!sets.some(x=>x[0].size)){ $('count').textContent=`No word “${words[0].typed}” in this text.`; return; }
+    found.push(sets?[...new Set(parts.flatMap((d,p)=>[...sets[p][0]].map(x=>d.lem[x].normalize('NFC'))))].slice(0,6).join(', '):'');
+    parts.forEach((d,p)=>tests[p].push(slotTest(d,i,sets&&sets[p][0])));
   }
-  const res=grammarSearch(d,tests);
-  last={parts:[d],hits:res.hits}; shown=PAGE;
+  const res={hits:[],total:0};
+  parts.forEach((d,p)=>{ const r=grammarSearch(d,tests[p],p); res.hits=res.hits.concat(r.hits); res.total+=r.total; });
+  last={parts,hits:res.hits}; shown=PAGE;
   const loose=many&&state.grel!=='side';
   $('count').textContent=!res.total?(anyChosen()?'Nothing found in the books chosen.':'Nothing found.'):
     loose?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length);
   $('lemmas').textContent=many?summary():described()+(found[0]?`: ${found[0]}`:'');
   if(many&&qs.length) $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The search box is not used with more than one word. Type them inside Grammar.</span>');
-  paint(); list(); save();
+  paint();
+  if(state.t==='both'&&anyChosen()) for(const t of PARTS.both) if(!chosen(t).length)
+    $('count').insertAdjacentHTML('beforeend',`<span class="note" style="display:block">All of the ${TEXT_NAME[t]} is searched, since no books are chosen there.</span>`);
+  list(); save();
 }
 
 // ---- the grammar chooser
 let tab=0;
 function drawGram(){
   if(tab>=count()) tab=0;
-  const {pos,has}=selected(tab);
+  const {pos,has}=selected(tab), L=lang();
   const go='<div class="gbar"><button type="button" data-act="gclear">Clear</button><button type="button" class="done" data-act="gsearch">Search this grammar</button></div>';
   const row=(title,chips)=>`<h2>${title}</h2><div class="chips">${chips}</div>`;
   const wide=(act,label)=>`<button type="button" class="wide" data-act="${act}">${label}</button>`;
   const several=multi()?row('How the words sit',RELS.map(([v,t])=>toggleChip(`data-grel="${v}"`,t,state.grel===v)).join(''))
     +'<div class="tabs">'+slots().map(i=>toggleChip(`data-gtab="${i}"`,`Word ${i+1}`,tab===i)).join('')+'</div>'
-    +`<p class="note" id="gsum"></p><input id="gword" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="A particular word (optional)" aria-label="A particular word for word ${tab+1}">`:'';
+    +`<p class="note" id="gsum"></p><input id="gword" dir="auto" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="A particular word (optional)" aria-label="A particular word for word ${tab+1}">`:'';
   $('gram').innerHTML=go+'<p class="note" id="gmsg"></p>'+(count()<MOST?wide('gadd','+ Add another word'):'')+several
-    +row('Part of speech',POS.map(([v,t])=>toggleChip(`data-gk="pos" data-gv="${v}"`,t,pos===v)).join(''))
-    +rowsFor(pos,has.m).map(k=>row(ROWS[k][0],ROWS[k][2].map(([v,t])=>toggleChip(`data-gk="${k}" data-gv="${v}"`,t,(has[k]||'').includes(v))).join(''))).join('')
+    +row('Part of speech',L.pos.map(([v,t])=>toggleChip(`data-gk="pos" data-gv="${v}"`,t,pos===v)).join(''))
+    +[...L.rowsFor(pos,has),...L.always].map(k=>row(L.rows[k][0],L.rows[k][2].map(([v,t])=>toggleChip(`data-gk="${k}" data-gv="${v}"`,t,(has[k]||'').includes(v))).join(''))).join('')
     +(multi()?wide('gremove',`Remove Word ${tab+1}`):'')+go;
   if(multi()){ $('gword').value=state[WORD[tab]]; sumLine(); }
 }
@@ -523,7 +572,7 @@ function chooseGram(b){
   let {pos,has}=selected(tab); const k=b.dataset.gk, v=b.dataset.gv;
   if(k==='pos'){ pos=pos===v?'':v; }
   else { const now=has[k]||''; has[k]=now.includes(v)?now.replace(v,''):now+v; }
-  state[SEL[tab]]=pos?keep(pos,has):''; if(!gramReady()) state.gon='';
+  state[SEL[tab]]=keep(pos,has); if(!gramReady()) state.gon='';
   drawGram(); paint(); save();
 }
 // the buttons of the chooser that are not grammar choices

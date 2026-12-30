@@ -304,10 +304,10 @@ button:hover,.btn-sec:hover{background:none}
 .u-actions>a.u-part{flex:1;text-decoration:none}
 /* upright: the four Bibles on a row of their own, above Today, My words and More */
 @media(orientation:portrait){
-  .u-actions{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
-  .u-actions>a.u-part{grid-column:span 3;order:-1;border-bottom:1px solid var(--line);font-size:16px}
+  .u-actions{display:grid;grid-template-columns:repeat(20,minmax(0,1fr))}
+  .u-actions>a.u-part{grid-column:span 5;order:-1;border-bottom:1px solid var(--line);font-size:16px}
   .u-actions>a.u-part[href$="#nt"],.u-actions>button{border-left:0}
-  .u-actions>button,.u-actions>.u-words,.u-actions>.u-more{grid-column:span 3}
+  .u-actions>button,.u-actions>.u-words,.u-actions>.u-more{grid-column:span 4}
 }
 .u-cont{display:block;min-height:36px;padding:7px 8px;text-align:center;font-style:italic;color:var(--acc);text-decoration:none;border-bottom:1px solid var(--line);margin-top:-9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .u-cont[hidden]{display:none}
@@ -727,6 +727,7 @@ function applyRemoteState(remote){
   }
   if(remote.notes){
     for(const day in remote.notes){
+      if(day.startsWith('ls_')) continue;
       const entry=remote.notes[day];
       if(entry.t > getNoteTs(day)){
         if(entry.v) localStorage.setItem(`n_${day}`, entry.v); else localStorage.removeItem(`n_${day}`);
@@ -763,24 +764,27 @@ const myWords=()=>{ try{ return JSON.parse(localStorage.getItem('vocab_words'))|
 const nothing=v=>!v||v==='{}';
 const many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?'':'s'}`;
 const bkDate=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const myLists=()=>{ try{ return JSON.parse(localStorage.getItem('lists'))||{}; }catch(e){ return {}; } };
 function everything(){
   const s=collectLocalState(), words=myWords();
+  for(const [id,x] of Object.entries(myLists())) if(!x.gone) s.notes['ls_'+id]={v:JSON.stringify({name:x.name,lines:x.lines}),t:x.t};
   for(const l in words) s.notes['vw_'+l]={v:JSON.stringify(words[l]),t:Date.now()};
   return s;
 }
 function whatIsMissing(copy){
   const checks=Object.entries(copy.checks||{}).map(([k,e])=>[k,e,k.match(/^(\d+)_(\d+)$/)])
     .filter(([,e,m])=>m&&e.v&&!getChecked(m[1],m[2])).map(([k])=>k);
-  const notes=[], times=[], words=[], mine=myWords(); let changed=0;
+  const notes=[], times=[], words=[], lists=[], mine=myWords(), have=myLists(); let changed=0;
   for(const [k,e] of Object.entries(copy.notes||{})){
     if(typeof e.v!=='string'||nothing(e.v)) continue;
     if(k.startsWith('vw_')){ if(!mine[k.slice(3)]) words.push([k.slice(3),e.v]); continue; }
+    if(k.startsWith('ls_')){ const id=k.slice(3); if(!have[id]||have[id].gone) lists.push([id,e.v]); continue; }
     if(!/^(rt_)?\d+$/.test(k)) continue;
     const now=getNote(k);
     if(nothing(now)) (k.startsWith('rt_')?times:notes).push([k,e.v]);
     else if(!k.startsWith('rt_')&&now!==e.v) changed++;
   }
-  return {checks,notes,times,words,changed};
+  return {checks,notes,times,words,lists,changed};
 }
 function bringBack(m){
   const ts=Date.now();
@@ -791,11 +795,16 @@ function bringBack(m){
     for(const [l,v] of m.words) try{ mine[l]=JSON.parse(v); localStorage.setItem(`n_vw_${l}`,v); localStorage.setItem(`nt_vw_${l}`,String(ts)); }catch(e){}
     localStorage.setItem('vocab_words',JSON.stringify(mine));
   }
+  if(m.lists.length){
+    const have=myLists();
+    for(const [id,v] of m.lists) try{ const x=JSON.parse(v); have[id]={name:x.name,lines:x.lines,t:ts,sent:have[id]?.sent}; }catch(e){}
+    localStorage.setItem('lists',JSON.stringify(have));
+  }
   queueSync(); refresh();
 }
 function offerRestore(copy,from){
   const m=whatIsMissing(copy);
-  const what=[[m.checks,'checkmark'],[m.notes,'note'],[m.times,'reading time'],[m.words,'learning word']]
+  const what=[[m.checks,'checkmark'],[m.notes,'note'],[m.times,'reading time'],[m.words,'learning word'],[m.lists,'list']]
     .filter(([list])=>list.length).map(([list,w])=>many(list.length,w)).join(', ');
   const kept=m.changed?` ${many(m.changed,'note')} you have changed since will be left as you have ${m.changed===1?'it':'them'} now.`:'';
   if(!what){ bkSay('Nothing to bring back: everything in that copy is already here.'+kept); return; }
@@ -1666,7 +1675,8 @@ document.addEventListener('visibilitychange',()=>{
   const parts=[['nt','NT','Greek New Testament'],['ot','OT','Hebrew Old Testament'],['lxx','LXX','Greek Septuagint'],['eng','English','English Bible']].map(([h,t,full])=>{
     const a=el('a','u-part',t); a.href='bible/#'+h; a.title=full; a.setAttribute('aria-label',full); return a; });
   const find=el('a','ch-link u-words u-find','Search'); find.href='bible/search.html';
-  const actions=el('nav','u-actions'); actions.append(today,...parts,words,find,more);
+  const own=el('a','ch-link u-words u-lists','Lists'); own.href='bible/lists.html';
+  const actions=el('nav','u-actions'); actions.append(today,...parts,words,find,own,more);
   const study=el('div','u-study','<b>Study</b>');
   [['prep','Word prep'],['hard','Chapter Difficulty'],['lex-nt','NT lexicon'],['lex-ot','OT lexicon'],['lex-lxx','LXX lexicon']].forEach(([h,t])=>{
     const a=el('a','',t); a.href='bible/#'+h; study.append(a); });
