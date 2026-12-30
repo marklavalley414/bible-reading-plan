@@ -104,24 +104,55 @@ BOOKS.forEach(([name,short],i)=>{ full.add(squash(name)); for(const a of [name,.
 const ONE_CHAPTER=new Set([30,56,62,63,64]);
 // short forms that are also ordinary words: in the middle of a sentence they need a verse number
 const WORDS=new Set('is am ac ex ob mar act sos na pr ru'.split(' '));
-const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|\p{L}+))\.?\s?(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(?:\s?[-–—]\s?(\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+// a reference with its book named: "1 Cor 13:4-7", "Gen 3", "Jer 4:23ff."
+const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|\p{L}+))\.?\s?(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+// more from the same book, straight after one: "; 22:11", ", 9"
+const MORE=/(\s*[;,]\s*|\s+(?:and|&)\s+)(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/uy;
 const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3'};
+function place(book,ch,v,ff,c2,v2){
+  if(ONE_CHAPTER.has(book)&&!v){ v=ch; ch=1; if(c2&&!v2){ v2=c2; c2=1; } }
+  else if(v&&c2&&!v2){ v2=c2; c2=ch; }
+  // "ff" means from here on, to the end of the chapter
+  return {book,ch,v,c2:c2||ch,v2:v2||(ff||(c2&&c2!==ch)?0:v),ff:ff?1:0};
+}
 function read(m){
   const name=squash(m[1].replace(/^(III|II|I|First|Second|Third)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
   const book=alias.get(name); if(book===undefined) return null;
-  let [ch,v,c2,v2]=[m[2],m[3],m[4],m[5]].map(x=>x?+x:0);
-  if(ONE_CHAPTER.has(book)&&!v){ v=ch; ch=1; if(c2&&!v2){ v2=c2; c2=1; } }
-  else if(v&&c2&&!v2){ v2=c2; c2=ch; }
-  return {book,ch,v,c2:c2||ch,v2:v2||(c2&&c2!==ch?0:v),name};
+  const [ch,v,c2,v2]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
+  return {...place(book,ch,v,m[4],c2,v2),name};
+}
+// the book named at exactly this spot, if any
+function namedAt(text,at){
+  REF.lastIndex=at; const m=REF.exec(text);
+  return m&&m.index===at&&read(m);
 }
 // every reference in a piece of running text
 function refsIn(text){
-  const found=[]; REF.lastIndex=0; let m;
-  while((m=REF.exec(text))){
+  const found=[]; let from=0, m;
+  for(;;){
+    REF.lastIndex=from; if(!(m=REF.exec(text))) break;
     const r=read(m);
-    const sure=r&&(m.index===0||(m[1][0]!==m[1][0].toLowerCase()&&(m[3]||full.has(r.name)||!WORDS.has(r.name))));
-    if(sure) found.push({...r,at:m.index,len:m[0].length});
-    else REF.lastIndex=m.index+1;
+    const capital=/^[^\p{L}]*\p{Lu}/u.test(m[1]);
+    const sure=r&&(m.index===0||(capital&&(m[3]||full.has(r.name)||!WORDS.has(r.name))));
+    if(!sure){ from=m.index+1; continue; }
+    found.push({...r,at:m.index,len:m[0].length});
+    let last=r, end=m.index+m[0].length;
+    for(;;){
+      MORE.lastIndex=end; const n=MORE.exec(text); if(!n) break;
+      const at=n.index+n[1].length, stop=n.index+n[0].length;
+      if(namedAt(text,at)) break;          // "; 1 Cor" starts another book
+      let [a,b,c2,v2]=[n[2],n[3],n[5],n[6]].map(x=>x?+x:0);
+      if(!b){
+        // a number alone: a verse after a comma, a chapter after a chapter; anything else is unsure
+        if(/and|&/.test(n[1])||!/^\s*(?:$|[;,.)\]?!:"”’\-–—(\[]|and\b|&)/.test(text.slice(stop))) break;
+        if(ONE_CHAPTER.has(last.book)){ b=a; a=1; }
+        else if(last.v){ if(n[1].includes(';')) break; b=a; a=last.c2; }
+      }
+      last=place(last.book,a,b,n[4],c2,v2);
+      found.push({...last,at,len:stop-at});
+      end=stop;
+    }
+    from=end;
   }
   return found;
 }
@@ -196,7 +227,7 @@ function keep(all){
   catch(e){ $('status').textContent='There is no room left on this device to save that.'; return false; }
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const entries=x=>x.lines.filter(l=>l&&leading(textOf(l))).length;
+const references=x=>x.lines.reduce((n,l)=>n+(l?refsIn(textOf(l)).length:0),0);
 let openId='', editing=false, before=null;
 
 function change(id,with_){
@@ -207,8 +238,26 @@ function change(id,with_){
 // ---- showing
 function drawHome(){
   const all=Object.entries(store()).filter(([,x])=>!x.gone).sort((a,b)=>a[1].name.localeCompare(b[1].name));
-  $('all').innerHTML=all.map(([id,x])=>{ const n=entries(x); return `<li><a href="#${id}"><span>${esc(x.name)}</span><small>${n} ${n===1?'entry':'entries'}</small></a></li>`; }).join('');
+  $('all').innerHTML=all.map(([id,x])=>{ const n=references(x); return `<li><a href="#${id}"><span>${esc(x.name)}</span><small>${n.toLocaleString()} ${n===1?'reference':'references'}</small></a></li>`; }).join('');
   $('none').hidden=all.length>0;
+}
+function linkUp(p){
+  const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT), nodes=[];
+  let all='';
+  while(walker.nextNode()){
+    const n=walker.currentNode;
+    if(n.nodeType===3){ nodes.push([n,all.length]); all+=n.nodeValue; }
+    else if(n.tagName==='BR') all+='\n';
+  }
+  const refs=refsIn(all).reverse();
+  for(const [node,start] of nodes) for(const r of refs){
+    const from=Math.max(r.at-start,0), to=Math.min(r.at+r.len-start,node.nodeValue.length);
+    if(from>=to) continue;
+    const mid=node.splitText(from); mid.splitText(to-from);
+    const b=document.createElement('button'); b.type='button'; b.className='ref';
+    Object.assign(b.dataset,{book:r.book,ch:r.ch,v:r.v,c2:r.c2,v2:r.v2,ff:r.ff});
+    b.textContent=mid.nodeValue; mid.replaceWith(b);
+  }
 }
 function drawView(){
   const x=store()[openId];
@@ -220,16 +269,7 @@ function drawView(){
     const p=document.createElement('p'); p.dir='auto';
     p.className='line'+(!html?' blank':leading(textOf(html))?' entry':'');
     p.innerHTML=html;
-    const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT), nodes=[];
-    while(walker.nextNode()) nodes.push(walker.currentNode);
-    for(const node of nodes){
-      for(const r of refsIn(node.nodeValue).reverse()){
-        const mid=node.splitText(r.at); mid.splitText(r.len);
-        const b=document.createElement('button'); b.type='button'; b.className='ref';
-        Object.assign(b.dataset,{book:r.book,ch:r.ch,v:r.v,c2:r.c2,v2:r.v2});
-        b.textContent=mid.nodeValue; mid.replaceWith(b);
-      }
-    }
+    linkUp(p);
     box.append(p);
   }
 }
@@ -307,11 +347,11 @@ const bookText=i=>texts[i]||(texts[i]=fetch(`data/e${i}.json`).then(r=>{ if(!r.o
   .catch(e=>{ delete texts[i]; throw e; }));
 let asked=0, opener=null;
 async function popUp(b){
-  const {book,ch,v,c2,v2}=Object.fromEntries(Object.entries(b.dataset).map(([k,x])=>[k,+x]));
+  const {book,ch,v,c2,v2,ff}=Object.fromEntries(Object.entries(b.dataset).map(([k,x])=>[k,+x]));
   const mine=++asked, one=ONE_CHAPTER.has(book);
   let name=BOOKS[book][0]; if(name==='Psalms') name='Psalm';
   const from=one?`${v||''}`:`${ch}${v?':'+v:''}`;
-  const to=c2!==ch?`–${c2}${v2?':'+v2:''}`:v2&&v2!==v?`–${v2}`:'';
+  const to=ff?'ff.':c2!==ch?`–${c2}${v2?':'+v2:''}`:v2&&v2!==v?`–${v2}`:'';
   $('title').textContent=`${name} ${from}${to}`.trim();
   $('text').innerHTML='<p class="note">Loading…</p>';
   $('chapter').href=`./#e${book}-${ch}`;
