@@ -24,6 +24,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 header nav{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:4px;padding:4px 12px}
 header nav>.navr:last-child{justify-content:flex-end}
+#lexback{display:flex;justify-content:center;padding:0 12px 6px}
+#lexback[hidden]{display:none}
+#lexback button{max-width:100%;min-height:36px;margin:0;padding:4px 20px;border:1px solid var(--acc);border-radius:6px;background:var(--acc);color:var(--bg);font:400 16px/1.2 Cardo,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+@media(max-height:500px){#lexback{padding-bottom:4px}#lexback button{min-height:30px}}
 #vers{display:flex;justify-content:center;padding:0 12px 6px}
 #vers[hidden]{display:none}
 #vers button{flex:0 1 150px;min-width:0;min-height:36px;margin:0;padding:4px 6px;border:1px solid var(--line);border-left-width:0;border-radius:0;background:none;color:var(--acc);font:400 16px/1.2 Cardo,serif;cursor:pointer}
@@ -238,7 +242,7 @@ h2.cn.en{font-size:24px}
 /* iPad held upright: keep the Hebrew margin beside the verse */
 @media(min-width:700px) and (max-width:900px){.vr.ot{grid-template-columns:minmax(0,1fr) 12rem;column-gap:18px}.vr.ot .mg{display:block;padding:6px 0 0}.vr.ot .mg .rf{display:block;margin-left:0}}
 /* Phones: keep room for the book and chapter. The lexicon stays reachable from Contents. */
-@media(max-width:500px){header .navr a.lexl,#where small{display:none}header nav{padding:4px 6px}header .navr a{padding:10px 6px}}
+@media(max-width:500px){#where small{display:none}header nav{padding:4px 6px}header .navr a{padding:10px 6px}#prev,#next{min-width:36px}}
 </style>
 <style>
 /* upright, the box is not there: the notes lie under the text as before */
@@ -379,7 +383,7 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 <div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a></div>
 <div id="where">Hebrew &amp; Greek Bible</div>
 <div class="navr"><button id="prev" aria-label="Previous chapter">‹</button><a href="#lex-ot" class="lexl" id="lexl">Lexicon</a><button id="next" aria-label="Next chapter">›</button></div>
-</nav><div id="vers" role="group" aria-label="Version" hidden></div></header>
+</nav><div id="vers" role="group" aria-label="Version" hidden></div><div id="lexback" hidden><button type="button"></button></div></header>
 <main id="view"><p style="text-align:center;color:var(--mut);margin-top:40vh" id="loading">Loading…</p></main>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Word study"><div id="card"></div></div>
 
@@ -1833,7 +1837,52 @@ async function otherVersion(to){
   location.hash=start&&t.top&&/^[ves]/.test(t.hash)?t.hash.replace(/^v/,'b').replace(/-\d+$/,''):t.hash;
 }
 $('vers').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&&!b.hasAttribute('aria-current')) otherVersion(b.dataset.ver); });
-addEventListener('hashchange',route);
+// From a chapter into a lexicon and back to the same verse
+let readAt=null, returning=null;
+const isLex=h=>/^(lex-|lt\d)/.test(h), isCard=h=>/^(rd|lx)\d/.test(h);
+const headerEnd=()=>document.querySelector('header').getBoundingClientRect().bottom;
+function readingPlace(){
+  const rows=[...view.querySelectorAll('.vr')], edge=headerEnd();
+  const row=rows.find(r=>r.getBoundingClientRect().bottom>edge+30);
+  return row?{hash:shown, name:document.title, k:rows.indexOf(row), off:row.getBoundingClientRect().top-edge, top:scrollY<60}:null;
+}
+function paintBack(){
+  const on=!!readAt&&isLex(location.hash.slice(1));
+  $('lexback').hidden=!on;
+  if(on) $('lexback').firstChild.textContent=`‹ Back to ${readAt.name}`;
+  document.documentElement.style.scrollPaddingTop=on?`${document.querySelector('header').offsetHeight+8}px`:'';
+}
+// the page fills in bit by bit, so set the place again until it settles or is touched
+function backToPlace(p){
+  let touched=false;
+  ['touchstart','wheel','mousedown','keydown'].forEach(n=>addEventListener(n,()=>touched=true,{once:true,passive:true}));
+  const put=()=>{
+    if(touched||location.hash.slice(1)!==p.hash) return;
+    if(p.top){ window.scrollTo(0,0); return; }
+    const row=view.querySelectorAll('.vr')[p.k];
+    if(row) window.scrollBy(0,row.getBoundingClientRect().top-headerEnd()-p.off);
+  };
+  put(); [80,300,800,1600].forEach(t=>setTimeout(put,t));
+}
+async function turnPage(){
+  const h=location.hash.slice(1), back=returning; returning=null;
+  if(isLex(h)){ if(view.querySelector('.vr')) readAt=readingPlace(); }
+  else if(!isCard(h)) readAt=null;
+  paintBack();
+  await route();
+  paintBack();
+  if(back) backToPlace(back);
+}
+$('lexback').addEventListener('click',()=>{ if(readAt){ returning=readAt; location.hash=readAt.hash; } });
+addEventListener('hashchange',turnPage);
+// in a lexicon, "Lexicon" goes back up to the letters
+$('lexl').addEventListener('click',e=>{
+  const h=location.hash.slice(1);
+  if(!isLex(h)) return;
+  e.preventDefault();
+  if(h.startsWith('lt')) history.replaceState(null,'',$('lexl').getAttribute('href'));
+  window.scrollTo(0,0);
+});
 // Open where reading stopped last time
 if(!location.hash&&load('bible-last')) history.replaceState(null,'','#'+load('bible-last'));
 route();
