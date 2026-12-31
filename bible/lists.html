@@ -49,6 +49,11 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
 #editor div,#editor p{margin:0;padding:3px 0}
 .tools{display:flex;justify-content:space-between;margin-top:28px;border-top:1px solid var(--line);padding-top:8px}
 .tools button{color:var(--acc);font-size:15px}
+.ask{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}
+.ask button{padding:0 14px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-size:15px}
+.ask .note,.ask .answer{flex-basis:100%}
+.ask textarea{display:block;width:100%;min-height:9em;margin:6px 0;padding:8px;font:inherit;font-size:16px;font-style:normal;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.ask .answer button{margin-right:8px}
 #shut{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;padding:0 20px;background:var(--fill);color:var(--on-fill);border-radius:22px;box-shadow:0 3px 12px rgba(0,0,0,.3)}
 #one{padding-bottom:64px}
 #pop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}
@@ -257,8 +262,18 @@ function change(id,with_){
 }
 
 // ---- showing
+// the lists that notes are filed into are there to be seen before anything is in them.
+// (t and sent are 0, so an empty one never competes with what another device has.)
+function seed(){
+  const all=store(); let added=false;
+  for(const [id,name] of [['questions','Questions'],['gkvocab','Greek Vocab'],['gkgrammar','Greek Grammar']])
+    if(!all[id]&&!Object.values(all).some(x=>!x.gone&&x.name.trim().toLowerCase()===name.toLowerCase())){ all[id]={name,lines:[],t:0,sent:0}; added=true; }
+  if(added) keep(all);
+}
 function drawHome(){
-  const all=Object.entries(store()).filter(([,x])=>!x.gone).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const kept=Object.entries(store()).filter(([,x])=>!x.gone);
+  // an empty made list steps aside for one of the same name that came from another device
+  const all=kept.filter(([,x])=>x.t||!kept.some(([,y])=>y.t&&y.name.toLowerCase()===x.name.toLowerCase())).sort((a,b)=>a[1].name.localeCompare(b[1].name));
   $('all').innerHTML=all.map(([id,x])=>{ const n=references(x); return `<li><a href="#${id}"><span>${esc(x.name)}</span><small>${n.toLocaleString()} ${n===1?'reference':'references'}</small></a></li>`; }).join('');
   $('none').hidden=all.length>0;
 }
@@ -292,6 +307,106 @@ function drawView(){
     p.innerHTML=html;
     linkUp(p);
     box.append(p);
+    if(/grammar/i.test(x.name)&&leading(textOf(html))) p.style.marginBottom='18px';
+    if(/grammar/i.test(x.name)&&leading(textOf(html))&&!html.includes(ANSWER)) box.append(askRow(html));
+  }
+  if(/grammar/i.test(x.name)) askWaiting(box);
+}
+// ---- asking Claude
+// A grammar entry is its reference and what was asked, then the Greek, then Claude's answer or the wait for it.
+const ANSWER='<br><br><i>From Claude:</i><br>', WAITING='<br><br><i>Waiting for Claude’s answer.</i>';
+const CLAUDE_URL='https://bible-progress-sync.marklavalley.workers.dev/?grammar';
+// plain text from Claude: its bold, italic and headings are kept
+const formatted=t=>t.replace(/\r/g,'').trim().replace(/\n{3,}/g,'\n\n').split('\n')
+  .map(l=>esc(l).replace(/^#{1,6}\s*(.*)$/,'<b>$1</b>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/(^|[^*])\*(?![\s*])([^*]+?)\*/g,'$1<i>$2</i>')).join('<br>');
+function grammarParts(line){
+  const base=line.split(WAITING)[0].split(ANSWER)[0];
+  const rows=textOf(base).split('\n'), [ref,...focus]=rows[0].split(' — ');
+  return {base,ref,focus:focus.join(' — '),greek:rows.slice(1).join('\n').trim()};
+}
+const answered=(line,answer)=>grammarParts(line).base+ANSWER+formatted(answer);
+// the sync service holds the key to Claude. Gives back {answer}, or {why} there is none.
+async function askClaude(line){
+  const pass=localStorage.getItem('sync_passphrase')||'';
+  if(!pass) return {why:'sync'};
+  const {ref,focus,greek}=grammarParts(line);
+  try{
+    const r=await fetch(CLAUDE_URL,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Auth-Key':pass},
+      body:JSON.stringify({ref,focus,greek})});
+    if(r.status===401) return {why:'sync'};
+    const d=await r.json();          // a service without this yet sends back no answer and no error
+    return d.answer?{answer:String(d.answer)}:{why:d.error||'setup'};
+  }catch(e){ return {why:'offline'}; }
+}
+// ---- end of asking
+
+// ---- Greek grammar on the Lists page
+const WHY={sync:'Sync is off on this device, so the site cannot ask by itself.',setup:'Automatic answers are not set up yet.',
+  credit:'The Claude account has run out of credit.',key:'Claude did not accept the key.',limit:'The limit of 25 questions a day has been reached.',
+  offline:'There is no connection just now.',refused:'Claude could not answer this one.',busy:'Claude did not answer just now.'};
+const tried=new Set();
+function askRow(html){
+  const row=document.createElement('div'); row.className='ask'; row.dataset.line=clean(store()[openId].lines).indexOf(html);
+  row.innerHTML='<button type="button" data-act="ask">Ask Claude</button><button type="button" data-act="paste">Paste the answer</button>';
+  return row;
+}
+function question_(line){
+  const {ref,focus,greek}=grammarParts(line);
+  return `Please explain, as well as you can, how the Greek grammar works in ${ref}${focus?`, especially this: ${focus}`:''}.\n\n${greek}\n\nExplain how it functions in this passage and what difference it makes to the meaning. I read Greek well. Please do not use tables.`;
+}
+function saying(row,text){
+  row.querySelector('.asked')?.remove();
+  const p=document.createElement('p'); p.className='note asked'; p.textContent=text; row.append(p); return p;
+}
+async function ask(b){
+  const row=b.closest('.ask'), id=openId, line=clean(store()[id].lines)[+row.dataset.line];
+  if(!line||row.dataset.asking) return;
+  row.dataset.asking='1'; tried.add(line);
+  saying(row,'Asking Claude… this can take a minute.');
+  const r=await askClaude(line);
+  delete row.dataset.asking;
+  if(r.answer){
+    const lines=clean(store()[id].lines), at=lines.indexOf(line);
+    if(at<0) return;
+    lines[at]=answered(line,r.answer); change(id,{lines});
+    if(openId===id&&!editing) drawView();
+    return;
+  }
+  const said=saying(row,(WHY[r.why]||WHY.busy)+' ');
+  const copy=document.createElement('button'); copy.type='button'; copy.dataset.act='copy'; copy.textContent='Copy the question'; said.append(copy);
+}
+async function copyQuestion(b){
+  const row=b.closest('.ask'), text=question_(clean(store()[openId].lines)[+row.dataset.line]);
+  try{
+    await navigator.clipboard.writeText(text);
+    saying(row,'Copied. Paste it into Claude, then copy the answer and come back. ').insertAdjacentHTML('beforeend',
+      '<a href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude ›</a>');
+  }catch(e){
+    const t=document.createElement('textarea'); t.readOnly=true; t.value=text; saying(row,'Copy this and paste it into Claude:').append(t);
+  }
+}
+function pasteBox(b){
+  const row=b.closest('.ask');
+  if(row.querySelector('.answer')) return;
+  const box=document.createElement('div'); box.className='answer';
+  box.innerHTML='<textarea aria-label="The answer from Claude" placeholder="Paste the answer here"></textarea><button type="button" data-act="keep">Save the answer</button><button type="button" data-act="drop">Cancel</button>';
+  row.append(box); box.querySelector('textarea').focus();
+}
+function keepAnswer(b){
+  const row=b.closest('.ask'), n=+row.dataset.line, text=row.querySelector('.answer textarea').value;
+  if(!text.trim()) return;
+  const lines=clean(store()[openId].lines);
+  lines[n]=answered(lines[n],text);
+  change(openId,{lines}); drawView();
+}
+// an entry still waiting is asked for when its list is opened
+function askWaiting(box){
+  if(!localStorage.getItem('sync_passphrase')) return;
+  const lines=clean(store()[openId].lines);
+  for(const row of box.querySelectorAll('.ask')){
+    const line=lines[+row.dataset.line];
+    if(line&&line.includes(WAITING)&&!tried.has(line)){ ask(row.querySelector('[data-act="ask"]')); return; }
   }
 }
 function show(){
@@ -421,6 +536,11 @@ document.addEventListener('click',e=>{
     location.hash=id; show(); edit();
   }
   else if(act==='edit') edit();
+  else if(act==='ask') ask(b);
+  else if(act==='copy') copyQuestion(b);
+  else if(act==='paste') pasteBox(b);
+  else if(act==='keep') keepAnswer(b);
+  else if(act==='drop') b.closest('.answer').remove();
   else if(act==='shut') location.hash='';
   else if(act==='done') finish();
   else if(act==='undo'&&before){ change(openId,{lines:before}); before=null; $('said').hidden=true; drawView(); }
@@ -450,6 +570,9 @@ async function sync(){
   if(!pass){ $('status').textContent='Sync is off on this device, so these lists are saved here only.'; return; }
   if(syncing||editing){ queueSync(); return; }
   syncing=true;
+  // what the open list says now, so that it is only drawn again if that changes
+  const onShow=()=>{ const x=openId&&store()[openId]; return x?JSON.stringify([!!x.gone,x.name,x.lines]):''; };
+  const was=onShow();
   const headers={'Content-Type':'application/json','X-Auth-Key':pass};
   try{
     const res=await fetch(SYNC_URL,{cache:'no-store',headers});
@@ -479,7 +602,7 @@ async function sync(){
       keep(now);
     }
     $('status').textContent='Synced';
-    if(!editing){ if(openId&&store()[openId]&&!store()[openId].gone){ if(!before) drawView(); } else if(!openId) drawHome(); else location.hash=''; }
+    if(!editing){ if(openId&&store()[openId]&&!store()[openId].gone){ if(!before&&onShow()!==was) drawView(); } else if(!openId) drawHome(); else location.hash=''; }
   }catch(e){ $('status').textContent='Offline, will sync later'; }
   finally{ syncing=false; }
 }
@@ -487,7 +610,7 @@ addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveTyping(); else sync(); });
 addEventListener('pagehide',saveTyping);
 
-show(); sync();
+seed(); show(); sync();
 </script>
 </body>
 </html>
