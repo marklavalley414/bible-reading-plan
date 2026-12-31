@@ -100,7 +100,7 @@ const TRIES=['worry','loneliness','hospitality','forgiveness','angels','hope'];
 const TF=(()=>{
 const L=(()=>{
 // ---- references: the books in Bible order, each with the short forms people use
-const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse`
+const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse revelations`
   .split('|').map(x=>x.split('='));
 const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
 // the books of the Apocrypha (numbered 66 on, so the other books keep their numbers)
@@ -115,12 +115,14 @@ BOOKS.forEach(([name,short],i)=>{ full.add(squash(name)); for(const a of [name,.
 ['psalm','songofsolomon'].forEach(a=>full.add(a));
 const ONE_CHAPTER=new Set([30,56,62,63,64]);
 // short forms that are also ordinary words: in the middle of a sentence they need a verse number
-const WORDS=new Set('is am ac ex ob mar act sos na pr ru sir bar wisdom'.split(' '));
+const WORDS=new Set('is am ac ex ob mar act sos na pr ru sir bar wisdom susanna bel'.split(' '));
+// parts of a longer book that have names of their own: the book and chapter each one is
+const PARTS={susanna:[26,13],belandthedragon:[26,14],bel:[26,14],letterofjeremiah:[71,6],epistleofjeremiah:[71,6]};
 // a reference with its book named: "1 Cor 13:4-7", "Gen 3", "Jer 4:23ff."
-const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|Wisdom of (?:Solomon|Ben Sira)|\p{L}+))\.?\s?(\d{1,3}|[A-F](?=[:.]\d))(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third|1st|2nd|3rd)\s)?(?:Letter of Jeremiah|Epistle of Jeremiah|Bel and the Dragon|Song of (?:Songs|Solomon)|Wisdom of (?:Solomon|Ben Sira)|\p{L}+))\.?\s?(\d{1,3}|[A-F](?=[:.]\d))(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
 // more from the same book, straight after one: "; 22:11", ", 9"
 const MORE=/(\s*[;,]\s*|\s+(?:and|&)\s+)(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/uy;
-const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3'};
+const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3','1st':'1','2nd':'2','3rd':'3'};
 function place(book,ch,v,ff,c2,v2){
   if(ONE_CHAPTER.has(book)&&!v){ v=ch; ch=1; if(c2&&!v2){ v2=c2; c2=1; } }
   else if(v&&c2&&!v2){ v2=c2; c2=ch; }
@@ -128,7 +130,14 @@ function place(book,ch,v,ff,c2,v2){
   return {book,ch,v,c2:c2||ch,v2:v2||(ff||(c2&&c2!==ch)?0:v),ff:ff?1:0};
 }
 function read(m){
-  const name=squash(m[1].replace(/^(III|II|I|First|Second|Third)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
+  const name=squash(m[1].replace(/^(III|II|I|First|Second|Third|1st|2nd|3rd)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
+  const part=Object.hasOwn(PARTS,name)?PARTS[name]:null;
+  if(part){
+    if(!APOC) return null;
+    // "Susanna 5" and "Susanna 1:5" are both verse 5
+    const [a,b,c,d]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
+    return {...place(part[0],part[1],b||a,m[4],0,d||c),name};
+  }
   let book=alias.get(name); if(book===undefined) return null;
   let [ch,v,c2,v2]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
   if(Number.isNaN(ch)){ if(book!==16) return null; book=68; ch=m[2].toUpperCase().charCodeAt(0)-64; }
@@ -146,7 +155,7 @@ function refsIn(text){
   for(;;){
     REF.lastIndex=from; if(!(m=REF.exec(text))) break;
     const r=read(m);
-    const capital=/^[^\p{L}]*\p{Lu}/u.test(m[1]);
+    const capital=/^[^\p{L}]*\p{Lu}/u.test(m[1].replace(/^(?:1st|2nd|3rd)\s/i,''));
     const sure=r&&(m.index===0||(capital&&(m[3]||full.has(r.name)||!WORDS.has(r.name))));
     if(!sure){ from=m.index+1; continue; }
     found.push({...r,at:m.index,len:m[0].length});

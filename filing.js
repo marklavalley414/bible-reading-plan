@@ -5,7 +5,7 @@
 (()=>{
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // ---- references: the books in Bible order, each with the short forms people use
-const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse`
+const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse revelations`
   .split('|').map(x=>x.split('='));
 const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
 // the books of the Apocrypha (numbered 66 on, so the other books keep their numbers)
@@ -20,12 +20,14 @@ BOOKS.forEach(([name,short],i)=>{ full.add(squash(name)); for(const a of [name,.
 ['psalm','songofsolomon'].forEach(a=>full.add(a));
 const ONE_CHAPTER=new Set([30,56,62,63,64]);
 // short forms that are also ordinary words: in the middle of a sentence they need a verse number
-const WORDS=new Set('is am ac ex ob mar act sos na pr ru sir bar wisdom'.split(' '));
+const WORDS=new Set('is am ac ex ob mar act sos na pr ru sir bar wisdom susanna bel'.split(' '));
+// parts of a longer book that have names of their own: the book and chapter each one is
+const PARTS={susanna:[26,13],belandthedragon:[26,14],bel:[26,14],letterofjeremiah:[71,6],epistleofjeremiah:[71,6]};
 // a reference with its book named: "1 Cor 13:4-7", "Gen 3", "Jer 4:23ff."
-const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|Wisdom of (?:Solomon|Ben Sira)|\p{L}+))\.?\s?(\d{1,3}|[A-F](?=[:.]\d))(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third|1st|2nd|3rd)\s)?(?:Letter of Jeremiah|Epistle of Jeremiah|Bel and the Dragon|Song of (?:Songs|Solomon)|Wisdom of (?:Solomon|Ben Sira)|\p{L}+))\.?\s?(\d{1,3}|[A-F](?=[:.]\d))(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
 // more from the same book, straight after one: "; 22:11", ", 9"
 const MORE=/(\s*[;,]\s*|\s+(?:and|&)\s+)(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/uy;
-const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3'};
+const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3','1st':'1','2nd':'2','3rd':'3'};
 function place(book,ch,v,ff,c2,v2){
   if(ONE_CHAPTER.has(book)&&!v){ v=ch; ch=1; if(c2&&!v2){ v2=c2; c2=1; } }
   else if(v&&c2&&!v2){ v2=c2; c2=ch; }
@@ -33,7 +35,14 @@ function place(book,ch,v,ff,c2,v2){
   return {book,ch,v,c2:c2||ch,v2:v2||(ff||(c2&&c2!==ch)?0:v),ff:ff?1:0};
 }
 function read(m){
-  const name=squash(m[1].replace(/^(III|II|I|First|Second|Third)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
+  const name=squash(m[1].replace(/^(III|II|I|First|Second|Third|1st|2nd|3rd)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
+  const part=Object.hasOwn(PARTS,name)?PARTS[name]:null;
+  if(part){
+    if(!APOC) return null;
+    // "Susanna 5" and "Susanna 1:5" are both verse 5
+    const [a,b,c,d]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
+    return {...place(part[0],part[1],b||a,m[4],0,d||c),name};
+  }
   let book=alias.get(name); if(book===undefined) return null;
   let [ch,v,c2,v2]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
   if(Number.isNaN(ch)){ if(book!==16) return null; book=68; ch=m[2].toUpperCase().charCodeAt(0)-64; }
@@ -51,7 +60,7 @@ function refsIn(text){
   for(;;){
     REF.lastIndex=from; if(!(m=REF.exec(text))) break;
     const r=read(m);
-    const capital=/^[^\p{L}]*\p{Lu}/u.test(m[1]);
+    const capital=/^[^\p{L}]*\p{Lu}/u.test(m[1].replace(/^(?:1st|2nd|3rd)\s/i,''));
     const sure=r&&(m.index===0||(capital&&(m[3]||full.has(r.name)||!WORDS.has(r.name))));
     if(!sure){ from=m.index+1; continue; }
     found.push({...r,at:m.index,len:m[0].length});
@@ -198,10 +207,42 @@ function askedIn(line,refs){
 }
 const refsKey=list=>list.map(refKey).join(',');
 
+// ---- one line may hold several entries, set off by semicolons: "Lk 1:22 Signs; Tob 12:15 Angels"
+function entries(line){
+  let refs=refsIn(line);
+  if(!refs.length) refs=refsIn(line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1)));
+  const out=[]; let from=0;
+  for(const r of refs){
+    const m=/;\s*$/.exec(line.slice(from,r.at)); if(!m) continue;
+    // the last entry is over if it says something besides its references
+    let rest='', at=from;
+    for(const x of refs) if(x.at>=from&&x.at<r.at){ rest+=line.slice(at,x.at); at=x.at+x.len; }
+    if(!/[\p{L}?]/u.test(rest+line.slice(at,r.at))) continue;
+    out.push(line.slice(from,from+m.index)); from=r.at;
+  }
+  out.push(line.slice(from));
+  return out;
+}
+// "Lk 1:22 Signs", "Isa 11:6-9 — Under Apocalyptic, …": a topic after the reference, unmarked
+function follows(line,refs,known){
+  if(/\p{L}/u.test(line.slice(0,refs[0].at))) return null;
+  let end=refs[0].at+refs[0].len, i=1;
+  while(i<refs.length&&/^[\s;,&]*(?:and\s*)?$/i.test(line.slice(end,refs[i].at))){ end=refs[i].at+refs[i].len; i++; }
+  if(i<refs.length) return null;
+  const tail=line.slice(end).replace(/^\s*ff(?![\p{L}])\.?/,'');
+  const sep=/^[\s,.:>→()\-–—]*/.exec(tail)[0];
+  const name=tail.slice(sep.length).replace(/[\s,;:.!()\-–—]+$/,'');
+  if(!/^\p{L}/u.test(name)) return null;
+  const words=name.split(/\s+/).length;
+  // a sentence about the verse is not a topic: it must be short, or set off by a dash
+  const short=/[\-–—:>→]/.test(sep)?words<=14:words<=6&&/^\p{Lu}/u.test(name);
+  return known(name)||short?{at:end,name,after:true}:null;
+}
+
 // ---- what a note asks for
 function itemsIn(note,known){
   const out=[];
-  for(const line of note.replace(/[\u2061-\u2064]/g,'').split('\n')){
+  for(const line of note.replace(/[\u2061-\u2064]/g,'').split('\n').flatMap(entries)){
     let refs=refsIn(line);
     if(!refs.length) refs=refsIn(line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1)));
     if(!refs.length) continue;
@@ -213,6 +254,7 @@ function itemsIn(note,known){
     if(!topics.length){ const m=/(?:>|→)\s*([^>→]{2,80})$/.exec(line); if(m&&!holds(m.index,line.length)) topics=[{at:m.index,name:m[1]}]; }
     topics=topics.map(t=>({...t,name:t.name.replace(/^[\s,;:.]+|[\s,;:.!?]+$/g,'')})).filter(t=>same_(t.name));
     let marked=true;
+    if(!topics.length){ const t=follows(line,refs,known); if(t) topics=[t]; }
     if(!topics.length){
       // no marks: only when what is left beside the references is exactly a topic you have
       let rest='', at=0;
@@ -222,7 +264,7 @@ function itemsIn(note,known){
       topics=[{at:line.length,name:rest}]; marked=false;
     }
     // a long quotation is the verse being quoted, not a topic
-    topics=topics.filter(t=>t.name.split(/\s+/).length<6||known(t.name));
+    topics=topics.filter(t=>t.after||t.name.split(/\s+/).length<6||known(t.name));
     if(!topics.length) continue;
     for(const r of refs){
       const t=topics.find(t=>t.at>r.at)||topics[topics.length-1];
@@ -290,10 +332,31 @@ function find(name,topics,all){
   const end=follow(found[0],topics,all);
   return end?{one:end,found}:{found:[]};
 }
+// one letter more, less or different
+function typo(a,b){
+  if(a.length<5||b.length<5||Math.abs(a.length-b.length)>1) return false;
+  let i=0; while(i<a.length&&a[i]===b[i]) i++;
+  return a.slice(i+1)===b.slice(i+1)||a.slice(i+1)===b.slice(i)||a.slice(i)===b.slice(i+1);
+}
 function near(name,topics){
-  const words=same_(name).split(' ').filter(w=>w.length>2).map(w=>w.slice(0,4));
-  return topics.map(t=>({t,n:same_(t.title).split(' ').filter(w=>words.some(q=>w.startsWith(q))).length}))
-    .filter(x=>x.n).sort((a,b)=>b.n-a.n||a.t.title.length-b.t.title.length).slice(0,3).map(x=>x.t);
+  const words=same_(name).split(' ').filter(w=>w.length>2);
+  const like=w=>words.some(q=>w.startsWith(q.slice(0,4))||typo(w,q));
+  const first=t=>like(same_(fold(t.title).split(' ')[0]))?0:1;
+  return topics.map(t=>({t,n:same_(t.title).split(' ').filter(like).length}))
+    .filter(x=>x.n).sort((a,b)=>b.n-a.n||first(a.t)-first(b.t)||a.t.title.length-b.t.title.length).slice(0,3).map(x=>x.t);
+}
+// "Under Apocalyptic, Things So Good…": the topic, then the line within it
+function resolve(name,topics,all){
+  const direct=find(name,topics,all);
+  const m=/^under\s+([^,:]+?)\s*(?:[,:]\s*(.+))?$/i.exec(name);
+  if(direct.one||direct.found.length||!m) return direct;
+  let got=find(m[1],topics,all);
+  if(!got.one&&!got.found.length){
+    const begun=topics.filter(t=>fold(t.title).startsWith(fold(m[1])+' '));
+    const end=begun.length===1&&follow(begun[0],topics,all);
+    if(end) got={one:end,found:[end]};
+  }
+  return got.one||got.found.length?{...got,sub:m[2]||''}:direct;
 }
 
 // ---- putting a reference in
@@ -344,6 +407,22 @@ function addRef(all,t,ref){
   all[t.id]={...all[t.id],lines,t:Date.now()};
   return true;
 }
+// a reference into a named line within a topic, made if it is not there; false if it had it
+function addSub(all,t,ref,sub){
+  const lines=all[t.id].lines.slice(), shown=clean(lines);
+  const from=t.whole?0:t.from, to=t.whole?lines.length:t.to;
+  let at=-1, also=-1;
+  for(let n=from;n<to;n++){
+    const text=textOf(shown[n]);
+    if(fold(text.split(':')[0])===fold(sub)) at=n;
+    if(/^\s*Also\s*:/i.test(text)) also=n;
+  }
+  if(at>=0){ if(covered([shown[at]],ref)) return false; lines[at]=inLine(shown[at],ref); }
+  else lines.splice(also>=0?also:to,0,`${esc(sub)}: ${esc(written(ref))}`);
+  all[t.id]={...all[t.id],lines,t:Date.now()};
+  return true;
+}
+const addTo=(all,t,ref,sub)=>sub?addSub(all,t,ref,sub):addRef(all,t,ref);
 // a new heading, in its place in the alphabet
 function newTopic(all,id,name,refs){
   const lines=all[id].lines.slice();
@@ -378,12 +457,12 @@ function put(all,x,undo){
     undo[id]||=was&&!was.gone?was.lines:[];
     return {what:'filed',title:'Questions'};
   }
-  const topics=book(all), {one,found}=find(x.topic,topics,all);
+  const topics=book(all), {one,found,sub}=resolve(x.topic,topics,all);
   if(!one) return {what:'ask',topics,found};
-  const was=all[one.id];
-  if(!addRef(all,one,x.ref)) return {what:'there',title:one.title};
+  const was=all[one.id], title=sub?`${one.title} › ${sub}`:one.title;
+  if(!addTo(all,one,x.ref,sub)) return {what:'there',title};
   undo[one.id]||=was.lines;
-  return {what:'filed',title:one.title};
+  return {what:'filed',title};
 }
 function gather(asks,x,found){
   const k=same_(x.topic);
@@ -519,10 +598,18 @@ async function run(day){
         [{text:'Open Lists',go:true,value:'open'},{text:'Later'}]);
       if(a==='open') location.href='bible/lists.html';
     }
-    for(const ask of asks.values()) await question(ask);
+    await askAll(asks);
   }finally{ busy=false; }
 }
-async function question({name,found,items}){
+async function askAll(asks){
+  const list=[...asks.values()];
+  for(let i=0;i<list.length;i++)
+    if(await question(list[i],list.length-i)==='stop'){
+      for(const ask of list.slice(i)) ask.items.forEach(x=>later.add(x.d+x.key));
+      return;
+    }
+}
+async function question({name,found,items},left=1){
   const all=stored(), topics=book(all), main=mainList(topics);
   const refs=items.map(x=>x.ref);
   const several=found.length>1;
@@ -530,10 +617,16 @@ async function question({name,found,items}){
   const headings=topics.filter(t=>!t.whole||!main).sort((a,b)=>a.title.localeCompare(b.title));
   const where=t=>found.length>1&&new Set(found.map(f=>f.id)).size>1?` (${t.list})`:'';
   const buttons=choices.map((t,i)=>({text:`Put under ${t.title}${where(t)}`,go:several,value:{topic:t}}));
+  // "Remnant, a highway" can go in as the line "a highway" under Remnant
+  const comma=!several&&/^(?:under\s+)?([^,:]+)[,:]\s*(.+)$/i.exec(name);
+  const base=comma&&near(comma[1],topics)[0];
+  if(base) buttons.unshift({text:`Put under ${base.title}, as “${comma[2]}”`,value:{topic:base,sub:comma[2]}});
   if(!several&&main) buttons.push({text:`Start a new topic: ${name.toUpperCase()}`,go:true,value:'new'});
   buttons.push({label:'Another topic…',options:headings},{text:'Don’t file it',value:'skip'},{text:'Ask me later',value:'later'});
-  const a=await show(`<small>${esc(dayName(items[0].d))} notes</small><p><b>${esc(listing(refs))}</b> · “${esc(name)}”</p>
+  if(left>1) buttons.push({text:'Stop asking for now',value:'stop'});
+  const a=await show(`<small>${esc(dayName(items[0].d))} notes${left>1?` · ${left} to choose`:''}</small><p><b>${esc(listing(refs))}</b> · “${esc(name)}”</p>
     <p>${several?'More than one topic has that name. Which one?':'You have no topic by that name. What would you like to do?'}</p>`,buttons);
+  if(a==='stop') return a;
   if(a==='later'){ items.forEach(x=>later.add(x.d+x.key)); return; }
   if(a==='skip'){ items.forEach(x=>mark(x.d,x.key,'skip')); return; }
   let title='', added=false;
@@ -543,7 +636,7 @@ async function question({name,found,items}){
       // found again: the list may have changed, and each reference moves the lines below it
       const t=book(now).find(t=>t.id===a.topic.id&&t.title===a.topic.title);
       const end=t&&follow(t,book(now),now)||t; if(!end) return;
-      addRef(now,end,r); title=end.title; added=true;
+      addTo(now,end,r,a.sub); title=a.sub?`${end.title} › ${a.sub}`:end.title; added=true;
     }
   });
   if(!ok||!added){ items.forEach(x=>later.add(x.d+x.key)); await show('<p>That could not be filed just now. You will be asked again.</p>',[{text:'OK'}]); return; }
@@ -556,12 +649,12 @@ const allDays=()=>Object.keys(localStorage).map(k=>/^n_(\d+)$/.exec(k)).filter(B
 function reading(){
   const known=name=>book(stored()).some(t=>same_(t.title)===same_(name));
   const items=[], skipped=[];
-  for(const d of allDays()) for(const raw of getNote(d).split('\n')){
+  for(const d of allDays()) for(const raw of getNote(d).split('\n').flatMap(entries)){
     const line=raw.replace(/[\u2061-\u2064]/g,'').trim(); if(!line) continue;
     const got=itemsIn(line,known);
     if(got.length){ items.push(...got.map(x=>({...x,d}))); continue; }
     const cased=line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1));
-    if(refsIn(line).length||refsIn(cased).length) skipped.push({d,line,why:'no ? or Question straight after the reference, and no topic in quotation marks'});
+    if(refsIn(line).length||refsIn(cased).length) skipped.push({d,line,why:'I could not tell which topic it is for'});
     else if(/[?“”"]|\bquestion\b/i.test(line)) skipped.push({d,line,why:'no Bible reference that I can read'});
   }
   return {items,skipped};
@@ -618,7 +711,7 @@ async function check(){
       });
       if(back.length) await show(rows('Filed',back),[{text:'OK',go:true}]);
     }
-    for(const ask of asks.values()) await question(ask);
+    await askAll(asks);
   }finally{ busy=false; }
 }
 const menu=document.querySelector('.u-more>div');
@@ -633,8 +726,8 @@ async function noted(d){
   const topics=book(stored()), all=stored();
   const rows=todo.map(x=>{
     if(x.question) return `<p>${esc(named(x))} → <b>Questions</b>${x.text?`<small>${esc(x.text)}</small>`:''}</p>`;
-    const {one}=find(x.topic,topics,all);
-    return `<p>${esc(written(x.ref))} → <b>${esc(one?one.title:x.topic)}</b>${one||!topics.length?'':'<small>no topic by that name yet</small>'}</p>`; }).join('');
+    const {one,sub}=resolve(x.topic,topics,all);
+    return `<p>${esc(written(x.ref))} → <b>${esc(one?one.title+(sub?' › '+sub:''):x.topic)}</b>${one||!topics.length?'':'<small>no topic by that name yet</small>'}</p>`; }).join('');
   const a=await show(`<small>To be filed in 45 minutes</small>${rows}`,[{text:'File now',go:true,value:'now'},{text:'OK'}]);
   if(a==='now') run(d);
 }
