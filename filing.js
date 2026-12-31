@@ -1,5 +1,6 @@
 // Files a note such as  Ex 3:2 “Angels”  (or  Ex 3:2 > Angels) into the topic lists, 45 minutes after
-// the note was last changed. A topic that does not exist is asked about. (page_build.py writes the
+// the note was last changed. A topic that does not exist is asked about. A reference followed by
+// “Question” or “?” goes into the list called Questions, with whatever is typed after it. (page_build.py writes the
 // site's filing.js, putting in the Lists page's own way of reading references.)
 (()=>{
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -167,6 +168,26 @@ const SMALL=new Set(['A','AN','THE','OF','AND']);
 const same_=s=>fold(s).split(' ').filter(w=>!SMALL.has(w))
   .map(w=>w.length>3&&w.endsWith('S')&&!w.endsWith('SS')?w.slice(0,-1):w).sort().join(' ');
 
+// ---- a question: a reference with “Question” or “?” straight after it
+function askedIn(line,refs){
+  for(let i=0;i<refs.length;i++){
+    const tail=line.slice(refs[i].at+refs[i].len);
+    const m=/^(?:\s*ff(?![\p{L}])\.?)?[\s,;:.()\-–—>→“”"‘’']*(\?|questions?(?![\p{L}]))/iu.exec(tail);
+    if(!m) continue;
+    // references joined straight onto it share the question
+    let from=i;
+    while(from&&/^[\s;,&]*(?:and\s*)?$/i.test(line.slice(refs[from-1].at+refs[from-1].len,refs[from].at))) from--;
+    let text=tail.slice(m[0].length).replace(/^[\s,;:.?!)\-–—]+/,'');
+    if(/[“"‘']/.test(m[0])) text=text.replace(/^[”"’'][\s,;:.?!\-–—]*/,'');
+    text=text.trim();
+    // "Is this like Ps 2:7?" keeps the words that came before
+    if(!text&&m[1]==='?'&&/\p{L}/u.test(line.slice(0,refs[from].at))) text=line.trim();
+    return {refs:refs.slice(from,i+1),text};
+  }
+  return null;
+}
+const refsKey=list=>list.map(refKey).join(',');
+
 // ---- what a note asks for
 function itemsIn(note,known){
   const out=[];
@@ -174,6 +195,8 @@ function itemsIn(note,known){
     let refs=refsIn(line);
     if(!refs.length) refs=refsIn(line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1)));
     if(!refs.length) continue;
+    const q=askedIn(line,refs);
+    if(q){ out.push({...q,question:true,key:`q|${refsKey(q.refs)}|${fold(q.text)}`}); continue; }
     const holds=(a,b)=>refs.some(r=>r.at>=a&&r.at<b);
     let topics=[...line.matchAll(/[“"]([^“”"]{2,80})[”"]/g)]
       .filter(m=>!holds(m.index,m.index+m[0].length)).map(m=>({at:m.index,name:m[1]}));
@@ -323,6 +346,20 @@ function newTopic(all,id,name,refs){
   all[id]={...all[id],lines,t:Date.now()};
 }
 
+// ---- the Questions list: one of yours by that name, or one made for the purpose
+function questionList(all){
+  const mine=Object.entries(all).find(([,x])=>x&&!x.gone&&/^\s*questions?\s*$/i.test(x.name));
+  return mine?mine[0]:'questions';
+}
+function addQuestion(all,id,x){
+  const old=all[id], there=old&&!old.gone, lines=there?old.lines.slice():[];
+  const head=esc(listing(x.refs)), line=x.text?`${head} -- ${esc(x.text)}`:head;
+  if(clean(lines).some(l=>fold(textOf(l))===fold(textOf(line)))) return false;
+  lines.push(line);
+  all[id]={...old,name:there?old.name:'Questions',lines:ordered(lines),t:Date.now(),gone:false};
+  return true;
+}
+
 // ---- what has been dealt with, saved like a note ("fl_<day>") so every device knows
 const done=d=>{ try{ return JSON.parse(getNote('fl_'+d))||{}; }catch(e){ return {}; } };
 function mark(d,key,what){ const all=done(d); all[key]=what; setNote('fl_'+d,JSON.stringify(all)); }
@@ -407,6 +444,7 @@ function show(html,buttons){
   });
 }
 const listing=refs=>refs.map(written).join('; ');
+const named=x=>x.question?listing(x.refs):written(x.ref);
 const dayName=d=>PLAN[d]?formatDate(PLAN[d].date):'';
 
 let busy=false;
@@ -422,6 +460,12 @@ async function run(day){
     const ok=await withLists(all=>{
       for(const x of todo){
         if(done(x.d)[x.key]) continue;
+        if(x.question){
+          const id=questionList(all), was=all[id];
+          if(addQuestion(all,id,x)){ undo[id]||=was&&!was.gone?was.lines:[]; filed.push({x,title:'Questions'}); mark(x.d,x.key,'filed'); }
+          else{ there.push({x,title:'Questions'}); mark(x.d,x.key,'there'); }
+          continue;
+        }
         let topics=book(all);
         const {one,found}=find(x.topic,topics,all);
         if(!one){
@@ -439,7 +483,7 @@ async function run(day){
       if(day!==undefined) await show('<p>The lists could not be reached just now. Your note is saved, and it will be filed later.</p>',[{text:'OK'}]);
       return;
     }
-    const lines=(list,between)=>list.map(f=>`<p>${esc(written(f.x.ref))} ${between} <b>${esc(f.title)}</b></p>`).join('');
+    const lines=(list,between)=>list.map(f=>`<p>${esc(named(f.x))} ${between} <b>${esc(f.title)}</b></p>`).join('');
     if(filed.length){
       const a=await show('<small>Filed from your notes</small>'+lines(filed,'→')+(day!==undefined?lines(there,'is already under'):''),
         [{text:'OK',go:true,value:'ok'},{text:'Undo',value:'undo'}]);
@@ -490,7 +534,9 @@ async function question({name,found,items}){
 async function noted(d){
   const todo=waiting(d); if(!todo.length||busy) return;
   const topics=book(stored()), all=stored();
-  const rows=todo.map(x=>{ const {one}=find(x.topic,topics,all);
+  const rows=todo.map(x=>{
+    if(x.question) return `<p>${esc(named(x))} → <b>Questions</b>${x.text?`<small>${esc(x.text)}</small>`:''}</p>`;
+    const {one}=find(x.topic,topics,all);
     return `<p>${esc(written(x.ref))} → <b>${esc(one?one.title:x.topic)}</b>${one||!topics.length?'':'<small>no topic by that name yet</small>'}</p>`; }).join('');
   const a=await show(`<small>To be filed in 45 minutes</small>${rows}`,[{text:'File now',go:true,value:'now'},{text:'OK'}]);
   if(a==='now') run(d);
