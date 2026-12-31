@@ -93,16 +93,11 @@ footer.page{margin-top:28px;color:var(--mut);font-size:13px}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const NAMES='Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalm|Proverbs|Ecclesiastes|Song of Songs|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
-const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|2 Chron|Ezra|Neh|Esth|Job|Ps|Prov|Ecc|Song|Isa|Jer|Lam|Ezek|Dan|Hos|Joel|Amos|Obad|Jonah|Mic|Nah|Hab|Zeph|Hag|Zech|Mal|Mt|Mk|Lk|Jn|Acts|Rom|1 Cor|2 Cor|Gal|Eph|Phil|Col|1 Thess|2 Thess|1 Tim|2 Tim|Titus|Phlm|Heb|Jam|1 Pet|2 Pet|1 Jn|2 Jn|3 Jn|Jude|Rev'.split('|');
-const ONE_CHAPTER=new Set([30,56,62,63,64]);
 const TRIES=['worry','loneliness','hospitality','forgiveness','angels','hope'];
 
-// OpenBible's topics, and the entries in your own lists
-let ob=[], mine=[], byOb=new Map(), ready=false;
-const fold=s=>s.toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const get=file=>fetch(`search/${file}`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>d.t);
-
+// ---- shared by search.html and topics.html (page_build.py puts it in): topics and references.
+// Topics are OpenBible's and the entries in your own lists. The host page supplies esc().
+const TF=(()=>{
 const L=(()=>{
 // ---- references: the books in Bible order, each with the short forms people use
 const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse`
@@ -238,6 +233,32 @@ function linkUp(p){
 return {refsIn,clean,textOf,linkUp};
 })();
 
+const NAMES='Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalm|Proverbs|Ecclesiastes|Song of Songs|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
+const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|2 Chron|Ezra|Neh|Esth|Job|Ps|Prov|Ecc|Song|Isa|Jer|Lam|Ezek|Dan|Hos|Joel|Amos|Obad|Jonah|Mic|Nah|Hab|Zeph|Hag|Zech|Mal|Mt|Mk|Lk|Jn|Acts|Rom|1 Cor|2 Cor|Gal|Eph|Phil|Col|1 Thess|2 Thess|1 Tim|2 Tim|Titus|Phlm|Heb|Jam|1 Pet|2 Pet|1 Jn|2 Jn|3 Jn|Jude|Rev'.split('|');
+const ONE_CHAPTER=new Set([30,56,62,63,64]);
+// "7-9", "7", "8" (a whole chapter), "22ff." or "7:1–8:3"; without the chapter when it has just been said
+function place([book,c,v,c2,v2],bare){
+  if(ONE_CHAPTER.has(book)) return v?(v2!==v?`${v}-${v2}`:`${v}`):'';
+  const head=v?(bare?`${v}`:`${c}:${v}`):`${c}`;
+  if(c2!==c) return `${head}-${c2}${v2?':'+v2:''}`;
+  if(v&&!v2) return `${head}ff.`;
+  return v&&v2!==v?`${head}-${v2}`:head;
+}
+const full=r=>`${SHORT[r[0]]} ${place(r)}`.trim();
+
+// is the whole of what was typed one reference, or several? Then they are returned.
+function referencesOnly(text){
+  const cased=text.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1));
+  const found=L.refsIn(cased); if(!found.length) return null;
+  let rest='', at=0;
+  for(const r of found){ rest+=cased.slice(at,r.at)+' '; at=r.at+r.len; }
+  rest+=cased.slice(at);
+  return /^(?:[\s;,.&]|And\b)*$/.test(rest)?found.map(r=>[r.book,r.ch,r.v,r.c2,r.v2]):null;
+}
+// "verses about worry" asks for worry
+const plain=q=>q.replace(/[?!.]+\s*$/,'')
+  .replace(/^\s*(?:(?:what\s+does\s+the\s+bible\s+say|what\s+the\s+bible\s+says)\s+(?:about|on)|(?:(?:the\s+)?(?:bible\s+)?(?:verses?|scriptures?|passages?)\s+(?:about|on|for|concerning|regarding)))\s+/i,'').trim();
+
 // an entry is a run of lines up to a blank one, or up to the next heading in capitals
 const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
 function entriesIn(lists){
@@ -265,14 +286,21 @@ function entriesIn(lists){
   }
   return out;
 }
+
+let ob=[], mine=[], loading=null;
 const stored=()=>{ try{ return JSON.parse(localStorage.getItem('lists'))||{}; }catch(e){ return {}; } };
-function readMine(lists){ mine=entriesIn(lists); }
+const readMine=()=>{ mine=entriesIn(stored()); };
+function load(){
+  if(!loading) loading=fetch('search/openbible.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d=>{ ob=d.t; }).catch(e=>{ loading=null; throw e; });
+  return loading;
+}
 // newer lists from your other devices are read here but not saved; the Lists page does the saving
 async function fetchMine(){
-  const pass=localStorage.getItem('sync_passphrase')||''; if(!pass) return;
+  const pass=localStorage.getItem('sync_passphrase')||''; if(!pass) return false;
   try{
     const res=await fetch('https://bible-progress-sync.marklavalley.workers.dev/',{cache:'no-store',headers:{'X-Auth-Key':pass}});
-    if(!res.ok) return;
+    if(!res.ok) return false;
     const all=stored(); let changed=false;
     for(const [key,e] of Object.entries((await res.json()).notes||{})){
       if(!key.startsWith('ls_')) continue;
@@ -282,27 +310,44 @@ async function fetchMine(){
       all[id]=x?{name:x.name,lines:x.lines,t:e.t}:{gone:true,t:e.t};
       changed=true;
     }
-    if(changed){ readMine(all); show(true); }
-  }catch(e){}
+    if(changed) mine=entriesIn(all);
+    return changed;
+  }catch(e){ return false; }
 }
 
-// ---- references
-// "7-9", "7", "8" (a whole chapter), "22ff." or "7:1–8:3"; without the chapter when it has just been said
-function place([book,c,v,c2,v2],bare){
-  if(ONE_CHAPTER.has(book)) return v?(v2!==v?`${v}-${v2}`:`${v}`):'';
-  const head=v?(bare?`${v}`:`${c}:${v}`):`${c}`;
-  if(c2!==c) return `${head}-${c2}${v2?':'+v2:''}`;
-  if(v&&!v2) return `${head}ff.`;
-  return v&&v2!==v?`${head}-${v2}`:head;
-}
-const full=r=>`${SHORT[r[0]]} ${place(r)}`.trim();
-
-// ---- finding topics
+const fold=s=>s.toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const capital=s=>s[0].toUpperCase()+s.slice(1);
+const SMALL=new Set('A AN THE OF ON ABOUT AND OR TO IN FOR WITH MY'.split(' '));
+// topics whose name (or, for your own entries, wording) has what was typed
+function match(typed){
+  const q=fold(typed), own=[], open=[];
+  if(!q) return {own,open};
+  const starts=w=>new RegExp(`(^| )${w}`), word=starts(q);
+  const all=q.split(' ').filter(w=>!SMALL.has(w)).map(starts);
+  // 0 the whole name, 1 its start, 2 the start of a later word, 3 all the words in another order
+  const rank=name=>name===q?0:name.startsWith(q)?1:word.test(name)?2:all.length>1&&all.every(w=>w.test(name))?3:-1;
+  mine.forEach((e,i)=>{
+    let r=rank(fold(e.title)), line='';
+    if(r<0&&q.length>2){ line=e.texts.find(s=>word.test(fold(s)))||''; if(line) r=4; }
+    if(r>=0) own.push([r,i,line]);
+  });
+  ob.forEach((t,i)=>{ const r=rank(fold(t[0])); if(r>=0) open.push([r,i,t[1].length]); });
+  own.sort((a,b)=>a[0]-b[0]);
+  open.sort((a,b)=>a[0]-b[0]||b[2]-a[2]);
+  return {own,open};
+}
+// the address of a topic on the topic page
+const address=(kind,i)=>new URLSearchParams({[kind]:kind==='o'?ob[i][0]:`${mine[i].id}|${mine[i].title}`}).toString();
+
+return {L,NAMES,SHORT,ONE_CHAPTER,place,full,referencesOnly,plain,load,readMine,fetchMine,match,fold,capital,address,
+  ob:()=>ob, mine:()=>mine};
+})();
+const {L,NAMES,ONE_CHAPTER,place,full,capital,fold}=TF;
+let ob=[], mine=[], byOb=new Map(), ready=false;
+function refresh(){ ob=TF.ob(); mine=TF.mine(); byOb=new Map(ob.map((x,i)=>[x[0],i])); }
+
 const FIRST=12;
 let shown={};
-// where the typed words stand in a name: 0 the whole name, 1 its start, 2 the start of a later word
-function rank(name,q,word){ return name===q?0:name.startsWith(q)?1:word.test(name)?2:-1; }
 function group(key,title,rows){
   if(!rows.length) return '';
   const n=shown[key]||FIRST;
@@ -316,17 +361,7 @@ function find(){
   if(!ready) return;
   $('status').textContent='';
   if(!q) return;
-  const word=new RegExp(`(^| )${q}`);
-  const own=[], obNames=[];
-  mine.forEach((e,i)=>{
-    let r=rank(fold(e.title),q,word);
-    let line='';
-    if(r<0&&q.length>2){ line=e.texts.find(s=>word.test(fold(s)))||''; if(line) r=3; }
-    if(r>=0) own.push([r,i,line]);
-  });
-  ob.forEach((t,i)=>{ const r=rank(fold(t[0]),q,word); if(r>=0) obNames.push([r,i,t[1].length]); });
-  own.sort((a,b)=>a[0]-b[0]);
-  obNames.sort((a,b)=>a[0]-b[0]||b[2]-a[2]);
+  const {own,open:obNames}=TF.match($('q').value);
   const html=group('mine','Your lists',own.map(([,i,line])=>row('m',i,mine[i].title,[mine[i].list,line.slice(0,80)].filter(Boolean).join(' · '))))
     +group('ob','OpenBible',obNames.map(([,i,n])=>row('o',i,capital(ob[i][0]),`${n} ${n===1?'passage':'passages'}`)));
   box.innerHTML=html;
@@ -405,10 +440,13 @@ function show(quietly){
 let listAt=0, fromList=false;
 function go(kind,i){
   if(!open){ listAt=scrollY; fromList=true; }
-  const at=kind==='o'?ob[i][0]:`${mine[i].id}|${mine[i].title}`;
-  location.hash=new URLSearchParams({[kind]:at}).toString();
+  location.hash=TF.address(kind,i);
 }
+// opened from a search result, the way back is to the results
+const fromSearch=new URLSearchParams(location.hash.slice(1)).has('back');
+if(fromSearch) $('all').textContent='‹ Back to results';
 function home(){
+  if(fromSearch){ history.back(); return; }
   const q=$('q').value.trim();
   history.pushState(null,'',q?'#'+new URLSearchParams({q}):location.pathname); show(); scrollTo(0,fromList?listAt:0);
 }
@@ -479,13 +517,12 @@ addEventListener('hashchange',()=>show());
 
 $('status').textContent='Loading the topics…';
 $('tries').innerHTML=TRIES.map(q=>`<button type="button" data-q="${q}">${capital(q)}</button>`).join('');
-readMine(stored());
-get('openbible.json').then(t=>{
-  ob=t; byOb=new Map(ob.map((x,i)=>[x[0],i]));
-  ready=true; $('status').textContent='';
-  show(); fetchMine();
+TF.readMine();
+TF.load().then(()=>{
+  refresh(); ready=true; $('status').textContent='';
+  show(); TF.fetchMine().then(changed=>{ if(changed){ refresh(); show(true); } });
 }).catch(()=>{ $('status').textContent='The topics could not be loaded. Check your connection and reload this page.'; });
-addEventListener('pageshow',e=>{ if(e.persisted){ readMine(stored()); show(true); fetchMine(); } });
+addEventListener('pageshow',e=>{ if(e.persisted&&ready){ TF.readMine(); refresh(); show(true); } });
 </script>
 </body>
 </html>
