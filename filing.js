@@ -1,5 +1,5 @@
 // Files a note such as  Ex 3:2 “Angels”  (or  Ex 3:2 > Angels) into the topic lists, 45 minutes after
-// the note was last changed. A topic that does not exist is asked about. A reference followed by
+// the note was last changed, or when the day's last reading is ticked. A topic that does not exist is asked about. A reference followed by
 // “Question” or “?” goes into the list called Questions, with whatever is typed after it. (page_build.py writes the
 // site's filing.js, putting in the Lists page's own way of reading references.)
 (()=>{
@@ -370,6 +370,27 @@ function addQuestion(all,id,x){
   return true;
 }
 
+// one item into the lists: 'filed', 'there' already, or 'ask' which topic
+function put(all,x,undo){
+  if(x.question){
+    const id=questionList(all), was=all[id];
+    if(!addQuestion(all,id,x)) return {what:'there',title:'Questions'};
+    undo[id]||=was&&!was.gone?was.lines:[];
+    return {what:'filed',title:'Questions'};
+  }
+  const topics=book(all), {one,found}=find(x.topic,topics,all);
+  if(!one) return {what:'ask',topics,found};
+  const was=all[one.id];
+  if(!addRef(all,one,x.ref)) return {what:'there',title:one.title};
+  undo[one.id]||=was.lines;
+  return {what:'filed',title:one.title};
+}
+function gather(asks,x,found){
+  const k=same_(x.topic);
+  if(!asks.has(k)) asks.set(k,{name:x.topic,found,items:[]});
+  asks.get(k).items.push(x);
+}
+
 // ---- what has been dealt with, saved like a note ("fl_<day>") so every device knows
 const done=d=>{ try{ return JSON.parse(getNote('fl_'+d))||{}; }catch(e){ return {}; } };
 function mark(d,key,what){ const all=done(d); all[key]=what; setNote('fl_'+d,JSON.stringify(all)); }
@@ -427,10 +448,11 @@ async function withLists(change){
 
 // ---- the card at the foot of the page
 const style=document.createElement('style');
-style.textContent=`#filing{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:40;max-width:520px;margin:0 auto;max-height:70vh;overflow:auto;box-sizing:border-box;padding:14px 16px;background:var(--bg,#fbf7ee);color:var(--ink,#222);border:1px solid var(--gold,#a8894a);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.28);font:16px/1.4 var(--serif,serif)}
+style.textContent=`#filing{position:fixed;left:8px;right:8px;top:50%;transform:translateY(-50%);z-index:160;max-width:520px;margin:0 auto;max-height:75vh;overflow:auto;box-sizing:border-box;padding:14px 16px;background:var(--bg,#fbf7ee);color:var(--ink,#222);border:1px solid var(--gold,#a8894a);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.28);font:16px/1.4 var(--serif,serif)}
 #filing p{margin:0 0 8px}#filing small{display:block;color:var(--mut,#777);font-style:italic}
 #filing div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #filing button,#filing select{font:15px var(--serif,serif);color:inherit;background:transparent;border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 12px;cursor:pointer;max-width:100%}
+#filing h4{margin:12px 0 4px;font-size:14px;color:var(--mut,#777);font-weight:600}
 #filing button.go{border-color:var(--gold,#a8894a);font-weight:600}`;
 document.head.append(style);
 const card=document.createElement('div'); card.id='filing'; card.hidden=true; card.setAttribute('role','dialog'); card.setAttribute('aria-label','Filing from your notes');
@@ -470,23 +492,12 @@ async function run(day){
     const ok=await withLists(all=>{
       for(const x of todo){
         if(done(x.d)[x.key]) continue;
-        if(x.question){
-          const id=questionList(all), was=all[id];
-          if(addQuestion(all,id,x)){ undo[id]||=was&&!was.gone?was.lines:[]; filed.push({x,title:'Questions'}); mark(x.d,x.key,'filed'); }
-          else{ there.push({x,title:'Questions'}); mark(x.d,x.key,'there'); }
-          continue;
+        const r=put(all,x,undo);
+        if(r.what==='ask'){
+          if(!r.topics.length){ none=true; continue; }
+          gather(asks,x,r.found); continue;
         }
-        let topics=book(all);
-        const {one,found}=find(x.topic,topics,all);
-        if(!one){
-          if(!topics.length){ none=true; continue; }
-          const k=same_(x.topic);
-          if(!asks.has(k)) asks.set(k,{name:x.topic,found,items:[]});
-          asks.get(k).items.push(x); continue;
-        }
-        const was=all[one.id];
-        if(addRef(all,one,x.ref)){ undo[one.id]||=was.lines; filed.push({x,title:one.title}); mark(x.d,x.key,'filed'); }
-        else{ there.push({x,title:one.title}); mark(x.d,x.key,'there'); }
+        (r.what==='filed'?filed:there).push({x,title:r.title}); mark(x.d,x.key,r.what);
       }
     });
     if(!ok){
@@ -540,6 +551,82 @@ async function question({name,found,items}){
   await show(`<small>Filed</small><p>${esc(listing(refs))} → <b>${esc(title)}</b></p>`,[{text:'OK',go:true}]);
 }
 
+// ---- "File my notes", under More: files at once, and says what was read and what was not
+const allDays=()=>Object.keys(localStorage).map(k=>/^n_(\d+)$/.exec(k)).filter(Boolean).map(m=>+m[1]).sort((a,b)=>a-b);
+function reading(){
+  const known=name=>book(stored()).some(t=>same_(t.title)===same_(name));
+  const items=[], skipped=[];
+  for(const d of allDays()) for(const raw of getNote(d).split('\n')){
+    const line=raw.replace(/[\u2061-\u2064]/g,'').trim(); if(!line) continue;
+    const got=itemsIn(line,known);
+    if(got.length){ items.push(...got.map(x=>({...x,d}))); continue; }
+    const cased=line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1));
+    if(refsIn(line).length||refsIn(cased).length) skipped.push({d,line,why:'no ? or Question straight after the reference, and no topic in quotation marks'});
+    else if(/[?“”"]|\bquestion\b/i.test(line)) skipped.push({d,line,why:'no Bible reference that I can read'});
+  }
+  return {items,skipped};
+}
+const short_=t=>t.length>70?t.slice(0,68)+'…':t;
+async function check(){
+  if(busy) return;
+  busy=true;
+  try{
+    show('<p>Checking your notes…</p>',[]);
+    if(typeof syncNow==='function') await syncNow();
+    const {items,skipped}=reading();
+    const filed=[], there=[], gone=[], asks=new Map(), undo={};
+    const ok=await withLists(all=>{
+      for(const x of items){
+        const before=done(x.d)[x.key];
+        if(before){
+          // dealt with before: is it still in the list?
+          const r=put(JSON.parse(JSON.stringify(all)),x,{});
+          (r.what==='there'?there:gone).push({x,title:r.title||x.topic}); continue;
+        }
+        const r=put(all,x,undo);
+        if(r.what==='ask'){ if(r.topics.length) gather(asks,x,r.found); else gone.push({x,title:x.topic}); continue; }
+        (r.what==='filed'?filed:there).push({x,title:r.title}); mark(x.d,x.key,r.what);
+      }
+    });
+    if(!ok){ await show('<p>Your lists could not be reached. Either there is no connection, or the sync passphrase on this device was not accepted.</p>',[{text:'OK'}]); return; }
+    const rows=(head,list)=>list.length?`<h4>${head}</h4>`+list.map(f=>`<p>${esc(named(f.x))} → <b>${esc(f.title)}</b></p>`).join(''):'';
+    const names=Object.values(stored()).filter(x=>!x.gone).map(x=>x.name);
+    let html='<small>Your notes</small>'+rows('Filed just now',filed)+rows('Already in your lists',there)+rows('Not in your lists',gone);
+    if(asks.size) html+=`<h4>${asks.size===1?'One topic needs':asks.size+' topics need'} your choice. Tap OK to choose.</h4>`;
+    if(skipped.length) html+=`<h4>Not filed</h4>`+skipped.slice(-12).map(k=>`<p>“${esc(short_(k.line))}”<small>${esc(dayName(k.d))}: ${k.why}</small></p>`).join('')
+      +(skipped.length>12?`<p><small>and ${skipped.length-12} earlier lines</small></p>`:'');
+    if(!items.length&&!skipped.length) html+='<p>There is no note with a Bible reference on this device. Notes typed on another device appear here only when sync is on.</p>';
+    html+=`<h4>This device</h4><p>Sync is ${localStorage.getItem('sync_passphrase')?'on':'off'}. Lists here: ${names.length?esc(names.join(', ')):'none'}.</p>`;
+    const buttons=[{text:'OK',go:true,value:'ok'}];
+    if(filed.length) buttons.push({text:'Undo',value:'undo'});
+    if(gone.length) buttons.push({text:'File the missing ones',value:'again'});
+    const answer=show(html,buttons); card.scrollTop=0;
+    const a=await answer;
+    if(a==='undo'){
+      await withLists(all=>{ for(const [id,old] of Object.entries(undo)) all[id]={...all[id],lines:old,t:Date.now()}; });
+      for(const f of filed) mark(f.x.d,f.x.key,'undone');
+      return;
+    }
+    if(a==='again'){
+      const back=[];
+      await withLists(all=>{
+        for(const {x} of gone){
+          const r=put(all,x,{});
+          if(r.what==='ask'){ if(r.topics.length) gather(asks,x,r.found); continue; }
+          back.push({x,title:r.title}); mark(x.d,x.key,'filed');
+        }
+      });
+      if(back.length) await show(rows('Filed',back),[{text:'OK',go:true}]);
+    }
+    for(const ask of asks.values()) await question(ask);
+  }finally{ busy=false; }
+}
+const menu=document.querySelector('.u-more>div');
+if(menu){
+  const b=document.createElement('button'); b.type='button'; b.className='btn-sec'; b.textContent='File my notes';
+  b.onclick=check; menu.insertBefore(b,menu.querySelector('.sg-open'));
+}
+
 // after the note window is closed, say what will be filed
 async function noted(d){
   const todo=waiting(d); if(!todo.length||busy) return;
@@ -555,6 +642,16 @@ const close_=window.closeNote;
 window.closeNote=function(){ const d=editingDay; close_(); if(d!==null) noted(d); };
 const open_=window.openNote;
 window.openNote=function(d){ if(!busy) card.hidden=true; open_(d); };
+
+// ticking a day's last reading files that day's note at once
+for(const name of ['onCheck','toggleDay']){
+  const tick=window[name];
+  window[name]=function(d,...rest){
+    const already=isDayComplete(d);
+    tick(d,...rest);
+    if(!already&&isDayComplete(d)) run(d);
+  };
+}
 
 setTimeout(run,4000);
 setInterval(()=>{ if(document.visibilityState==='visible') run(); },60000);
