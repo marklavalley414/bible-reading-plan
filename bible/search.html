@@ -35,7 +35,7 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));column-gap:10px}
-#pick,#only,#gbtn,#gon{display:block;width:100%;min-height:40px;margin:6px 0;padding:4px 8px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-size:16px;line-height:1.3}
+#pick,#only,#gbtn,#gon,#mine{display:block;width:100%;min-height:40px;margin:6px 0;padding:4px 8px;border:1px solid var(--line);border-radius:6px;color:var(--acc);font-size:16px;line-height:1.3}
 #only[aria-pressed="true"],#gon[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 #picker h2,#gram h2{margin:14px 0 0;font:italic 400 17px var(--serif);color:var(--mut)}
 #gram .tabs{display:flex;margin:14px 0 4px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -49,6 +49,12 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 #gram .gbar{display:flex;justify-content:space-between;gap:8px}
 #gram .gbar button:first-child{color:var(--acc)}
 #picker .done,#gram .done{display:block;margin:8px 0 8px auto;padding:0 22px;border-radius:6px;background:var(--fill);color:var(--on-fill)}
+#saved ol{list-style:none;margin:0 0 6px;padding:0}
+#saved li{display:flex;align-items:stretch;gap:4px;border-bottom:1px solid var(--line)}
+#saved [data-sv]{flex:1;text-align:left;padding:7px 0}
+#saved b{display:block;font-weight:400;font-size:19px;line-height:1.4;overflow-wrap:anywhere;color:var(--acc)}
+#saved small{display:block;font-size:14px;font-style:italic;color:var(--mut)}
+#saved [data-sx]{flex:none;width:44px;font-size:22px;color:var(--mut)}
 [hidden]{display:none!important}
 #count{margin:14px 0 2px;font-size:20px}
 .note{margin:2px 0;color:var(--mut);font-size:15px;font-style:italic}
@@ -89,6 +95,8 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
 <button type="button" id="gbtn" aria-expanded="false" aria-controls="gram">Grammar</button>
 <div id="gram" hidden></div>
 <button type="button" id="gon" aria-pressed="false" hidden></button>
+<button type="button" id="mine" aria-expanded="false" aria-controls="saved" hidden></button>
+<div id="saved" hidden></div>
 <div class="pair">
   <div class="seg" data-k="f" role="group" aria-label="Which forms">
     <button type="button" data-v="exact">As typed</button><button type="button" data-v="any">Any form of the word</button>
@@ -102,7 +110,7 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
   <p class="note" id="lemmas"></p>
   <p class="note" id="other"></p>
   <div id="books"></div>
-  <div id="export" hidden><button type="button" id="copy">Copy references</button><button type="button" id="share">Share…</button></div>
+  <div id="export" hidden><button type="button" id="save">Save search</button><button type="button" id="copy">Copy references</button><button type="button" id="share">Share…</button></div>
   <textarea id="refs" rows="8" aria-label="The references, ready to copy" readonly hidden></textarea>
   <ol id="list"></ol>
   <button type="button" id="more" hidden>Show more</button>
@@ -409,7 +417,7 @@ function list(){
   chips();
   const {parts,hits}=last;
   const picked=hits.filter(inChoice);
-  $('export').hidden=!picked.length; $('share').hidden=!navigator.share; $('refs').hidden=true; $('copy').textContent='Copy references';
+  $('export').hidden=!picked.length; $('share').hidden=!navigator.share; $('refs').hidden=true; $('copy').textContent='Copy references'; $('save').textContent=savedId()?'Saved ✓':'Save search';
   const he=state.t==='he', lang={nt:'el',lxx:'el',both:'el',he:'he',en:'en'}[state.t];
   $('list').innerHTML=picked.slice(0,shown).map(h=>{ const d=parts[h.p], v=d.v[h.n];
     return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))}${parts.length>1&&h.p===1?' LXX':''} ›</a><p lang="${lang}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p></li>`; }).join('');
@@ -618,7 +626,7 @@ function fitText(){
   else if(/\p{Script=Latin}/u.test(state.q)) state.t='en';
 }
 
-$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.trim(); state.bk=''; state.lim=''; state.gon=''; fitText(); $('q').blur(); setPicker(false); setGram(false); run(); });
+$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.trim(); state.bk=''; state.lim=''; state.gon=''; fitText(); $('q').blur(); setPicker(false); setGram(false); $('saved').hidden=true; drawSaved(); run(); });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||b.closest('form')) return;
   const seg=b.closest('.seg');
@@ -636,11 +644,108 @@ document.addEventListener('click',e=>{
   else if(b.dataset.f){ state.f=b.dataset.f; state.bk=''; run(); }
   else if(b.dataset.b!==undefined){ state.bk=b.dataset.b; shown=PAGE; list(); save(); }
   else if(b.id==='copy') copyRefs();
+  else if(b.id==='save') saveSearch();
+  else if(b.id==='mine'){ $('saved').hidden=!$('saved').hidden; drawSaved(); if(!$('saved').hidden) syncSaves(); }
+  else if(b.dataset.sv) openSaved(b.dataset.sv);
+  else if(b.dataset.sx) removeSaved(b.dataset.sx);
   else if(b.id==='share') navigator.share({text:references().join('; ')}).catch(()=>{});
   else if(b.id==='more'){ shown+=PAGE; list(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id!=='gword') return; state[WORD[tab]]=e.target.value; if(!gramReady()) state.gon=''; sumLine(); save(); });
 document.addEventListener('keydown',e=>{ if(e.target.id==='gword'&&e.key==='Enter'){ e.preventDefault(); gramSearch(); } });
+// ---- saved searches: kept 30 days from when last saved or opened, and shared by the plan's sync
+const SYNC_URL='https://bible-progress-sync.marklavalley.workers.dev/', SKEEP=30*24*3600*1000;
+const BLANK=Object.assign({},state);
+let syncTimer=0, syncing=false, syncNote='';
+const saves=()=>{ try{ return JSON.parse(localStorage.getItem('searches'))||{}; }catch(e){ return {}; } };
+const keepSaves=all=>{ try{ localStorage.setItem('searches',JSON.stringify(all)); return true; }catch(e){ return false; } };
+const current=x=>!x.gone&&Date.now()-x.t<SKEEP;
+const kept=()=>Object.entries(saves()).filter(([,x])=>current(x)).sort((a,b)=>b[1].t-a[1].t);
+// two searches are the same if the parts that change the results are the same
+function sig(s){
+  const g=s.gon&&s.t!=='en';
+  return [s.q,s.t,s.f,s.a,s.lim,s.lim?s.bks:'',s.lim?s.lbks:'',g?[s.gf,s.gsel,s.gsel2,s.gsel3,s.gsel4,s.w1,s.w2,s.w3,s.w4,s.nw,s.grel].join('|'):''].join('\u0001');
+}
+const savedId=()=>{ const now=sig(state), hit=kept().find(([,x])=>sig(x.s)===now); return hit?hit[0]:''; };
+// what to call the search on screen, and the line under it
+function called(){
+  const gram=gramOn(), title=gram?[summary(),state.q].filter(Boolean).join(': '):state.q;
+  const bits=[{nt:'Greek NT',lxx:'Septuagint',both:'Greek NT and Septuagint',he:'Hebrew Bible',en:'English'}[state.t]];
+  if(!gram&&state.f==='any'&&state.t!=='en') bits.push('any form');
+  if(!gram&&state.a==='verse'&&state.q.trim().split(/\s+/).length>1) bits.push('same verse');
+  if(state.lim&&anyChosen()){
+    const names=PARTS[state.t].flatMap(t=>ticked(t).sort((x,y)=>x-y).map(n=>NAMES[t]&&NAMES[t].get(n)));
+    bits.push(names.length<=3&&names.every(Boolean)?`only ${names.join(', ')}`:`only ${names.length} chosen books`);
+  }
+  const chip=document.querySelector('#books button[aria-pressed="true"]');
+  if(state.bk!==''&&chip) bits.push(`showing ${chip.textContent.replace(/\s[\d,]+$/,'')}`);
+  return {n:title,m:bits.join(' · ')};
+}
+function saveSearch(){
+  const all=saves(), id=savedId()||Math.random().toString(36).slice(2,10);
+  all[id]={s:Object.assign({},state),...called(),t:Date.now(),sent:all[id]&&all[id].sent};
+  if(!keepSaves(all)){ $('save').textContent='Could not save on this device'; return; }
+  $('save').textContent='Saved ✓'; drawSaved(); queueSync();
+}
+function openSaved(id){
+  const all=saves(), x=all[id]; if(!x||x.gone) return drawSaved();
+  x.t=Date.now(); keepSaves(all); queueSync();
+  $('saved').hidden=true; setPicker(false); setGram(false);
+  Object.assign(state,BLANK,x.s); if(!PARTS[state.t]) state.t='nt';
+  $('q').value=state.q; shown=PAGE; drawSaved(); run(); scrollTo(0,0);
+}
+function removeSaved(id){
+  const all=saves(); if(all[id]) all[id]={gone:true,t:Date.now(),sent:all[id].sent};
+  keepSaves(all); drawSaved(); queueSync();
+  if($('save')&&!$('export').hidden) $('save').textContent=savedId()?'Saved ✓':'Save search';
+}
+function drawSaved(){
+  const list=kept(), box=$('saved');
+  $('mine').hidden=!list.length; if(!list.length) box.hidden=true;
+  $('mine').textContent=`Saved searches (${list.length}) ${box.hidden?'▾':'▴'}`;
+  $('mine').setAttribute('aria-expanded',!box.hidden);
+  if(box.hidden){ box.textContent=''; return; }
+  const day=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  box.innerHTML='<ol>'+list.map(([id,x])=>`<li><button type="button" data-sv="${esc(id)}"><b dir="auto">${esc(x.n)}</b><small>${esc(x.m)} · kept until ${day(x.t+SKEEP)}</small></button><button type="button" data-sx="${esc(id)}" aria-label="Remove this saved search">×</button></li>`).join('')+'</ol>'+(syncNote?`<p class="note">${esc(syncNote)}</p>`:'');
+}
+function queueSync(){ clearTimeout(syncTimer); syncTimer=setTimeout(syncSaves,800); }
+async function syncSaves(){
+  const pass=localStorage.getItem('sync_passphrase')||'';
+  if(!pass){ syncNote='Sync is off on this device, so these are saved here only.'; return drawSaved(); }
+  if(syncing){ queueSync(); return; }
+  syncing=true;
+  const headers={'Content-Type':'application/json','X-Auth-Key':pass};
+  try{
+    const res=await fetch(SYNC_URL,{cache:'no-store',headers});
+    if(res.status===401){ syncNote='The sync passphrase was not accepted.'; return; }
+    if(!res.ok) throw new Error(res.status);
+    const server=(await res.json()).notes||{}, all=saves();
+    for(const [key,e] of Object.entries(server)){
+      if(!key.startsWith('ss_')) continue;
+      const id=key.slice(3), mine=all[id];
+      if(mine&&mine.t>=e.t){ if(mine.t===e.t) mine.sent=e.t; continue; }    // newer wins
+      let x=null; if(e.v) try{ x=JSON.parse(e.v); }catch(err){ continue; }
+      all[id]=x&&x.s?{s:x.s,n:String(x.n),m:String(x.m),t:e.t,sent:e.t}:{gone:true,t:e.t,sent:e.t};
+    }
+    // past 30 days: empty it, a moment newer than it was, so a later use elsewhere still wins
+    for(const [id,x] of Object.entries(all)) if(!x.gone&&!current(x)) all[id]={gone:true,t:x.t+1,sent:x.sent};
+    if(!keepSaves(all)) return;
+    const notes={};
+    for(const [id,x] of Object.entries(all)) if(x.t!==x.sent) notes['ss_'+id]={v:x.gone?'':JSON.stringify({s:x.s,n:x.n,m:x.m}),t:x.t};
+    if(Object.keys(notes).length){
+      const put=await fetch(SYNC_URL,{method:'POST',cache:'no-store',headers,body:JSON.stringify({checks:{},notes})});
+      if(!put.ok) throw new Error(put.status);
+      const now=saves();
+      for(const [key,e] of Object.entries(notes)){ const x=now[key.slice(3)]; if(x&&x.t===e.t) x.sent=e.t; }
+      keepSaves(now);
+    }
+    syncNote='Synced';
+  }catch(e){ syncNote='Offline, will sync later'; }
+  finally{ syncing=false; drawSaved(); if(!$('export').hidden) $('save').textContent=savedId()?'Saved ✓':'Save search'; }
+}
+addEventListener('online',syncSaves);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') syncSaves(); });
+
 function fromHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   for(const k in state) if(p.get(k)!==null) state[k]=p.get(k);
@@ -648,6 +753,7 @@ function fromHash(){
   $('q').value=state.q; run();
 }
 fromHash();
+drawSaved(); syncSaves();
 </script>
 </body>
 </html>

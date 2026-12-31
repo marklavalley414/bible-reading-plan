@@ -727,7 +727,7 @@ function applyRemoteState(remote){
   }
   if(remote.notes){
     for(const day in remote.notes){
-      if(day.startsWith('ls_')) continue;
+      if(day.startsWith('ls_')||day.startsWith('ss_')) continue;
       const entry=remote.notes[day];
       if(entry.t > getNoteTs(day)){
         if(entry.v) localStorage.setItem(`n_${day}`, entry.v); else localStorage.removeItem(`n_${day}`);
