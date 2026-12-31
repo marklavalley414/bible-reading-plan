@@ -47,8 +47,7 @@ input{display:block;width:100%;min-height:46px;margin:14px 0 6px;padding:6px 12p
 #refs{width:100%;font:16px/1.5 var(--serif);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
 #lines p{margin:0;padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #lines p.sub{padding-left:1.4em}
-.ref,.see{display:inline;min-height:0;padding:2px 0;color:var(--acc);text-decoration:underline;text-underline-offset:3px;line-height:1.9;white-space:nowrap}
-.see{white-space:normal;text-align:left}
+.ref{display:inline;min-height:0;padding:2px 0;color:var(--acc);text-decoration:underline;text-underline-offset:3px;line-height:1.9;white-space:nowrap}
 #pop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}
 #card{width:100%;max-width:34em;max-height:80vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 #card header{display:flex;justify-content:space-between;gap:8px;padding:4px 14px}
@@ -71,7 +70,7 @@ footer.page{margin-top:28px;color:var(--mut);font-size:13px}
   <div id="start">
     <p class="note">Try one of these:</p>
     <div id="tries"></div>
-    <p class="note">Results come from your own lists, from Nave’s Topical Bible (about a hundred years old, so its wording can be old-fashioned) and from OpenBible (everyday wording, chosen by readers’ votes).</p>
+    <p class="note">Results come from your own lists and from OpenBible’s topics, whose verses are ranked by readers’ votes.</p>
   </div>
 </section>
 <section id="topic" hidden>
@@ -82,7 +81,7 @@ footer.page{margin-top:28px;color:var(--mut);font-size:13px}
   <textarea id="refs" rows="8" aria-label="The references, ready to copy" readonly hidden></textarea>
   <div id="lines"></div>
 </section>
-<footer class="page">Nave’s Topical Bible by Orville J. Nave (public domain), from the CrossWire Bible Society’s edition. Topics and votes from <a href="https://www.openbible.info/topics/">OpenBible.info</a> (CC BY 4.0), checked against this site’s text.</footer>
+<footer class="page">Topics and votes from <a href="https://www.openbible.info/topics/">OpenBible.info</a> (CC BY 4.0), checked against this site’s text.</footer>
 </main>
 <div id="pop" hidden>
   <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
@@ -99,8 +98,8 @@ const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|
 const ONE_CHAPTER=new Set([30,56,62,63,64]);
 const TRIES=['worry','loneliness','hospitality','forgiveness','angels','hope'];
 
-// Nave's topics, OpenBible's topics, and the entries in your own lists
-let nave=[], ob=[], mine=[], byNave=new Map(), byOb=new Map(), ready=false, obMissing=false;
+// OpenBible's topics, and the entries in your own lists
+let ob=[], mine=[], byOb=new Map(), ready=false;
 const fold=s=>s.toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const get=file=>fetch(`search/${file}`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>d.t);
 
@@ -299,7 +298,6 @@ function place([book,c,v,c2,v2],bare){
 const full=r=>`${SHORT[r[0]]} ${place(r)}`.trim();
 
 // ---- finding topics
-const wording=t=>t[1].map(line=>line.slice(1).filter(p=>typeof p==='string').join(' '));
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 const FIRST=12;
 let shown={};
@@ -316,31 +314,21 @@ function find(){
   const q=fold($('q').value), box=$('found');
   $('start').hidden=!!q; box.textContent='';
   if(!ready) return;
-  $('status').textContent=obMissing?'OpenBible’s topics could not be loaded just now.':'';
+  $('status').textContent='';
   if(!q) return;
   const word=new RegExp(`(^| )${q}`);
-  const own=[], naveNames=[], obNames=[], under=[];
+  const own=[], obNames=[];
   mine.forEach((e,i)=>{
     let r=rank(fold(e.title),q,word);
     let line='';
     if(r<0&&q.length>2){ line=e.texts.find(s=>word.test(fold(s)))||''; if(line) r=3; }
     if(r>=0) own.push([r,i,line]);
   });
-  nave.forEach((t,i)=>{
-    const r=rank(fold(t[0]),q,word);
-    if(r>=0) naveNames.push([r,i]);
-    else if(q.length>2){
-      const hit=wording(t).find(s=>word.test(fold(s)));
-      if(hit) under.push([i,hit.replace(/[\s;,:]+$/,'').trim()]);
-    }
-  });
   ob.forEach((t,i)=>{ const r=rank(fold(t[0]),q,word); if(r>=0) obNames.push([r,i,t[1].length]); });
-  own.sort((a,b)=>a[0]-b[0]); naveNames.sort((a,b)=>a[0]-b[0]);
+  own.sort((a,b)=>a[0]-b[0]);
   obNames.sort((a,b)=>a[0]-b[0]||b[2]-a[2]);
   const html=group('mine','Your lists',own.map(([,i,line])=>row('m',i,mine[i].title,[mine[i].list,line.slice(0,80)].filter(Boolean).join(' · '))))
-    +group('nave','Nave’s',naveNames.map(([,i])=>row('t',i,nave[i][0])))
-    +group('ob','OpenBible',obNames.map(([,i,n])=>row('o',i,capital(ob[i][0]),`${n} ${n===1?'passage':'passages'}`)))
-    +group('under','Mentioned under other Nave’s topics',under.map(([i,hit])=>row('t',i,nave[i][0],hit.slice(0,90))));
+    +group('ob','OpenBible',obNames.map(([,i,n])=>row('o',i,capital(ob[i][0]),`${n} ${n===1?'passage':'passages'}`)));
   box.innerHTML=html;
   if(!html) $('status').textContent='Nothing has that word. Try another word for it, or fewer letters.';
 }
@@ -355,19 +343,6 @@ function label(p,last,sep){
     if(short) return short;
   }
   return full(p);
-}
-function lineHTML(line){
-  let html='', last=null, between='';
-  for(const p of line.slice(1)){
-    if(typeof p==='string'){ html+=esc(p); between+=p; continue; }
-    if(p[0]==='see'){ html+=`<button type="button" class="see" data-go="t" data-i="${p[1]}">${esc(nave[p[1]][0])}</button>`; last=null; continue; }
-    const sep=between.trim();
-    // a space after the comma reads better
-    if(sep===','&&between===',') html+=' ';
-    html+=link(p,label(p,last,sep));
-    last=p; between='';
-  }
-  return `<p${line[0]?' class="sub"':''}>${html}</p>`;
 }
 function inARow(refs){
   let last=null;
@@ -389,14 +364,12 @@ function drawMine(e){
 }
 function references(){
   const seen=new Set(), add=p=>seen.add(full(p));
-  if(open.kind==='t') for(const line of nave[open.i][1]) for(const p of line.slice(1)){ if(Array.isArray(p)&&p[0]!=='see') add(p); }
   if(open.kind==='o') ob[open.i][1].forEach(add);
   if(open.kind==='m') for(const text of mine[open.i].texts) for(const r of L.refsIn(text)) add([r.book,r.ch,r.v,r.c2,r.v2]);
   return [...seen];
 }
 // which topic the address names
 function wanted(p){
-  if(p.has('t')) return byNave.has(p.get('t'))?{kind:'t',i:byNave.get(p.get('t'))}:null;
   if(p.has('o')) return byOb.has(p.get('o'))?{kind:'o',i:byOb.get(p.get('o'))}:null;
   if(p.has('m')){
     const [id,title]=p.get('m').split('|'), i=mine.findIndex(e=>e.id===id&&e.title===title);
@@ -415,14 +388,10 @@ function show(quietly){
     find(); return;
   }
   const source=$('source');
-  if(open.kind==='t'){
-    const t=nave[open.i], other=ob.findIndex(x=>fold(x[0])===fold(t[0]));
-    $('name').textContent=t[0]; $('lines').innerHTML=t[1].map(lineHTML).join('');
-    source.innerHTML='Nave’s Topical Bible'+(other<0?'':` · <button type="button" data-go="o" data-i="${other}">also in OpenBible</button>`);
-  } else if(open.kind==='o'){
-    const t=ob[open.i], other=nave.findIndex(x=>fold(x[0])===fold(t[0]));
+  if(open.kind==='o'){
+    const t=ob[open.i];
     $('name').textContent=capital(t[0]); $('lines').innerHTML=inARow(t[1]);
-    source.innerHTML='OpenBible · most votes first'+(other<0?'':` · <button type="button" data-go="t" data-i="${other}">also in Nave’s</button>`);
+    source.textContent='OpenBible · most votes first';
   } else {
     const e=mine[open.i];
     $('name').textContent=e.title; drawMine(e);
@@ -436,7 +405,7 @@ function show(quietly){
 let listAt=0, fromList=false;
 function go(kind,i){
   if(!open){ listAt=scrollY; fromList=true; }
-  const at=kind==='t'?nave[i][0]:kind==='o'?ob[i][0]:`${mine[i].id}|${mine[i].title}`;
+  const at=kind==='o'?ob[i][0]:`${mine[i].id}|${mine[i].title}`;
   location.hash=new URLSearchParams({[kind]:at}).toString();
 }
 function home(){
@@ -511,14 +480,11 @@ addEventListener('hashchange',()=>show());
 $('status').textContent='Loading the topics…';
 $('tries').innerHTML=TRIES.map(q=>`<button type="button" data-q="${q}">${capital(q)}</button>`).join('');
 readMine(stored());
-Promise.allSettled([get('topics.json'),get('openbible.json')]).then(([a,b])=>{
-  if(a.status!=='fulfilled'){ $('status').textContent='The topics could not be loaded. Check your connection and reload this page.'; return; }
-  nave=a.value; byNave=new Map(nave.map((t,i)=>[t[0],i]));
-  if(b.status==='fulfilled'){ ob=b.value; byOb=new Map(ob.map((t,i)=>[t[0],i])); }
-  else obMissing=true;
+get('openbible.json').then(t=>{
+  ob=t; byOb=new Map(ob.map((x,i)=>[x[0],i]));
   ready=true; $('status').textContent='';
   show(); fetchMine();
-});
+}).catch(()=>{ $('status').textContent='The topics could not be loaded. Check your connection and reload this page.'; });
 addEventListener('pageshow',e=>{ if(e.persisted){ readMine(stored()); show(true); fetchMine(); } });
 </script>
 </body>
