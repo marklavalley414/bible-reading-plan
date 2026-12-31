@@ -35,10 +35,10 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));column-gap:10px}
-#topicsfound h2,#passages h2{margin:14px 0 2px;font:italic 400 16px var(--serif);color:var(--mut)}
-#topicsfound a.topic{display:block;padding:7px 0;border-bottom:1px solid var(--line)}
-#topicsfound a.topic small{display:block;color:var(--mut);font-size:14px;font-style:italic}
-#topicsfound button{padding:4px 0;color:var(--acc);font-style:italic;text-decoration:underline}
+#minefound h2,#topicsfound h2,#passages h2{margin:14px 0 2px;font:italic 400 16px var(--serif);color:var(--mut)}
+#minefound a.topic,#topicsfound a.topic{display:block;padding:7px 0;border-bottom:1px solid var(--line)}
+#minefound a.topic small,#topicsfound a.topic small{display:block;color:var(--mut);font-size:14px;font-style:italic}
+#minefound button,#topicsfound button{padding:4px 0;color:var(--acc);font-style:italic;text-decoration:underline}
 #passages section{margin:0 0 14px;border-bottom:1px solid var(--line)}
 #passages h2{font:700 19px var(--serif);color:var(--ink)}
 #passages p{margin:6px 0;font-size:19px}
@@ -115,6 +115,7 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
   </div>
 </div>
 <div id="out" aria-live="polite">
+  <div id="minefound"></div>
   <div id="passages"></div>
   <div id="topicsfound"></div>
   <p id="count"></p>
@@ -337,16 +338,23 @@ const plain=q=>q.replace(/[?!.]+\s*$/,'')
 
 // an entry is a run of lines up to a blank one, or up to the next heading in capitals
 const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
+// in these lists each line that opens with a reference is an entry of its own
+const PER_LINE=/grammar|background|question/i;
+// your lists in the order they matter to you, then any others
+const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i];
+const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?FIRST_LISTS.length:i; };
 function entriesIn(lists){
   const out=[];
   for(const [id,x] of Object.entries(lists)){
     if(!x||x.gone) continue;
+    const perLine=PER_LINE.test(String(x.name));
     let lines=[];
     const end=()=>{
       if(!lines.length) return;
       const texts=lines.map(L.textOf), text=texts.join('\n');
       const bold=/^\s*<b>(.*?)<\/b>/.exec(lines[0]), ref=L.refsIn(texts[0])[0];
-      let title=bold?L.textOf(bold[1]):texts[0].slice(0,ref?ref.at:texts[0].length).split(/\s(?:--|—|–)\s/)[0];
+      let title=bold?L.textOf(bold[1]):perLine&&ref&&!ref.at?texts[0].split('\n')[0]
+        :texts[0].slice(0,ref?ref.at:texts[0].length).split(/\s(?:--|—|–)\s/)[0];
       title=title.replace(/[\s:;,(—–-]+$/,'').trim()||texts[0].trim();
       // a lone letter is a divider, not an entry
       if(text.trim().length>1) out.push({id,list:String(x.name),title:title.slice(0,80),lines,texts});
@@ -355,7 +363,7 @@ function entriesIn(lists){
     for(const line of L.clean(x.lines)){
       const text=line?L.textOf(line):'';
       if(!text.trim()){ end(); continue; }
-      if(HEADING.test(text)) end();
+      if(HEADING.test(text)||(perLine&&L.refsIn(text)[0]?.at===0)) end();
       lines.push(line);
     }
     end();
@@ -391,7 +399,8 @@ async function fetchMine(){
   }catch(e){ return false; }
 }
 
-const fold=s=>s.toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// capitals, accents and vowel points are all the same to a search
+const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 const SMALL=new Set('A AN THE OF ON ABOUT AND OR TO IN FOR WITH MY'.split(' '));
 // topics whose name (or, for your own entries, wording) has what was typed
@@ -405,17 +414,61 @@ function match(typed){
   mine.forEach((e,i)=>{
     let r=rank(fold(e.title)), line='';
     if(r<0&&q.length>2){ line=e.texts.find(s=>word.test(fold(s)))||''; if(line) r=4; }
+    if(r<0&&all.length>1){ line=e.texts.find(s=>{ const f=fold(s); return all.every(w=>w.test(f)); })||''; if(line) r=5; }
     if(r>=0) own.push([r,i,line]);
   });
   ob.forEach((t,i)=>{ const r=rank(fold(t[0])); if(r>=0) open.push([r,i,t[1].length]); });
-  own.sort((a,b)=>a[0]-b[0]);
+  own.sort((a,b)=>weight(mine[a[1]].list)-weight(mine[b[1]].list)||a[0]-b[0]);
   open.sort((a,b)=>a[0]-b[0]||b[2]-a[2]);
   return {own,open};
+}
+// the line that has what was looked for, cut down to the part around it
+function around(text,wanted){
+  const lines=text.split('\n'), has=w=>wanted.some(x=>w.startsWith(x));
+  const line=lines.find(l=>fold(l).split(' ').some(has))||lines[0];
+  if(line.length<=90) return line;
+  const at=[...line.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].find(m=>has(fold(m[0])))?.index||0;
+  const from=at>30?line.lastIndexOf(' ',at-20)+1:0;
+  return (from?'…':'')+line.slice(from,from+90).replace(/\s\S*$/,'')+'…';
+}
+const span=(c,v,c2,v2)=>[c*1000+v,c2*1000+(v2||999)];
+function meet(a,b){
+  if(a.book!==b[0]) return false;
+  const [from,to]=span(a.ch,a.v,a.c2,a.v2), [from2,to2]=span(b[1],b[2],b[3],b[4]);
+  return from<=to2&&from2<=to;
+}
+// Your own entries that have what was searched for, list by list in the order they matter.
+// The search is {q: English words}, {refs: references} or {groups: for each Greek or Hebrew word, its forms}.
+function yours(query){
+  const hits=[];
+  if(query.q!==undefined){
+    const words=fold(query.q).split(' ').filter(w=>!SMALL.has(w));
+    for(const [,i,line] of match(query.q).own) hits.push([i,around(line||mine[i].texts[0],words)]);
+  }else if(query.refs){
+    mine.forEach((e,i)=>{
+      const has=s=>L.refsIn(s).some(a=>query.refs.some(b=>meet(a,b)));
+      const text=e.texts.find(has); if(text===undefined) return;
+      const line=text.split('\n').find(has)||text.split('\n')[0];
+      hits.push([i,line.length>90?line.slice(0,90)+'…':line]);
+    });
+  }else{
+    const groups=query.groups.map(g=>g.map(fold).filter(Boolean)).filter(g=>g.length);
+    if(groups.length) mine.forEach((e,i)=>{
+      const words=new Set(fold(e.texts.join('\n')).split(' '));
+      if(groups.every(g=>g.some(w=>words.has(w)))) hits.push([i,around(e.texts.join('\n'),groups.flat())]);
+    });
+  }
+  const lists=new Map();
+  for(const [i,small] of hits){
+    const e=mine[i]; if(!lists.has(e.id)) lists.set(e.id,{name:e.list,rows:[]});
+    lists.get(e.id).rows.push({i,small:small===e.title?'':small});
+  }
+  return [...lists.values()].sort((a,b)=>weight(a.name)-weight(b.name)||a.name.localeCompare(b.name));
 }
 // the address of a topic on the topic page
 const address=(kind,i)=>new URLSearchParams({[kind]:kind==='o'?ob[i][0]:`${mine[i].id}|${mine[i].title}`}).toString();
 
-return {L,NAMES,SHORT,ONE_CHAPTER,place,full,referencesOnly,plain,load,readMine,fetchMine,match,fold,capital,address,
+return {L,NAMES,SHORT,ONE_CHAPTER,place,full,referencesOnly,plain,load,readMine,fetchMine,match,yours,fold,capital,address,
   ob:()=>ob, mine:()=>mine};
 })();
 
@@ -725,9 +778,12 @@ async function run(){
   const asked=state.t==='en'&&!gramOn()&&!refs?TF.plain(state.q):state.q;
   const qs=parse(asked);
   $('help').hidden=qs.length>0||gramOn()||!$('picker').hidden||!$('gram').hidden;
-  for(const id of ['lemmas','other','books','list','passages','topicsfound']) $(id).textContent='';
+  for(const id of ['lemmas','other','books','list','minefound','passages','topicsfound']) $(id).textContent='';
   $('more').hidden=$('export').hidden=$('refs').hidden=true;
   if(gramOn()) return runGrammar(mine,real(qs));
+  // your own lists come first, whatever is searched for
+  if(refs) showMine(mine,{refs});
+  else if(real(qs).length) showMine(mine,state.t==='en'?{q:asked}:{groups:real(qs).map(q=>[q.typed])});
   if(refs){ $('count').textContent=''; return runPassages(mine,refs); }
   if(state.t==='en'&&asked.trim()) showTopics(mine,asked);
   if(!real(qs).length){ $('count').textContent=qs.length?'Type at least one word along with the *.':''; return; }
@@ -751,6 +807,9 @@ async function run(){
   }
   if(res.sets){
     const typed=state.a==='verse'&&real(qs).length>1?real(qs):qs;
+    // now that the dictionary words are known, your lists can be searched for those as well
+    if(state.t!=='en') showMine(mine,{groups:typed.map((q,j)=>q.any?[]:[...new Set([q.typed,
+      ...parts.flatMap((d,p)=>[...res.sets[p][j]].map(i=>d.lem[i]))])].slice(0,12)).filter(g=>g.length)});
     $('lemmas').textContent=typed.map((q,j)=>{
       if(q.any) return '*';
       const found=new Map();
@@ -934,6 +993,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.sx) removeSaved(b.dataset.sx);
   else if(b.id==='share') navigator.share({text:references().join('; ')}).catch(()=>{});
   else if(b.id==='more'){ shown+=PAGE; list(); }
+  else if(b.dataset.mine){ const name=decodeURIComponent(b.dataset.mine); mineShown[name]=(mineShown[name]||3)+20; $('minefound').innerHTML=mineRows(); }
   else if(b.dataset.topics){ topicsShown[b.dataset.topics]=(topicsShown[b.dataset.topics]||4)+20; $('topicsfound').innerHTML=topicRows(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id!=='gword') return; state[WORD[tab]]=e.target.value; if(!gramReady()) state.gon=''; sumLine(); save(); });
@@ -1031,10 +1091,30 @@ async function syncSaves(){
 addEventListener('online',syncSaves);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') syncSaves(); });
 
+// ---- your own lists, above everything else
+let mineShown={}, mineAsked='', mineQuery=null;
+function mineRows(){
+  const lists=TF.mine();
+  return TF.yours(mineQuery).map(g=>{
+    const n=mineShown[g.name]||3;
+    return `<h2>${esc(g.name)} (${g.rows.length.toLocaleString()})</h2>`
+      +g.rows.slice(0,n).map(({i,small})=>`<a class="topic" href="topics.html#${esc(TF.address('m',i))}&back=1">${esc(lists[i].title)}${small?`<small>${esc(small)}</small>`:''}</a>`).join('')
+      +(g.rows.length>n?`<button type="button" data-mine="${encodeURIComponent(g.name)}">More from this list</button>`:'');
+  }).join('');
+}
+async function showMine(mine,query){
+  const asked=JSON.stringify(query);
+  if(asked!==mineAsked){ mineAsked=asked; mineShown={}; }
+  mineQuery=query; TF.readMine();
+  const draw=()=>{ if(mine===turn&&mineAsked===asked) $('minefound').innerHTML=mineRows(); };
+  draw();
+  if(await TF.fetchMine()) draw();
+}
+
 // ---- topics, above the verses
 let topicsShown={}, topicsAsked='';
 function topicRows(){
-  const {own,open}=TF.match(topicsAsked), ob=TF.ob(), lists=TF.mine();
+  const {open}=TF.match(topicsAsked), ob=TF.ob();
   const link=(kind,i,label,small)=>`<a class="topic" href="topics.html#${esc(TF.address(kind,i))}&back=1">${esc(label)}${small?`<small>${esc(small)}</small>`:''}</a>`;
   const group=(key,title,rows)=>{
     if(!rows.length) return '';
@@ -1042,17 +1122,13 @@ function topicRows(){
     return `<h2>${title} (${rows.length.toLocaleString()})</h2>`+rows.slice(0,n).join('')
       +(rows.length>n?`<button type="button" data-topics="${key}">More topics</button>`:'');
   };
-  return group('mine','Your lists',own.map(([,i,line])=>link('m',i,lists[i].title,[lists[i].list,line.slice(0,80)].filter(Boolean).join(' · '))))
-    +group('ob','Topics',open.map(([,i,n])=>link('o',i,TF.capital(ob[i][0]),`${n} ${n===1?'passage':'passages'}`)));
+  return group('ob','Topics',open.map(([,i,n])=>link('o',i,TF.capital(ob[i][0]),`${n} ${n===1?'passage':'passages'}`)));
 }
 async function showTopics(mine,asked){
   if(asked!==topicsAsked){ topicsAsked=asked; topicsShown={}; }
-  TF.readMine();
   const draw=()=>{ if(mine===turn) $('topicsfound').innerHTML=topicRows(); };
-  draw();
   try{ await TF.load(); }catch(e){ return; }
   draw();
-  if(await TF.fetchMine()) draw();
 }
 
 // ---- a reference typed in the box: show the passage

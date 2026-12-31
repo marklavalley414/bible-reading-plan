@@ -266,7 +266,7 @@ function change(id,with_){
 // (t and sent are 0, so an empty one never competes with what another device has.)
 function seed(){
   const all=store(); let added=false;
-  for(const [id,name] of [['questions','Questions'],['gkvocab','Greek Vocab'],['gkgrammar','Greek Grammar']])
+  for(const [id,name] of [['questions','Questions'],['gkvocab','Greek Vocab'],['gkgrammar','Greek Grammar'],['backgrounds','Bible Backgrounds']])
     if(!all[id]&&!Object.values(all).some(x=>!x.gone&&x.name.trim().toLowerCase()===name.toLowerCase())){ all[id]={name,lines:[],t:0,sent:0}; added=true; }
   if(added) keep(all);
 }
@@ -307,15 +307,16 @@ function drawView(){
     p.innerHTML=html;
     linkUp(p);
     box.append(p);
-    if(/grammar/i.test(x.name)&&leading(textOf(html))) p.style.marginBottom='18px';
-    if(/grammar/i.test(x.name)&&leading(textOf(html))&&!html.includes(ANSWER)) box.append(askRow(html));
+    if(/grammar|background/i.test(x.name)&&leading(textOf(html))) p.style.marginBottom='18px';
+    // grammar entries can be asked about; in Bible Backgrounds, only the ones waiting for an answer
+    if(leading(textOf(html))&&!html.includes(ANSWER)&&(/grammar/i.test(x.name)||(/background/i.test(x.name)&&html.includes(WAITING)))) box.append(askRow(html));
   }
-  if(/grammar/i.test(x.name)) askWaiting(box);
+  if(/grammar|background/i.test(x.name)) askWaiting(box);
 }
 // ---- asking Claude
 // A grammar entry is its reference and what was asked, then the Greek, then Claude's answer or the wait for it.
 const ANSWER='<br><br><i>From Claude:</i><br>', WAITING='<br><br><i>Waiting for Claude’s answer.</i>';
-const CLAUDE_URL='https://bible-progress-sync.marklavalley.workers.dev/?grammar';
+const CLAUDE_URL='https://bible-progress-sync.marklavalley.workers.dev/?';   // then grammar or background
 // plain text from Claude: its bold, italic and headings are kept
 const formatted=t=>t.replace(/\r/g,'').trim().replace(/\n{3,}/g,'\n\n').split('\n')
   .map(l=>esc(l).replace(/^#{1,6}\s*(.*)$/,'<b>$1</b>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
@@ -327,12 +328,12 @@ function grammarParts(line){
 }
 const answered=(line,answer)=>grammarParts(line).base+ANSWER+formatted(answer);
 // the sync service holds the key to Claude. Gives back {answer}, or {why} there is none.
-async function askClaude(line){
+async function askClaude(line,kind){
   const pass=localStorage.getItem('sync_passphrase')||'';
   if(!pass) return {why:'sync'};
   const {ref,focus,greek}=grammarParts(line);
   try{
-    const r=await fetch(CLAUDE_URL,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Auth-Key':pass},
+    const r=await fetch(CLAUDE_URL+kind,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Auth-Key':pass},
       body:JSON.stringify({ref,focus,greek})});
     if(r.status===401) return {why:'sync'};
     const d=await r.json();          // a service without this yet sends back no answer and no error
@@ -346,6 +347,7 @@ const WHY={sync:'Sync is off on this device, so the site cannot ask by itself.',
   credit:'The Claude account has run out of credit.',key:'Claude did not accept the key.',limit:'The limit of 25 questions a day has been reached.',
   offline:'There is no connection just now.',refused:'Claude could not answer this one.',busy:'Claude did not answer just now.'};
 const tried=new Set();
+const kindOf=name=>/background/i.test(name)?'background':'grammar';
 function askRow(html){
   const row=document.createElement('div'); row.className='ask'; row.dataset.line=clean(store()[openId].lines).indexOf(html);
   row.innerHTML='<button type="button" data-act="ask">Ask Claude</button><button type="button" data-act="paste">Paste the answer</button>';
@@ -353,6 +355,8 @@ function askRow(html){
 }
 function question_(line){
   const {ref,focus,greek}=grammarParts(line);
+  if(kindOf(store()[openId].name)==='background')
+    return `Please give the Bible background for ${ref}, as a good study commentary would.${focus?` My question: ${focus}`:''}\n\nSay what is well established and what is disputed. Please do not use tables.`;
   return `Please explain, as well as you can, how the Greek grammar works in ${ref}${focus?`, especially this: ${focus}`:''}.\n\n${greek}\n\nExplain how it functions in this passage and what difference it makes to the meaning. I read Greek well. Please do not use tables.`;
 }
 function saying(row,text){
@@ -364,7 +368,7 @@ async function ask(b){
   if(!line||row.dataset.asking) return;
   row.dataset.asking='1'; tried.add(line);
   saying(row,'Asking Claude… this can take a minute.');
-  const r=await askClaude(line);
+  const r=await askClaude(line,kindOf(store()[id].name));
   delete row.dataset.asking;
   if(r.answer){
     const lines=clean(store()[id].lines), at=lines.indexOf(line);

@@ -168,7 +168,7 @@ function ordered(lines){
 // ---- asking Claude
 // A grammar entry is its reference and what was asked, then the Greek, then Claude's answer or the wait for it.
 const ANSWER='<br><br><i>From Claude:</i><br>', WAITING='<br><br><i>Waiting for Claude’s answer.</i>';
-const CLAUDE_URL='https://bible-progress-sync.marklavalley.workers.dev/?grammar';
+const CLAUDE_URL='https://bible-progress-sync.marklavalley.workers.dev/?';   // then grammar or background
 // plain text from Claude: its bold, italic and headings are kept
 const formatted=t=>t.replace(/\r/g,'').trim().replace(/\n{3,}/g,'\n\n').split('\n')
   .map(l=>esc(l).replace(/^#{1,6}\s*(.*)$/,'<b>$1</b>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
@@ -180,12 +180,12 @@ function grammarParts(line){
 }
 const answered=(line,answer)=>grammarParts(line).base+ANSWER+formatted(answer);
 // the sync service holds the key to Claude. Gives back {answer}, or {why} there is none.
-async function askClaude(line){
+async function askClaude(line,kind){
   const pass=localStorage.getItem('sync_passphrase')||'';
   if(!pass) return {why:'sync'};
   const {ref,focus,greek}=grammarParts(line);
   try{
-    const r=await fetch(CLAUDE_URL,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Auth-Key':pass},
+    const r=await fetch(CLAUDE_URL+kind,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Auth-Key':pass},
       body:JSON.stringify({ref,focus,greek})});
     if(r.status===401) return {why:'sync'};
     const d=await r.json();          // a service without this yet sends back no answer and no error
@@ -253,6 +253,16 @@ function grammarAsked(line,refs){
   const focus=[trim(line.slice(end,end+m.index)),trim(line.slice(end+m.index+m[0].length))].filter(Boolean).join(' · ');
   return {refs:refs.slice(0,i),focus};
 }
+// ---- "Lk 2:1 bb Who was Quirinius?" goes to Bible Backgrounds, for Claude to answer
+const BB=/(?<![\p{L}\p{N}])bb(?![\p{L}\p{N}])[\s:.,)\]\-–—]*/iu;
+function backgroundAsked(line,refs){
+  let end=refs[0].at+refs[0].len, i=1;
+  while(i<refs.length&&/^[\s;,&]*(?:and\s*)?$/i.test(line.slice(end,refs[i].at))){ end=refs[i].at+refs[i].len; i++; }
+  const m=BB.exec(line.slice(end)); if(!m) return null;
+  const trim=t=>t.replace(/^[\s,;:.\-–—>→“”"]+|[\s,;:\-–—“”"(\[]+$/g,'');
+  const text=[trim(line.slice(end,end+m.index)),trim(line.slice(end+m.index+m[0].length))].filter(Boolean).join(' · ');
+  return {refs:refs.slice(0,i),text};
+}
 // ---- one line may hold several entries, set off by semicolons: "Lk 1:22 Signs; Tob 12:15 Angels"
 function entries(line){
   const parts=line.split(';');
@@ -306,6 +316,8 @@ function itemsIn(note,known){
     if(!refs.length) continue;
     const g=grammarAsked(line,refs);
     if(g){ out.push({...g,grammar:true,key:`g|${refsKey(g.refs)}|${fold(g.focus)}`}); continue; }
+    const b=backgroundAsked(line,refs);
+    if(b){ out.push({...b,background:true,key:`b|${refsKey(b.refs)}|${fold(b.text)}`}); continue; }
     const q=askedIn(line,refs);
     if(q){ out.push({...q,question:true,key:`q|${refsKey(q.refs)}|${fold(q.text)}`}); continue; }
     const holds=(a,b)=>refs.some(r=>r.at>=a&&r.at<b);
@@ -497,7 +509,8 @@ function newTopic(all,id,name,refs){
 
 // ---- the lists made for the purpose: one of yours by that name is used if there is one
 const MADE={q:['questions',/^\s*questions?\s*$/i,'Questions'],v:['gkvocab',/^\s*greek\s+vocab(?:ulary)?\s*$/i,'Greek Vocab'],
-  g:['gkgrammar',/^\s*greek\s+grammar\s*$/i,'Greek Grammar']};
+  g:['gkgrammar',/^\s*greek\s+grammar\s*$/i,'Greek Grammar'],
+  b:['backgrounds',/^\s*(?:bible\s+)?backgrounds?\s*$/i,'Bible Backgrounds']};
 function listFor(all,kind){
   const [id,like,name]=MADE[kind];
   const mine=Object.entries(all).filter(([,x])=>x&&!x.gone&&like.test(x.name)).sort((a,b)=>!!b[1].t-!!a[1].t)[0];
@@ -570,6 +583,14 @@ function addGrammar(all,x,undo){
     return ordered(lines);
   },undo);
 }
+function addBackground(all,x,undo){
+  const head=esc(listing(x.refs))+(x.text?` — ${esc(x.text)}`:'');
+  return into(all,'b',lines=>{
+    if(lines.some(l=>fold(textOf(l.split('<br>')[0]))===fold(textOf(head)))) return null;
+    lines.push(head+WAITING);
+    return ordered(lines);
+  },undo);
+}
 function addQuestion(all,x,undo){
   const head=esc(listing(x.refs)), line=x.text?`${head} -- ${esc(x.text)}`:head;
   return into(all,'q',lines=>{
@@ -582,6 +603,7 @@ function addQuestion(all,x,undo){
 // one item into the lists: 'filed', 'there' already, or 'ask' which topic
 function put(all,x,undo){
   if(x.question) return addQuestion(all,x,undo);
+  if(x.background) return addBackground(all,x,undo);
   if(x.vocab) return addVocab(all,x,undo);
   if(x.grammar) return addGrammar(all,x,undo);
   const topics=book(all), {one,found,sub}=resolve(x.topic,topics,all);
@@ -682,22 +704,28 @@ function show(html,buttons){
   });
 }
 const listing=refs=>refs.map(written).join('; ');
-const named=x=>x.vocab?x.word:x.question||x.grammar?listing(x.refs):written(x.ref);
-const SPECIAL={question:['Questions','text'],vocab:['Greek Vocab',''],grammar:['Greek Grammar','focus']};
-const special=x=>x.question?SPECIAL.question:x.vocab?SPECIAL.vocab:x.grammar?SPECIAL.grammar:null;
+const named=x=>x.vocab?x.word:x.question||x.grammar||x.background?listing(x.refs):written(x.ref);
+const SPECIAL={question:['Questions','text'],vocab:['Greek Vocab',''],grammar:['Greek Grammar','focus'],background:['Bible Backgrounds','text']};
+const special=x=>SPECIAL[Object.keys(SPECIAL).find(k=>x[k])];
 const dayName=d=>PLAN[d]?formatDate(PLAN[d].date):'';
 
-// ---- every grammar entry still waiting is put to Claude, one at a time
-let asking=false, notBefore=0;
+// ---- every grammar or background entry still waiting is put to Claude, one at a time
+let asking=false, notBefore={};
 async function answerWaiting(){
-  if(asking||Date.now()<notBefore||!localStorage.getItem('sync_passphrase')) return;
-  const all=stored(), id=listFor(all,'g'), x=all[id];
-  const line=x&&!x.gone&&x.lines.find(l=>l.includes(WAITING));
-  if(!line) return;
+  if(asking||!localStorage.getItem('sync_passphrase')) return;
+  const all=stored();
+  let kind, id, line;
+  for(const k of ['g','b']){
+    if(Date.now()<(notBefore[k]||0)) continue;
+    id=listFor(all,k); const x=all[id];
+    line=x&&!x.gone&&x.lines.find(l=>l.includes(WAITING));
+    if(line){ kind=k; break; }
+  }
+  if(!kind) return;
   asking=true;
-  const later_=minutes=>{ notBefore=Date.now()+minutes*60000; };
+  const later_=minutes=>{ notBefore[kind]=Date.now()+minutes*60000; setTimeout(answerWaiting,1000); };
   try{
-    const r=await askClaude(line);
+    const r=await askClaude(line,kind==='b'?'background':'grammar');
     if(!r.answer&&r.why!=='refused'){ later_(r.why==='offline'||r.why==='busy'?5:60); return; }
     const now=r.answer?answered(line,r.answer):line.replace(WAITING,'<br><br><i>Claude could not answer this one.</i>');
     let put_=false;
@@ -707,7 +735,7 @@ async function answerWaiting(){
       const lines=y.lines.slice(); lines[at]=now; all[id]={...y,lines,t:Date.now()}; put_=true;
     });
     if(!ok||!put_){ later_(10); return; }
-    if(r.answer&&card.hidden) show(`<p>Claude answered ${esc(grammarParts(line).ref)}. It is in <b>Greek Grammar</b>.</p>`,
+    if(r.answer&&card.hidden) show(`<p>Claude answered ${esc(grammarParts(line).ref)}. It is in <b>${esc(MADE[kind][2])}</b>.</p>`,
       [{text:'Read it',go:true,value:'read'},{text:'OK'}]).then(a=>{ if(a==='read') location.href='bible/lists.html#'+id; });
     setTimeout(answerWaiting,1000);
   }finally{ asking=false; }
@@ -740,7 +768,7 @@ async function run(day){
       if(day!==undefined) await show('<p>The lists could not be reached just now. Your note is saved, and it will be filed later.</p>',[{text:'OK'}]);
       return;
     }
-    if(filed.some(f=>f.x.grammar)){ notBefore=0; answerWaiting(); }
+    if(filed.some(f=>f.x.grammar||f.x.background)){ notBefore={}; answerWaiting(); }
     const lines=(list,between)=>list.map(f=>`<p>${esc(named(f.x))} ${between} <b>${esc(f.title)}</b></p>`).join('');
     if(filed.length){
       const a=await show('<small>Filed from your notes</small>'+lines(filed,'→')+(day!==undefined?lines(there,'is already under'):''),
@@ -845,7 +873,7 @@ async function check(){
       }
     });
     if(!ok){ await show('<p>Your lists could not be reached. Either there is no connection, or the sync passphrase on this device was not accepted.</p>',[{text:'OK'}]); return; }
-    if(filed.some(f=>f.x.grammar)){ notBefore=0; answerWaiting(); }
+    if(filed.some(f=>f.x.grammar||f.x.background)){ notBefore={}; answerWaiting(); }
     const rows=(head,list)=>list.length?`<h4>${head}</h4>`+list.map(f=>`<p>${esc(named(f.x))} → <b>${esc(f.title)}</b></p>`).join(''):'';
     const names=Object.values(stored()).filter(x=>!x.gone).map(x=>x.name);
     let html='<small>Your notes</small>'+rows('Filed just now',filed)+rows('Already in your lists',there)+rows('Not in your lists',gone);
@@ -874,7 +902,7 @@ async function check(){
           back.push({x,title:r.title}); mark(x.d,x.key,'filed');
         }
       });
-      if(back.some(f=>f.x.grammar)){ notBefore=0; answerWaiting(); }
+      if(back.some(f=>f.x.grammar||f.x.background)){ notBefore={}; answerWaiting(); }
       if(back.length) await show(rows('Filed',back),[{text:'OK',go:true}]);
     }
     await askAll(asks);

@@ -279,16 +279,23 @@ const plain=q=>q.replace(/[?!.]+\s*$/,'')
 
 // an entry is a run of lines up to a blank one, or up to the next heading in capitals
 const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
+// in these lists each line that opens with a reference is an entry of its own
+const PER_LINE=/grammar|background|question/i;
+// your lists in the order they matter to you, then any others
+const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i];
+const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?FIRST_LISTS.length:i; };
 function entriesIn(lists){
   const out=[];
   for(const [id,x] of Object.entries(lists)){
     if(!x||x.gone) continue;
+    const perLine=PER_LINE.test(String(x.name));
     let lines=[];
     const end=()=>{
       if(!lines.length) return;
       const texts=lines.map(L.textOf), text=texts.join('\n');
       const bold=/^\s*<b>(.*?)<\/b>/.exec(lines[0]), ref=L.refsIn(texts[0])[0];
-      let title=bold?L.textOf(bold[1]):texts[0].slice(0,ref?ref.at:texts[0].length).split(/\s(?:--|—|–)\s/)[0];
+      let title=bold?L.textOf(bold[1]):perLine&&ref&&!ref.at?texts[0].split('\n')[0]
+        :texts[0].slice(0,ref?ref.at:texts[0].length).split(/\s(?:--|—|–)\s/)[0];
       title=title.replace(/[\s:;,(—–-]+$/,'').trim()||texts[0].trim();
       // a lone letter is a divider, not an entry
       if(text.trim().length>1) out.push({id,list:String(x.name),title:title.slice(0,80),lines,texts});
@@ -297,7 +304,7 @@ function entriesIn(lists){
     for(const line of L.clean(x.lines)){
       const text=line?L.textOf(line):'';
       if(!text.trim()){ end(); continue; }
-      if(HEADING.test(text)) end();
+      if(HEADING.test(text)||(perLine&&L.refsIn(text)[0]?.at===0)) end();
       lines.push(line);
     }
     end();
@@ -333,7 +340,8 @@ async function fetchMine(){
   }catch(e){ return false; }
 }
 
-const fold=s=>s.toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// capitals, accents and vowel points are all the same to a search
+const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 const SMALL=new Set('A AN THE OF ON ABOUT AND OR TO IN FOR WITH MY'.split(' '));
 // topics whose name (or, for your own entries, wording) has what was typed
@@ -347,17 +355,61 @@ function match(typed){
   mine.forEach((e,i)=>{
     let r=rank(fold(e.title)), line='';
     if(r<0&&q.length>2){ line=e.texts.find(s=>word.test(fold(s)))||''; if(line) r=4; }
+    if(r<0&&all.length>1){ line=e.texts.find(s=>{ const f=fold(s); return all.every(w=>w.test(f)); })||''; if(line) r=5; }
     if(r>=0) own.push([r,i,line]);
   });
   ob.forEach((t,i)=>{ const r=rank(fold(t[0])); if(r>=0) open.push([r,i,t[1].length]); });
-  own.sort((a,b)=>a[0]-b[0]);
+  own.sort((a,b)=>weight(mine[a[1]].list)-weight(mine[b[1]].list)||a[0]-b[0]);
   open.sort((a,b)=>a[0]-b[0]||b[2]-a[2]);
   return {own,open};
+}
+// the line that has what was looked for, cut down to the part around it
+function around(text,wanted){
+  const lines=text.split('\n'), has=w=>wanted.some(x=>w.startsWith(x));
+  const line=lines.find(l=>fold(l).split(' ').some(has))||lines[0];
+  if(line.length<=90) return line;
+  const at=[...line.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].find(m=>has(fold(m[0])))?.index||0;
+  const from=at>30?line.lastIndexOf(' ',at-20)+1:0;
+  return (from?'…':'')+line.slice(from,from+90).replace(/\s\S*$/,'')+'…';
+}
+const span=(c,v,c2,v2)=>[c*1000+v,c2*1000+(v2||999)];
+function meet(a,b){
+  if(a.book!==b[0]) return false;
+  const [from,to]=span(a.ch,a.v,a.c2,a.v2), [from2,to2]=span(b[1],b[2],b[3],b[4]);
+  return from<=to2&&from2<=to;
+}
+// Your own entries that have what was searched for, list by list in the order they matter.
+// The search is {q: English words}, {refs: references} or {groups: for each Greek or Hebrew word, its forms}.
+function yours(query){
+  const hits=[];
+  if(query.q!==undefined){
+    const words=fold(query.q).split(' ').filter(w=>!SMALL.has(w));
+    for(const [,i,line] of match(query.q).own) hits.push([i,around(line||mine[i].texts[0],words)]);
+  }else if(query.refs){
+    mine.forEach((e,i)=>{
+      const has=s=>L.refsIn(s).some(a=>query.refs.some(b=>meet(a,b)));
+      const text=e.texts.find(has); if(text===undefined) return;
+      const line=text.split('\n').find(has)||text.split('\n')[0];
+      hits.push([i,line.length>90?line.slice(0,90)+'…':line]);
+    });
+  }else{
+    const groups=query.groups.map(g=>g.map(fold).filter(Boolean)).filter(g=>g.length);
+    if(groups.length) mine.forEach((e,i)=>{
+      const words=new Set(fold(e.texts.join('\n')).split(' '));
+      if(groups.every(g=>g.some(w=>words.has(w)))) hits.push([i,around(e.texts.join('\n'),groups.flat())]);
+    });
+  }
+  const lists=new Map();
+  for(const [i,small] of hits){
+    const e=mine[i]; if(!lists.has(e.id)) lists.set(e.id,{name:e.list,rows:[]});
+    lists.get(e.id).rows.push({i,small:small===e.title?'':small});
+  }
+  return [...lists.values()].sort((a,b)=>weight(a.name)-weight(b.name)||a.name.localeCompare(b.name));
 }
 // the address of a topic on the topic page
 const address=(kind,i)=>new URLSearchParams({[kind]:kind==='o'?ob[i][0]:`${mine[i].id}|${mine[i].title}`}).toString();
 
-return {L,NAMES,SHORT,ONE_CHAPTER,place,full,referencesOnly,plain,load,readMine,fetchMine,match,fold,capital,address,
+return {L,NAMES,SHORT,ONE_CHAPTER,place,full,referencesOnly,plain,load,readMine,fetchMine,match,yours,fold,capital,address,
   ob:()=>ob, mine:()=>mine};
 })();
 const {L,NAMES,ONE_CHAPTER,place,full,capital,fold}=TF;
