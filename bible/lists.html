@@ -49,6 +49,8 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
 #editor div,#editor p{margin:0;padding:3px 0}
 .tools{display:flex;justify-content:space-between;margin-top:28px;border-top:1px solid var(--line);padding-top:8px}
 .tools button{color:var(--acc);font-size:15px}
+#shut{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;padding:0 20px;background:var(--fill);color:var(--on-fill);border-radius:22px;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+#one{padding-bottom:64px}
 #pop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}
 #card{width:100%;max-width:34em;max-height:80vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 #card header{display:flex;justify-content:space-between;gap:8px;padding:4px 14px}
@@ -80,6 +82,7 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
   <div id="view"></div>
   <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="The entries in this list" spellcheck="false" hidden></div>
   <div class="tools"><button type="button" data-act="rename">Rename list</button><button type="button" data-act="delete">Delete list</button></div>
+  <button type="button" id="shut" data-act="shut">Close</button>
 </section>
 <p class="note" id="status"></p>
 </main>
@@ -304,7 +307,7 @@ function show(){
 // ---- editing
 function mode(on){
   editing=on;
-  $('editor').hidden=!on; $('view').hidden=on;
+  $('editor').hidden=!on; $('view').hidden=on; $('shut').hidden=on;   // while editing, Done comes first
   document.querySelectorAll('[data-cmd]').forEach(b=>b.hidden=!on);
   $('mode').textContent=on?'Done':'Edit'; $('mode').dataset.act=on?'done':'edit';
 }
@@ -418,6 +421,7 @@ document.addEventListener('click',e=>{
     location.hash=id; show(); edit();
   }
   else if(act==='edit') edit();
+  else if(act==='shut') location.hash='';
   else if(act==='done') finish();
   else if(act==='undo'&&before){ change(openId,{lines:before}); before=null; $('said').hidden=true; drawView(); }
   else if(act==='rename'){
