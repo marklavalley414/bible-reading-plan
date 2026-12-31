@@ -8,14 +8,21 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse`
   .split('|').map(x=>x.split('='));
 const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
+// the books of the Apocrypha (numbered 66 on, so the other books keep their numbers)
+const APOC=true;          // the search and topic pages have no text for them, and turn this off
+BOOKS.push(...[['Tobit','tob tb'],['Judith','jdt jth jdth'],['Additions to Esther',''],['Wisdom of Solomon','wisdom wisd wis'],
+  ['Sirach','sir sira ecclesiasticus ecclus wisdomofbensira'],['Baruch','bar'],['1 Maccabees','1macc 1mac 1mc 1ma'],['2 Maccabees','2macc 2mac 2mc 2ma']]);
+// where each one stands among the other books in a Catholic Bible
+const AFTER={66:15.1,67:15.2,68:16.1,72:16.2,73:16.3,69:21.1,70:21.2,71:24.1};
+const rank=book=>AFTER[book]??book;
 const alias=new Map(), full=new Set();
 BOOKS.forEach(([name,short],i)=>{ full.add(squash(name)); for(const a of [name,...short.split(' ')]) alias.set(squash(a),i); });
 ['psalm','songofsolomon'].forEach(a=>full.add(a));
 const ONE_CHAPTER=new Set([30,56,62,63,64]);
 // short forms that are also ordinary words: in the middle of a sentence they need a verse number
-const WORDS=new Set('is am ac ex ob mar act sos na pr ru'.split(' '));
+const WORDS=new Set('is am ac ex ob mar act sos na pr ru sir bar wisdom'.split(' '));
 // a reference with its book named: "1 Cor 13:4-7", "Gen 3", "Jer 4:23ff."
-const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|\p{L}+))\.?\s?(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|Wisdom of (?:Solomon|Ben Sira)|\p{L}+))\.?\s?(\d{1,3}|[A-F](?=[:.]\d))(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
 // more from the same book, straight after one: "; 22:11", ", 9"
 const MORE=/(\s*[;,]\s*|\s+(?:and|&)\s+)(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/uy;
 const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3'};
@@ -27,8 +34,10 @@ function place(book,ch,v,ff,c2,v2){
 }
 function read(m){
   const name=squash(m[1].replace(/^(III|II|I|First|Second|Third)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
-  const book=alias.get(name); if(book===undefined) return null;
-  const [ch,v,c2,v2]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
+  let book=alias.get(name); if(book===undefined) return null;
+  let [ch,v,c2,v2]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
+  if(Number.isNaN(ch)){ if(book!==16) return null; book=68; ch=m[2].toUpperCase().charCodeAt(0)-64; }
+  if(book>65&&!APOC) return null;
   return {...place(book,ch,v,m[4],c2,v2),name};
 }
 // the book named at exactly this spot, if any
@@ -140,7 +149,7 @@ function ordered(lines){
   const out=lines.slice(); let slots=[];
   const settle=()=>{
     const sorted=slots.map(n=>({line:lines[n],r:leading(textOf(lines[n]))}))
-      .sort((x,y)=>x.r.book-y.r.book||x.r.ch-y.r.ch||x.r.v-y.r.v||x.r.c2-y.r.c2||x.r.v2-y.r.v2);
+      .sort((x,y)=>rank(x.r.book)-rank(y.r.book)||x.r.ch-y.r.ch||x.r.v-y.r.v||x.r.c2-y.r.c2||x.r.v2-y.r.v2);
     slots.forEach((n,k)=>out[n]=sorted[k].line); slots=[];
   };
   lines.forEach((l,n)=>{ if(!l) return; if(leading(textOf(l))) slots.push(n); else settle(); });
@@ -149,12 +158,13 @@ function ordered(lines){
 }
 
 const WAIT=45*60*1000, URL_='https://bible-progress-sync.marklavalley.workers.dev/';
-const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|2 Chron|Ezra|Neh|Esth|Job|Ps|Prov|Ecc|Song|Isa|Jer|Lam|Ezek|Dan|Hos|Joel|Amos|Obad|Jonah|Mic|Nah|Hab|Zeph|Hag|Zech|Mal|Mt|Mk|Lk|Jn|Acts|Rom|1 Cor|2 Cor|Gal|Eph|Phil|Col|1 Thess|2 Thess|1 Tim|2 Tim|Titus|Phlm|Heb|Jam|1 Pet|2 Pet|1 Jn|2 Jn|3 Jn|Jude|Rev'.split('|');
+const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|2 Chron|Ezra|Neh|Esth|Job|Ps|Prov|Ecc|Song|Isa|Jer|Lam|Ezek|Dan|Hos|Joel|Amos|Obad|Jonah|Mic|Nah|Hab|Zeph|Hag|Zech|Mal|Mt|Mk|Lk|Jn|Acts|Rom|1 Cor|2 Cor|Gal|Eph|Phil|Col|1 Thess|2 Thess|1 Tim|2 Tim|Titus|Phlm|Heb|Jam|1 Pet|2 Pet|1 Jn|2 Jn|3 Jn|Jude|Rev|Tob|Jdt|Esth|Wis|Sir|Bar|1 Macc|2 Macc'.split('|');
 // a reference as the lists write it
 function written(r){
   const v=r.v, to=r.v2;
   let p;
   if(ONE_CHAPTER.has(r.book)) p=v?(to&&to!==v?`${v}-${to}`:`${v}`):'';
+  else if(r.book===68) p=`${String.fromCharCode(64+r.ch)}${v?':'+v+(!to?'ff':to!==v?'-'+to:''):''}`;   // Esth C:14
   else if(r.c2!==r.ch) p=`${r.ch}${v?':'+v:''}-${r.c2}${to?':'+to:''}`;
   else p=v?`${r.ch}:${v}${!to?'ff':to!==v?'-'+to:''}`:`${r.ch}`;
   return `${SHORT[r.book]} ${p}`.trim();
@@ -287,7 +297,7 @@ function near(name,topics){
 }
 
 // ---- putting a reference in
-const before_=(a,b)=>a.book-b.book||a.ch-b.ch||a.v-b.v;
+const before_=(a,b)=>rank(a.book)-rank(b.book)||a.ch-b.ch||a.v-b.v;
 // where in a line's html a place in its words falls
 function htmlAt(html,pos){
   let i=0, n=0;
