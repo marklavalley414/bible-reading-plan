@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Topics</title>
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKbf7PsrsPURb4.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFL2-RHBgUK5fbjKxRpbBtJPyRpocKUf7PsrsPURb4.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbCjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:normal;font-weight:700;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFO2-RHBgUK5fbjKxRpbBtJPyRpocojWqbNjM7-f7e0Mls.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT7LmqeHWdb-MCw.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Greek Text';font-style:italic;font-weight:400;font-display:swap;src:url(https://fonts.gstatic.com/s/gentiumbookplus/v1/vEFN2-RHBgUK5fbjKxRpbBtJPyRpocKdT73mqeHWdb-MCw.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+:root{color-scheme:light dark;--bg:light-dark(#fbf7ee,#17140f);--ink:light-dark(#24201a,#ece4d3);--mut:light-dark(#746a5c,#a29782);
+  --acc:light-dark(#8a2b22,#e29080);--line:light-dark(#e3d9c6,#383126);
+  --fill:light-dark(#8a2b22,#9d4337);--on-fill:light-dark(#fbf7ee,#f8f1e2);
+  --serif:'Greek Text',"Iowan Old Style","Palatino",Cardo,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--serif)}
+a{color:var(--acc);text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-height:44px}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:44em;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom))}
+header.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 16px 6px;border-bottom:1px solid var(--line)}
+header.top h1{margin:0;font:italic 400 19px var(--serif)}
+header.top a{padding:8px 0}
+header.top a:last-child{justify-self:end}
+input{display:block;width:100%;min-height:46px;margin:14px 0 6px;padding:6px 12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:20px}
+[hidden]{display:none!important}
+.note{margin:6px 0;color:var(--mut);font-size:15px;font-style:italic}
+#found h2,#topic h3{margin:18px 0 2px;font:italic 400 16px var(--serif);color:var(--mut)}
+#found button{display:block;width:100%;min-height:42px;padding:6px 0;border-bottom:1px solid var(--line);color:var(--acc);text-align:left}
+#found button small{display:block;color:var(--mut);font-size:14px;font-style:italic}
+#tries{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#tries button{min-height:36px;padding:2px 12px;border:1px solid var(--line);border-radius:18px;color:var(--acc);font-size:15px}
+#all{margin-top:6px;color:var(--acc);text-decoration:underline}
+#topic h2{margin:6px 0;font:700 22px var(--serif);overflow-wrap:anywhere}
+#export{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#export button{min-height:40px;padding:0 14px;border:1px solid var(--acc);border-radius:6px;color:var(--acc);font-size:15px}
+#refs{width:100%;font:16px/1.5 var(--serif);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+#lines p{margin:0;padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#lines p.sub{padding-left:1.4em}
+.ref,.see{display:inline;min-height:0;padding:2px 0;color:var(--acc);text-decoration:underline;text-underline-offset:3px;line-height:1.9;white-space:nowrap}
+.see{white-space:normal;text-align:left}
+#pop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)}
+#card{width:100%;max-width:34em;max-height:80vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#card header{display:flex;justify-content:space-between;gap:8px;padding:4px 14px}
+#card h3{margin:0;align-self:center;font:700 19px var(--serif)}
+#card header button{color:var(--acc)}
+#text{overflow:auto;padding:4px 14px 10px;font-size:19px}
+#text p{margin:6px 0}
+#text sup{color:var(--acc);font-size:12px;margin-right:4px}
+#card footer{padding:6px 14px 10px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+footer.page{margin-top:28px;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header class="top"><a href="../">‹ Plan</a><h1>Topics</h1><a href="search.html">Search ›</a></header>
+<main>
+<section id="home">
+  <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="A subject" aria-label="A subject">
+  <p class="note" id="status"></p>
+  <div id="found"></div>
+  <div id="start">
+    <p class="note">Try one of these:</p>
+    <div id="tries"></div>
+    <p class="note">Nave’s wording is about a hundred years old. If a subject is missing, try another word for it, such as Anxiety for worry.</p>
+  </div>
+</section>
+<section id="topic" hidden>
+  <p><button type="button" id="all">‹ All topics</button></p>
+  <h2 id="name"></h2>
+  <div id="export"><button type="button" id="copy">Copy references</button><button type="button" id="share">Share…</button></div>
+  <textarea id="refs" rows="8" aria-label="The references, ready to copy" readonly hidden></textarea>
+  <div id="lines"></div>
+</section>
+<footer class="page">Nave’s Topical Bible by Orville J. Nave (public domain), from the CrossWire Bible Society’s edition.</footer>
+</main>
+<div id="pop" hidden>
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
+    <header><h3 id="title"></h3><button type="button" id="close">Close</button></header>
+    <div id="text"></div>
+    <footer>Berean Literal Bible · <a id="chapter" href="./">Open the chapter ›</a></footer>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const NAMES='Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalm|Proverbs|Ecclesiastes|Song of Songs|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
+const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|2 Chron|Ezra|Neh|Esth|Job|Ps|Prov|Ecc|Song|Isa|Jer|Lam|Ezek|Dan|Hos|Joel|Amos|Obad|Jonah|Mic|Nah|Hab|Zeph|Hag|Zech|Mal|Mt|Mk|Lk|Jn|Acts|Rom|1 Cor|2 Cor|Gal|Eph|Phil|Col|1 Thess|2 Thess|1 Tim|2 Tim|Titus|Phlm|Heb|Jam|1 Pet|2 Pet|1 Jn|2 Jn|3 Jn|Jude|Rev'.split('|');
+const ONE_CHAPTER=new Set([30,56,62,63,64]);
+const TRIES=['HOSPITALITY','FORGIVENESS','ANXIETY','LIBERALITY','AFFLICTIONS AND ADVERSITIES','PRAYER','ANGELS','HOPE'];
+
+let topics=null, loading=null, byName=null;
+function load(){
+  if(!loading) loading=fetch('search/topics.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d=>{ topics=d.t; byName=new Map(topics.map((t,i)=>[t[0],i])); return topics; })
+    .catch(e=>{ loading=null; throw e; });
+  return loading;
+}
+
+// ---- references
+// "7-9", "7", "8" (a whole chapter) or "7:1–8:3"; without the chapter when it has just been said
+function place([book,c,v,c2,v2],bare){
+  if(ONE_CHAPTER.has(book)) return v?(v2!==v?`${v}-${v2}`:`${v}`):'';
+  const head=v?(bare?`${v}`:`${c}:${v}`):`${c}`;
+  if(c2!==c) return `${head}-${c2}${v2?':'+v2:''}`;
+  return v&&v2!==v?`${head}-${v2}`:head;
+}
+const full=r=>`${SHORT[r[0]]} ${place(r)}`.trim();
+
+// ---- finding topics
+const fold=s=>s.toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+const wording=t=>t[1].map(line=>line.slice(1).filter(p=>typeof p==='string').join(' '));
+let shown=40;
+function find(){
+  const q=fold($('q').value), box=$('found');
+  $('start').hidden=!!q; $('status').textContent=''; box.textContent='';
+  if(!q||!topics) return;
+  const start=[], inside=[], under=[];
+  const word=new RegExp(`(^| )${q}`);
+  topics.forEach((t,i)=>{
+    const name=fold(t[0]);
+    if(name===q) start.unshift([i]);
+    else if(name.startsWith(q)) start.push([i]);
+    else if(word.test(name)) inside.push([i]);
+    else if(q.length>2){
+      const hit=wording(t).find(s=>word.test(fold(s)));
+      if(hit) under.push([i,hit.replace(/[\s;,:]+$/,'').trim()]);
+    }
+  });
+  const names=[...start,...inside];
+  const row=([i,hit])=>`<button type="button" data-t="${i}">${esc(topics[i][0])}${hit?`<small>${esc(hit.slice(0,90))}</small>`:''}</button>`;
+  let html=names.map(row).join('');
+  if(under.length) html+=`<h2>Mentioned under other topics (${under.length})</h2>`+under.slice(0,shown).map(row).join('')
+    +(under.length>shown?'<button type="button" id="more">Show more</button>':'');
+  box.innerHTML=html;
+  if(!html) $('status').textContent='No topic has that word. Try another word for it, or fewer letters.';
+}
+
+// ---- one topic
+let open=-1;
+function lineHTML(line){
+  let html='', last=null, between='';
+  for(const p of line.slice(1)){
+    if(typeof p==='string'){ html+=esc(p); between+=p; continue; }
+    if(p[0]==='see'){ html+=`<button type="button" class="see" data-t="${p[1]}">${esc(topics[p[1]][0])}</button>`; last=null; continue; }
+    const [book,c]=p, sep=between.trim();
+    let label;
+    if(last&&last[0]===book&&(sep===','||sep===';'||sep==='')){
+      label=place(p,sep===','&&!ONE_CHAPTER.has(book)&&last[3]===c&&!!p[2]&&!!last[2]);
+      if(!label) label=full(p);
+    } else label=full(p);
+    // a space after the comma reads better
+    if(sep===','&&between===',') html+=' ';
+    html+=`<a class="ref" href="./#e${p[0]}-${p[1]}" data-r="${p.join(',')}">${esc(label)}</a>`;
+    last=p; between='';
+  }
+  return `<p${line[0]?' class="sub"':''}>${html}</p>`;
+}
+function references(){
+  const seen=new Set();
+  for(const line of topics[open][1]) for(const p of line.slice(1)) if(Array.isArray(p)&&p[0]!=='see') seen.add(full(p));
+  return [...seen];
+}
+function show(){
+  const p=new URLSearchParams(location.hash.slice(1)), name=p.get('t');
+  const i=name!==null&&topics?byName.get(name):undefined;
+  close();
+  $('home').hidden=i!==undefined; $('topic').hidden=i===undefined;
+  if(i===undefined){
+    $('q').value=p.get('q')||''; open=-1; find(); return;
+  }
+  open=i; const t=topics[i];
+  $('name').textContent=t[0]; $('lines').innerHTML=t[1].map(lineHTML).join('');
+  const n=references().length;
+  $('export').hidden=!n; $('refs').hidden=true; $('share').hidden=!navigator.share;
+  $('copy').textContent=`Copy ${n===1?'the reference':`all ${n.toLocaleString()} references`}`;
+  scrollTo(0,0);
+}
+let listAt=0, fromList=false;
+function go(i){
+  if(open<0){ listAt=scrollY; fromList=true; }
+  location.hash=new URLSearchParams({t:topics[i][0]}).toString();
+}
+function home(){
+  const q=$('q').value.trim();
+  history.pushState(null,'',q?'#'+new URLSearchParams({q}):location.pathname); show(); scrollTo(0,fromList?listAt:0);
+}
+
+async function copyRefs(){
+  const list=references();
+  try{ await navigator.clipboard.writeText(list.join('; '));
+    $('copy').textContent=`Copied ${list.length.toLocaleString()} ${list.length===1?'reference':'references'}`; }
+  catch(e){ const box=$('refs'); box.value=list.join('; '); box.hidden=false; box.focus(); box.select(); }
+}
+
+// ---- the pop-up, in the Berean Literal Bible
+const texts={};
+const bookText=i=>texts[i]||(texts[i]=fetch(`data/e${i}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+  .catch(e=>{ delete texts[i]; throw e; }));
+const parsed=h=>new DOMParser().parseFromString(h,'text/html').body;
+let asked=0, opener=null;
+async function popUp(b){
+  const [book,ch,v,c2,v2]=b.dataset.r.split(',').map(Number), mine=++asked;
+  const where=place([book,ch,v,c2,v2]);
+  $('title').textContent=`${NAMES[book]} ${where}`.trim();
+  $('text').innerHTML='<p class="note">Loading…</p>';
+  $('chapter').href=`./#e${book}-${ch}`;
+  opener=b; $('pop').hidden=false; document.body.style.overflow='hidden';
+  $('close').focus();
+  let data;
+  try{ data=await bookText(book); }
+  catch(e){ if(mine===asked) $('text').innerHTML='<p class="note">The text could not be loaded. Check your connection and try again.</p>'; return; }
+  if(mine!==asked) return;
+  let html='';
+  for(let c=ch;c<=Math.min(c2,ch+4);c++){
+    for(const [n,line] of data.ch[c]||[]){
+      if(c===ch&&v&&n<v) continue;
+      if(c===c2&&v2&&n>v2) continue;
+      html+=`<p><sup>${c2!==ch?c+':':''}${n}</sup>${esc(parsed(line).textContent)}</p>`;
+    }
+  }
+  if(c2>ch+4) html+='<p class="note">Open the chapter to read further.</p>';
+  $('text').innerHTML=html;
+  $('text').scrollTop=0;
+}
+function close(){
+  if($('pop').hidden) return;
+  asked++; $('pop').hidden=true; document.body.style.overflow='';
+  if(opener) opener.focus({preventScroll:true});
+}
+
+document.addEventListener('click',e=>{
+  if(e.target===$('pop')) return close();
+  const b=e.target.closest('button,a[data-r]'); if(!b) return;
+  if(b.dataset.r){ e.preventDefault(); popUp(b); }
+  else if(b.dataset.t!==undefined) go(+b.dataset.t);
+  else if(b.dataset.name){ $('q').value=''; go(byName.get(b.dataset.name)); }
+  else if(b.id==='close') close();
+  else if(b.id==='all') home();
+  else if(b.id==='copy') copyRefs();
+  else if(b.id==='share') navigator.share({text:references().join('; ')}).catch(()=>{});
+  else if(b.id==='more'){ shown+=100; find(); }
+});
+$('q').addEventListener('input',()=>{
+  shown=40; const q=$('q').value.trim();
+  history.replaceState(null,'',q?'#'+new URLSearchParams({q}):location.pathname); find();
+});
+$('q').addEventListener('keydown',e=>{ if(e.key==='Enter') $('q').blur(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+addEventListener('hashchange',show);
+
+$('status').textContent='Loading the topics…';
+load().then(()=>{
+  $('status').textContent='';
+  $('tries').innerHTML=TRIES.filter(n=>byName.has(n)).map(n=>`<button type="button" data-name="${esc(n)}">${esc(n)}</button>`).join('');
+  show();
+}).catch(()=>{ $('status').textContent='The topics could not be loaded. Check your connection and reload this page.'; });
+</script>
+</body>
+</html>
