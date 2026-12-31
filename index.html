@@ -777,6 +777,7 @@ function whatIsMissing(copy){
   const notes=[], times=[], words=[], lists=[], mine=myWords(), have=myLists(); let changed=0;
   for(const [k,e] of Object.entries(copy.notes||{})){
     if(typeof e.v!=='string'||nothing(e.v)) continue;
+    if(k.startsWith('fl_')) continue;
     if(k.startsWith('vw_')){ if(!mine[k.slice(3)]) words.push([k.slice(3),e.v]); continue; }
     if(k.startsWith('ls_')){ const id=k.slice(3); if(!have[id]||have[id].gone) lists.push([id,e.v]); continue; }
     if(!/^(rt_)?\d+$/.test(k)) continue;
@@ -1738,4 +1739,5 @@ document.addEventListener('visibilitychange',()=>{
   });
 })();
 </script>
+<script src="filing.js"></script>
 </body></html>

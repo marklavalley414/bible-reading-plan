@@ -1,0 +1,506 @@
+// Files a note such as  Ex 3:2 “Angels”  (or  Ex 3:2 > Angels) into the topic lists, 45 minutes after
+// the note was last changed. A topic that does not exist is asked about. (page_build.py writes the
+// site's filing.js, putting in the Lists page's own way of reading references.)
+(()=>{
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---- references: the books in Bible order, each with the short forms people use
+const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num nu nm|Deuteronomy=deut deu dt|Joshua=josh jos|Judges=judg jdg jgs|Ruth=rth ru|1 Samuel=1sam 1sm 1sa|2 Samuel=2sam 2sm 2sa|1 Kings=1kgs 1ki 1kin|2 Kings=2kgs 2ki 2kin|1 Chronicles=1chron 1chr 1ch|2 Chronicles=2chron 2chr 2ch|Ezra=ezr|Nehemiah=neh|Esther=esth est|Job=jb|Psalms=psalm ps pss psa|Proverbs=prov pro prv pr|Ecclesiastes=eccl eccles ecc qoh|Song of Songs=songofsolomon song sos canticles cant|Isaiah=isa is|Jeremiah=jer|Lamentations=lam|Ezekiel=ezek eze ezk|Daniel=dan dn|Hosea=hos|Joel=jl|Amos=am|Obadiah=obad ob|Jonah=jon jnh|Micah=mic|Nahum=nah na|Habakkuk=hab|Zephaniah=zeph zep|Haggai=hag hg|Zechariah=zech zec|Malachi=mal|Matthew=matt mat mt|Mark=mrk mk mar|Luke=luk lk|John=joh jn jhn|Acts=act ac|Romans=rom ro rm|1 Corinthians=1cor 1co|2 Corinthians=2cor 2co|Galatians=gal ga|Ephesians=eph|Philippians=phil php|Colossians=col|1 Thessalonians=1thess 1thes 1th|2 Thessalonians=2thess 2thes 2th|1 Timothy=1tim 1ti|2 Timothy=2tim 2ti|Titus=tit|Philemon=phlm phm philem|Hebrews=heb|James=jas jam jm|1 Peter=1pet 1pe 1pt|2 Peter=2pet 2pe 2pt|1 John=1jn 1jo 1joh|2 John=2jn 2jo 2joh|3 John=3jn 3jo 3joh|Jude=jud jd|Revelation=rev rv apocalypse`
+  .split('|').map(x=>x.split('='));
+const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
+const alias=new Map(), full=new Set();
+BOOKS.forEach(([name,short],i)=>{ full.add(squash(name)); for(const a of [name,...short.split(' ')]) alias.set(squash(a),i); });
+['psalm','songofsolomon'].forEach(a=>full.add(a));
+const ONE_CHAPTER=new Set([30,56,62,63,64]);
+// short forms that are also ordinary words: in the middle of a sentence they need a verse number
+const WORDS=new Set('is am ac ex ob mar act sos na pr ru'.split(' '));
+// a reference with its book named: "1 Cor 13:4-7", "Gen 3", "Jer 4:23ff."
+const REF=/(?<![\p{L}\d])((?:[123]\s?|(?:III|II|I|First|Second|Third)\s)?(?:Song of (?:Songs|Solomon)|\p{L}+))\.?\s?(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/giu;
+// more from the same book, straight after one: "; 22:11", ", 9"
+const MORE=/(\s*[;,]\s*|\s+(?:and|&)\s+)(\d{1,3})(?:[:.](\d{1,3})[a-c]?)?(ff?(?!\p{L})\.?)?(?:[-–—](\d{1,3})(?:[:.](\d{1,3}))?[a-c]?)?(?![\p{L}\d])/uy;
+const ORDINAL={i:'1',ii:'2',iii:'3',first:'1',second:'2',third:'3'};
+function place(book,ch,v,ff,c2,v2){
+  if(ONE_CHAPTER.has(book)&&!v){ v=ch; ch=1; if(c2&&!v2){ v2=c2; c2=1; } }
+  else if(v&&c2&&!v2){ v2=c2; c2=ch; }
+  // "ff" means from here on, to the end of the chapter
+  return {book,ch,v,c2:c2||ch,v2:v2||(ff||(c2&&c2!==ch)?0:v),ff:ff?1:0};
+}
+function read(m){
+  const name=squash(m[1].replace(/^(III|II|I|First|Second|Third)\s/i,x=>ORDINAL[x.trim().toLowerCase()]));
+  const book=alias.get(name); if(book===undefined) return null;
+  const [ch,v,c2,v2]=[m[2],m[3],m[5],m[6]].map(x=>x?+x:0);
+  return {...place(book,ch,v,m[4],c2,v2),name};
+}
+// the book named at exactly this spot, if any
+function namedAt(text,at){
+  REF.lastIndex=at; const m=REF.exec(text);
+  return m&&m.index===at&&read(m);
+}
+// every reference in a piece of running text
+function refsIn(text){
+  const found=[]; let from=0, m;
+  for(;;){
+    REF.lastIndex=from; if(!(m=REF.exec(text))) break;
+    const r=read(m);
+    const capital=/^[^\p{L}]*\p{Lu}/u.test(m[1]);
+    const sure=r&&(m.index===0||(capital&&(m[3]||full.has(r.name)||!WORDS.has(r.name))));
+    if(!sure){ from=m.index+1; continue; }
+    found.push({...r,at:m.index,len:m[0].length});
+    let last=r, end=m.index+m[0].length;
+    for(;;){
+      MORE.lastIndex=end; const n=MORE.exec(text); if(!n) break;
+      const at=n.index+n[1].length, stop=n.index+n[0].length;
+      if(namedAt(text,at)) break;          // "; 1 Cor" starts another book
+      let [a,b,c2,v2]=[n[2],n[3],n[5],n[6]].map(x=>x?+x:0);
+      if(!b){
+        // a number alone: a verse after a comma, a chapter after a chapter; anything else is unsure
+        if(/and|&/.test(n[1])||!/^\s*(?:$|[;,.)\]?!:"”’\-–—(\[]|and\b|&)/.test(text.slice(stop))) break;
+        if(ONE_CHAPTER.has(last.book)){ b=a; a=1; }
+        else if(last.v){ if(n[1].includes(';')) break; b=a; a=last.c2; }
+      }
+      last=place(last.book,a,b,n[4],c2,v2);
+      found.push({...last,at,len:stop-at});
+      end=stop;
+    }
+    from=end;
+  }
+  return found;
+}
+// the reference an entry begins with, after any bullet or number
+function leading(text){
+  const t=text.replace(/^[\s•·◦▪*\-–—\[("“]+/,'');
+  for(const s of [t,t.replace(/^\d{1,3}[.)]\s+/,'')]){ const r=refsIn(s)[0]; if(r&&r.at===0) return r; }
+  return null;
+}
+
+// ---- lines. A line is kept as text with only <b>, <i> and <br> in it.
+const BLOCK=/^(P|DIV|LI|UL|OL|H[1-6]|TR|TABLE|THEAD|TBODY|BLOCKQUOTE|PRE|SECTION|ARTICLE|HR|DL|DT|DD)$/;
+function toLines(root){
+  const lines=[]; let runs=[];
+  const flush=()=>{
+    while(runs.length&&runs[runs.length-1].br) runs.pop();
+    let html='', b=false, i=false;
+    for(const r of runs){
+      const nb=!r.br&&r.b, ni=!r.br&&r.i;
+      if(b!==nb||i!==ni){ if(i) html+='</i>'; if(b) html+='</b>'; if(nb) html+='<b>'; if(ni) html+='<i>'; b=nb; i=ni; }
+      html+=r.br?'<br>':esc(r.text);
+    }
+    if(i) html+='</i>'; if(b) html+='</b>';
+    lines.push(/^(<\/?[bi]>|\s|\u00a0)*$/.test(html)?'':html.replace(/\s+$/,'')); runs=[];
+  };
+  const walk=(node,b,i,pre)=>{
+    if(node.nodeType===3){
+      let text=pre?node.nodeValue:node.nodeValue.replace(/[\n\r\t ]+/g,' ');
+      if(!runs.length) text=text.replace(/^[\n\r ]+/,'');
+      if(text) runs.push({text,b,i});
+      return;
+    }
+    if(node.nodeType!==1||/^(SCRIPT|STYLE|META|LINK|TITLE|HEAD|TEMPLATE)$/.test(node.tagName)) return;
+    const tag=node.tagName;
+    if(tag==='BR'){ runs.push({br:true}); return; }
+    const w=node.style.fontWeight, s=node.style.fontStyle;
+    b=w?(w==='bold'||w==='bolder'||+w>=600):b||/^(B|STRONG|H[1-6])$/.test(tag);
+    i=s?s==='italic':i||tag==='I'||tag==='EM';
+    pre=pre||tag==='PRE'||/^pre/.test(node.style.whiteSpace);
+    if(!BLOCK.test(tag)){ node.childNodes.forEach(n=>walk(n,b,i,pre)); return; }
+    if(runs.length) flush();
+    const before=lines.length;
+    node.childNodes.forEach(n=>walk(n,b,i,pre));
+    if(runs.length||lines.length===before) flush();
+  };
+  root.childNodes.forEach(n=>walk(n,false,false,false));
+  if(runs.length) flush();
+  return lines;
+}
+const parsed=html=>new DOMParser().parseFromString(html,'text/html').body;
+// whatever comes from storage or another device is cleaned again before it is shown
+const clean=lines=>(Array.isArray(lines)?lines:[]).map(l=>toLines(parsed(`<div>${l}</div>`))[0]||'');
+const textOf=html=>parsed(html.replace(/<br>/g,'\n')).textContent;
+
+function linkUp(p){
+  const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT), nodes=[];
+  let all='';
+  while(walker.nextNode()){
+    const n=walker.currentNode;
+    if(n.nodeType===3){ nodes.push([n,all.length]); all+=n.nodeValue; }
+    else if(n.tagName==='BR') all+='\n';
+  }
+  const refs=refsIn(all).reverse();
+  for(const [node,start] of nodes) for(const r of refs){
+    const from=Math.max(r.at-start,0), to=Math.min(r.at+r.len-start,node.nodeValue.length);
+    if(from>=to) continue;
+    const mid=node.splitText(from); mid.splitText(to-from);
+    const b=document.createElement('button'); b.type='button'; b.className='ref';
+    Object.assign(b.dataset,{book:r.book,ch:r.ch,v:r.v,c2:r.c2,v2:r.v2,ff:r.ff});
+    b.textContent=mid.nodeValue; mid.replaceWith(b);
+  }
+}
+// entries go in Bible order; headings and blank lines stay where they are
+function ordered(lines){
+  const out=lines.slice(); let slots=[];
+  const settle=()=>{
+    const sorted=slots.map(n=>({line:lines[n],r:leading(textOf(lines[n]))}))
+      .sort((x,y)=>x.r.book-y.r.book||x.r.ch-y.r.ch||x.r.v-y.r.v||x.r.c2-y.r.c2||x.r.v2-y.r.v2);
+    slots.forEach((n,k)=>out[n]=sorted[k].line); slots=[];
+  };
+  lines.forEach((l,n)=>{ if(!l) return; if(leading(textOf(l))) slots.push(n); else settle(); });
+  settle();
+  return out;
+}
+
+const WAIT=45*60*1000, URL_='https://bible-progress-sync.marklavalley.workers.dev/';
+const SHORT='Gen|Ex|Lev|Num|Deut|Josh|Judg|Ruth|1 Sam|2 Sam|1 Kgs|2 Kgs|1 Chron|2 Chron|Ezra|Neh|Esth|Job|Ps|Prov|Ecc|Song|Isa|Jer|Lam|Ezek|Dan|Hos|Joel|Amos|Obad|Jonah|Mic|Nah|Hab|Zeph|Hag|Zech|Mal|Mt|Mk|Lk|Jn|Acts|Rom|1 Cor|2 Cor|Gal|Eph|Phil|Col|1 Thess|2 Thess|1 Tim|2 Tim|Titus|Phlm|Heb|Jam|1 Pet|2 Pet|1 Jn|2 Jn|3 Jn|Jude|Rev'.split('|');
+// a reference as the lists write it
+function written(r){
+  const v=r.v, to=r.v2;
+  let p;
+  if(ONE_CHAPTER.has(r.book)) p=v?(to&&to!==v?`${v}-${to}`:`${v}`):'';
+  else if(r.c2!==r.ch) p=`${r.ch}${v?':'+v:''}-${r.c2}${to?':'+to:''}`;
+  else p=v?`${r.ch}:${v}${!to?'ff':to!==v?'-'+to:''}`:`${r.ch}`;
+  return `${SHORT[r.book]} ${p}`.trim();
+}
+const refKey=r=>[r.book,r.ch,r.v,r.c2,r.v2].join('.');
+
+const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
+const fold=s=>s.toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const SMALL=new Set(['A','AN','THE','OF','AND']);
+// the words that matter, singular, in any order: "man's anger" is "ANGER, MAN’S"
+const same_=s=>fold(s).split(' ').filter(w=>!SMALL.has(w))
+  .map(w=>w.length>3&&w.endsWith('S')&&!w.endsWith('SS')?w.slice(0,-1):w).sort().join(' ');
+
+// ---- what a note asks for
+function itemsIn(note,known){
+  const out=[];
+  for(const line of note.replace(/[\u2061-\u2064]/g,'').split('\n')){
+    let refs=refsIn(line);
+    if(!refs.length) refs=refsIn(line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1)));
+    if(!refs.length) continue;
+    const holds=(a,b)=>refs.some(r=>r.at>=a&&r.at<b);
+    let topics=[...line.matchAll(/[“"]([^“”"]{2,80})[”"]/g)]
+      .filter(m=>!holds(m.index,m.index+m[0].length)).map(m=>({at:m.index,name:m[1]}));
+    if(!topics.length){ const m=/(?:>|→)\s*([^>→]{2,80})$/.exec(line); if(m&&!holds(m.index,line.length)) topics=[{at:m.index,name:m[1]}]; }
+    topics=topics.map(t=>({...t,name:t.name.replace(/^[\s,;:.]+|[\s,;:.!?]+$/g,'')})).filter(t=>same_(t.name));
+    let marked=true;
+    if(!topics.length){
+      // no marks: only when what is left beside the references is exactly a topic you have
+      let rest='', at=0;
+      for(const r of refs){ rest+=line.slice(at,r.at)+' '; at=r.at+r.len; }
+      rest=(rest+line.slice(at)).replace(/^[\s;,.:()\-–—]+|[\s;,.:()\-–—]+$/g,'');
+      if(!rest||!known(rest)) continue;
+      topics=[{at:line.length,name:rest}]; marked=false;
+    }
+    // a long quotation is the verse being quoted, not a topic
+    topics=topics.filter(t=>t.name.split(/\s+/).length<6||known(t.name));
+    if(!topics.length) continue;
+    for(const r of refs){
+      const t=topics.find(t=>t.at>r.at)||topics[topics.length-1];
+      out.push({ref:r,topic:t.name,marked,key:`${refKey(r)}|${same_(t.name)}`});
+    }
+  }
+  return out;
+}
+
+// ---- the lists and their topics
+const stored=()=>{ try{ return JSON.parse(localStorage.getItem('lists'))||{}; }catch(e){ return {}; } };
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// a topic runs from its heading in capitals to the next one
+function topicsIn(all){
+  const out=[];
+  for(const [id,x] of Object.entries(all)){
+    if(!x||x.gone) continue;
+    const lines=clean(x.lines), texts=lines.map(textOf);
+    let now=null;
+    const end=at=>{ if(!now) return; while(at>now.from+1&&!texts[at-1].trim()) at--; now.to=at; out.push(now); now=null; };
+    texts.forEach((text,n)=>{
+      if(!HEADING.test(text)||!(n===0||!texts[n-1].trim()||/^\s*<b>/.test(lines[n]))) return;
+      end(n);
+      const bold=/^\s*<b>(.*?)<\/b>/.exec(lines[n]), ref=refsIn(text)[0];
+      let title=bold?textOf(bold[1]):text.slice(0,ref?ref.at:text.length).split(/\s(?:--|—|–)\s/)[0];
+      title=title.replace(/[\s:;,(—–-]+$/,'').trim()||text.trim();
+      now={id,list:String(x.name),title:title.slice(0,80),from:n};
+    });
+    end(texts.length);
+  }
+  return out;
+}
+const likely=list=>/topic/i.test(list);
+// the list that new topics go into
+function mainList(topics){
+  const count={};
+  for(const t of topics) if(!t.whole) count[t.id]=(count[t.id]||0)+1;
+  const name=id=>topics.find(t=>t.id===id).list;
+  return Object.keys(count).sort((a,b)=>likely(name(b))-likely(name(a))||count[b]-count[a])[0];
+}
+function book(all){
+  const topics=topicsIn(all);
+  const headed=new Set(topics.map(t=>t.id));
+  // a list that is itself one topic, such as a list named "Angels"
+  for(const [id,x] of Object.entries(all)) if(x&&!x.gone&&!headed.has(id)) topics.push({id,list:String(x.name),title:String(x.name),whole:true});
+  return topics;
+}
+// "ALIEN -- see MIXED MULTITUDE" leads on
+function follow(t,topics,all){
+  if(t.whole||t.to-t.from>1) return t;
+  const m=/(?:--|—|–)\s*see\s+(.+)$/i.exec(textOf(clean(all[t.id].lines)[t.from]));
+  if(!m) return t;
+  const want=m[1].split(/[;(]/)[0];
+  const mine=topics.filter(x=>x!==t&&x.id===t.id);
+  const exact=mine.filter(x=>same_(x.title)===same_(want));
+  const begun=mine.filter(x=>fold(x.title).startsWith(fold(want)));
+  return exact[0]||(begun.length===1?begun[0]:null);
+}
+// the topics a name could mean: one is obvious, none or several are asked about
+function find(name,topics,all){
+  let found=topics.filter(t=>same_(t.title)===same_(name));
+  const exact=found.filter(t=>fold(t.title)===fold(name)); if(exact.length) found=exact;
+  const best=found.filter(t=>likely(t.list)); if(best.length) found=best;
+  if(found.length!==1) return {found};
+  const end=follow(found[0],topics,all);
+  return end?{one:end,found}:{found:[]};
+}
+function near(name,topics){
+  const words=same_(name).split(' ').filter(w=>w.length>2).map(w=>w.slice(0,4));
+  return topics.map(t=>({t,n:same_(t.title).split(' ').filter(w=>words.some(q=>w.startsWith(q))).length}))
+    .filter(x=>x.n).sort((a,b)=>b.n-a.n||a.t.title.length-b.t.title.length).slice(0,3).map(x=>x.t);
+}
+
+// ---- putting a reference in
+const before_=(a,b)=>a.book-b.book||a.ch-b.ch||a.v-b.v;
+// where in a line's html a place in its words falls
+function htmlAt(html,pos){
+  let i=0, n=0;
+  while(i<html.length&&n<pos){
+    if(html[i]==='<'){ const br=html.startsWith('<br',i); i=html.indexOf('>',i)+1; if(br) n++; continue; }
+    if(html[i]==='&') i=html.indexOf(';',i)+1; else i++;
+    n++;
+  }
+  return i;
+}
+function inLine(html,ref){
+  const text=textOf(html), refs=refsIn(text), add=esc(written(ref));
+  const put=(at,s)=>{ const i=htmlAt(html,at); return html.slice(0,i)+s+html.slice(i); };
+  if(!refs.length) return html+' '+add;
+  // before the first later one that will still read the same with something put in front of it
+  const next=refs.find(r=>before_(r,ref)>0&&(/^(?:[123]\s?)?\p{L}/u.test(text.slice(r.at))||r.book===ref.book&&/^\d+:/.test(text.slice(r.at))));
+  if(next) return put(next.at,add+'; ');
+  const last=refs[refs.length-1];
+  return put(last.at+last.len,'; '+add);
+}
+// only a heading and references on the line
+function bare(html){
+  const text=textOf(html), cut=/--|—|–/.exec(text); if(!cut) return false;
+  const tail=text.slice(cut.index+cut[0].length), refs=refsIn(tail); if(!refs.length) return false;
+  let rest='', at=0;
+  for(const r of refs){ rest+=tail.slice(at,r.at); at=r.at+r.len; }
+  return /^[\s;,.]*$/.test(rest+tail.slice(at));
+}
+function covered(lines,ref){
+  const top=(c,v)=>c*1000+(v||999);
+  return lines.some(l=>refsIn(textOf(l)).some(r=>r.book===ref.book
+    &&r.ch*1000+r.v<=ref.ch*1000+ref.v&&top(r.c2,r.v2)>=top(ref.c2,ref.v2)));
+}
+// changes all[t.id].lines; false if it was there already
+function addRef(all,t,ref){
+  const lines=all[t.id].lines.slice(), shown=clean(lines);
+  if(covered(t.whole?shown:shown.slice(t.from,t.to),ref)) return false;
+  if(t.whole){ lines.push(esc(written(ref))); all[t.id]={...all[t.id],lines:ordered(lines),t:Date.now()}; return true; }
+  let also=-1;
+  for(let n=t.from;n<t.to;n++) if(/^\s*Also\s*:/i.test(textOf(shown[n]))) also=n;
+  if(also>=0) lines[also]=inLine(shown[also],ref);
+  else if(t.to-t.from===1&&bare(shown[t.from])) lines[t.from]=inLine(shown[t.from],ref);
+  else lines.splice(t.to,0,'Also: '+esc(written(ref)));
+  all[t.id]={...all[t.id],lines,t:Date.now()};
+  return true;
+}
+// a new heading, in its place in the alphabet
+function newTopic(all,id,name,refs){
+  const lines=all[id].lines.slice();
+  const line=`<b>${esc(name.toUpperCase())}</b> -- ${refs.slice().sort(before_).map(r=>esc(written(r))).join('; ')}`;
+  const topics=topicsIn(all).filter(t=>t.id===id);
+  const next=topics.find(t=>fold(t.title).localeCompare(fold(name))>0);
+  const gapBefore=n=>{ let g=0; while(n-g>0&&!textOf(lines[n-g-1]).trim()) g++; return Array(g||1).fill(''); };
+  if(next) lines.splice(next.from,0,line,...gapBefore(next.from));
+  else{ while(lines.length&&!textOf(lines[lines.length-1]).trim()) lines.pop(); lines.push(...(lines.length?['','']:[]),line); }
+  all[id]={...all[id],lines,t:Date.now()};
+}
+
+// ---- what has been dealt with, saved like a note ("fl_<day>") so every device knows
+const done=d=>{ try{ return JSON.parse(getNote('fl_'+d))||{}; }catch(e){ return {}; } };
+function mark(d,key,what){ const all=done(d); all[key]=what; setNote('fl_'+d,JSON.stringify(all)); }
+function waiting(day){
+  const out=[];
+  const known=name=>book(stored()).some(t=>same_(t.title)===same_(name));
+  for(let i=0;i<localStorage.length;i++){
+    const m=/^n_(\d+)$/.exec(localStorage.key(i)); if(!m) continue;
+    const d=+m[1];
+    if(d===editingDay||(day===undefined?Date.now()-getNoteTs(d)<WAIT:d!==day)) continue;
+    const dealt=done(d);
+    for(const x of itemsIn(getNote(d),known)) if(!dealt[x.key]) out.push({...x,d});
+  }
+  return out;
+}
+
+// ---- the same lists as the Lists page, brought up to date, changed, and sent back
+const sameList=(a,b)=>!!a.gone===!!b.gone&&a.name===b.name&&JSON.stringify(a.lines)===JSON.stringify(b.lines);
+async function withLists(change){
+  const pass=localStorage.getItem('sync_passphrase')||'';
+  const headers={'Content-Type':'application/json','X-Auth-Key':pass};
+  let server={};
+  if(pass) try{
+    const res=await fetch(URL_,{cache:'no-store',headers});
+    if(!res.ok) return false;
+    server=(await res.json()).notes||{};
+  }catch(e){ return false; }
+  const all=stored(), copies={};
+  for(const [key,e] of Object.entries(server)){
+    if(key.startsWith('fl_')){ if(e.t>getNoteTs(key)&&e.v){ localStorage.setItem('n_'+key,e.v); localStorage.setItem('nt_'+key,String(e.t)); } continue; }
+    if(!key.startsWith('ls_')) continue;
+    const id=key.slice(3), mine=all[id];
+    if(mine&&e.t===mine.sent) continue;
+    let other={gone:true,name:'',lines:[]};
+    if(e.v) try{ const x=JSON.parse(e.v); other={name:String(x.name),lines:clean(x.lines)}; }catch(err){ continue; }
+    if(mine&&mine.t!==mine.sent&&!mine.gone&&!sameList(mine,other)) copies[newId()]={name:`${mine.name} (other copy)`,lines:mine.lines,t:Date.now()};
+    all[id]={...other,t:e.t,sent:e.t};
+  }
+  Object.assign(all,copies);
+  change(all);
+  try{ localStorage.setItem('lists',JSON.stringify(all)); }catch(e){ return false; }
+  if(!pass) return true;
+  const notes={};
+  for(const [id,x] of Object.entries(all)) if(x.t!==x.sent) notes['ls_'+id]={v:x.gone?'':JSON.stringify({name:x.name,lines:x.lines}),t:x.t};
+  if(Object.keys(notes).length) try{
+    const put=await fetch(URL_,{method:'POST',cache:'no-store',headers,body:JSON.stringify({checks:{},notes})});
+    if(put.ok){
+      const now=stored();
+      for(const [key,e] of Object.entries(notes)){ const x=now[key.slice(3)]; if(x&&x.t===e.t) x.sent=e.t; }
+      localStorage.setItem('lists',JSON.stringify(now));
+    }
+  }catch(e){}   // the Lists page sends it later
+  return true;
+}
+
+// ---- the card at the foot of the page
+const style=document.createElement('style');
+style.textContent=`#filing{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:40;max-width:520px;margin:0 auto;max-height:70vh;overflow:auto;box-sizing:border-box;padding:14px 16px;background:var(--bg,#fbf7ee);color:var(--ink,#222);border:1px solid var(--gold,#a8894a);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.28);font:16px/1.4 var(--serif,serif)}
+#filing p{margin:0 0 8px}#filing small{display:block;color:var(--mut,#777);font-style:italic}
+#filing div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#filing button,#filing select{font:15px var(--serif,serif);color:inherit;background:transparent;border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 12px;cursor:pointer;max-width:100%}
+#filing button.go{border-color:var(--gold,#a8894a);font-weight:600}`;
+document.head.append(style);
+const card=document.createElement('div'); card.id='filing'; card.hidden=true; card.setAttribute('role','dialog'); card.setAttribute('aria-label','Filing from your notes');
+document.body.append(card);
+function show(html,buttons){
+  card.innerHTML=html+'<div></div>';
+  const row=card.lastElementChild;
+  return new Promise(answer=>{
+    const close=a=>{ card.hidden=true; answer(a); };
+    for(const b of buttons){
+      if(b.options){
+        const s=document.createElement('select'); s.setAttribute('aria-label',b.label);
+        s.innerHTML=`<option value="">${esc(b.label)}</option>`+b.options.map((t,i)=>`<option value="${i}">${esc(t.title)}</option>`).join('');
+        s.onchange=()=>{ if(s.value!=='') close({topic:b.options[+s.value]}); };
+        row.append(s); continue;
+      }
+      const el=document.createElement('button'); el.type='button'; el.textContent=b.text; if(b.go) el.className='go';
+      el.onclick=()=>close(b.value); row.append(el);
+    }
+    card.hidden=false;
+  });
+}
+const listing=refs=>refs.map(written).join('; ');
+const dayName=d=>PLAN[d]?formatDate(PLAN[d].date):'';
+
+let busy=false;
+const later=new Set();
+async function run(day){
+  if(busy) return;
+  let todo=waiting(day).filter(x=>day!==undefined||!later.has(x.d+x.key));
+  if(!todo.length) return;
+  busy=true;
+  try{
+    const filed=[], there=[], asks=new Map(), undo={};
+    let none=false;
+    const ok=await withLists(all=>{
+      for(const x of todo){
+        if(done(x.d)[x.key]) continue;
+        let topics=book(all);
+        const {one,found}=find(x.topic,topics,all);
+        if(!one){
+          if(!topics.length){ none=true; continue; }
+          const k=same_(x.topic);
+          if(!asks.has(k)) asks.set(k,{name:x.topic,found,items:[]});
+          asks.get(k).items.push(x); continue;
+        }
+        const was=all[one.id];
+        if(addRef(all,one,x.ref)){ undo[one.id]||=was.lines; filed.push({x,title:one.title}); mark(x.d,x.key,'filed'); }
+        else{ there.push({x,title:one.title}); mark(x.d,x.key,'there'); }
+      }
+    });
+    if(!ok){
+      if(day!==undefined) await show('<p>The lists could not be reached just now. Your note is saved, and it will be filed later.</p>',[{text:'OK'}]);
+      return;
+    }
+    const lines=(list,between)=>list.map(f=>`<p>${esc(written(f.x.ref))} ${between} <b>${esc(f.title)}</b></p>`).join('');
+    if(filed.length){
+      const a=await show('<small>Filed from your notes</small>'+lines(filed,'→')+(day!==undefined?lines(there,'is already under'):''),
+        [{text:'OK',go:true,value:'ok'},{text:'Undo',value:'undo'}]);
+      if(a==='undo'){
+        await withLists(all=>{ for(const [id,old] of Object.entries(undo)) all[id]={...all[id],lines:old,t:Date.now()}; });
+        for(const f of filed) mark(f.x.d,f.x.key,'undone');
+      }
+    }else if(there.length&&day!==undefined) await show(lines(there,'is already under'),[{text:'OK'}]);
+    if(none){
+      todo.forEach(x=>later.add(x.d+x.key));
+      const a=await show('<p>There are no lists on this device yet, so nothing was filed. Put your Bible Topics list on the Lists page first.</p>',
+        [{text:'Open Lists',go:true,value:'open'},{text:'Later'}]);
+      if(a==='open') location.href='bible/lists.html';
+    }
+    for(const ask of asks.values()) await question(ask);
+  }finally{ busy=false; }
+}
+async function question({name,found,items}){
+  const all=stored(), topics=book(all), main=mainList(topics);
+  const refs=items.map(x=>x.ref);
+  const several=found.length>1;
+  const choices=several?found.slice(0,4):near(name,topics);
+  const headings=topics.filter(t=>!t.whole||!main).sort((a,b)=>a.title.localeCompare(b.title));
+  const where=t=>found.length>1&&new Set(found.map(f=>f.id)).size>1?` (${t.list})`:'';
+  const buttons=choices.map((t,i)=>({text:`Put under ${t.title}${where(t)}`,go:several,value:{topic:t}}));
+  if(!several&&main) buttons.push({text:`Start a new topic: ${name.toUpperCase()}`,go:true,value:'new'});
+  buttons.push({label:'Another topic…',options:headings},{text:'Don’t file it',value:'skip'},{text:'Ask me later',value:'later'});
+  const a=await show(`<small>${esc(dayName(items[0].d))} notes</small><p><b>${esc(listing(refs))}</b> · “${esc(name)}”</p>
+    <p>${several?'More than one topic has that name. Which one?':'You have no topic by that name. What would you like to do?'}</p>`,buttons);
+  if(a==='later'){ items.forEach(x=>later.add(x.d+x.key)); return; }
+  if(a==='skip'){ items.forEach(x=>mark(x.d,x.key,'skip')); return; }
+  let title='', added=false;
+  const ok=await withLists(now=>{
+    if(a==='new'){ if(!now[main]||now[main].gone) return; newTopic(now,main,name,refs); title=name.toUpperCase(); added=true; return; }
+    for(const r of refs){
+      // found again: the list may have changed, and each reference moves the lines below it
+      const t=book(now).find(t=>t.id===a.topic.id&&t.title===a.topic.title);
+      const end=t&&follow(t,book(now),now)||t; if(!end) return;
+      addRef(now,end,r); title=end.title; added=true;
+    }
+  });
+  if(!ok||!added){ items.forEach(x=>later.add(x.d+x.key)); await show('<p>That could not be filed just now. You will be asked again.</p>',[{text:'OK'}]); return; }
+  items.forEach(x=>mark(x.d,x.key,'filed'));
+  await show(`<small>Filed</small><p>${esc(listing(refs))} → <b>${esc(title)}</b></p>`,[{text:'OK',go:true}]);
+}
+
+// after the note window is closed, say what will be filed
+async function noted(d){
+  const todo=waiting(d); if(!todo.length||busy) return;
+  const topics=book(stored()), all=stored();
+  const rows=todo.map(x=>{ const {one}=find(x.topic,topics,all);
+    return `<p>${esc(written(x.ref))} → <b>${esc(one?one.title:x.topic)}</b>${one||!topics.length?'':'<small>no topic by that name yet</small>'}</p>`; }).join('');
+  const a=await show(`<small>To be filed in 45 minutes</small>${rows}`,[{text:'File now',go:true,value:'now'},{text:'OK'}]);
+  if(a==='now') run(d);
+}
+const close_=window.closeNote;
+window.closeNote=function(){ const d=editingDay; close_(); if(d!==null) noted(d); };
+const open_=window.openNote;
+window.openNote=function(d){ if(!busy) card.hidden=true; open_(d); };
+
+setTimeout(run,4000);
+setInterval(()=>{ if(document.visibilityState==='visible') run(); },60000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(run,2500); });
+})();
