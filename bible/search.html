@@ -174,7 +174,7 @@ const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num n
   .split('|').map(x=>x.split('='));
 const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
 // the books of the Apocrypha (numbered 66 on, so the other books keep their numbers)
-const APOC=false;          // the search and topic pages have no text for them, and turn this off
+let APOC=false;          // the search and topic pages have no text for them, and turn this off
 BOOKS.push(...[['Tobit','tob tb'],['Judith','jdt jth jdth'],['Additions to Esther',''],['Wisdom of Solomon','wisdom wisd wis'],
   ['Sirach','sir sira ecclesiasticus ecclus wisdomofbensira'],['Baruch','bar'],['1 Maccabees','1macc 1mac 1mc 1ma'],['2 Maccabees','2macc 2mac 2mc 2ma']]);
 // where each one stands among the other books in a Catholic Bible
@@ -318,7 +318,9 @@ function linkUp(p){
     b.textContent=mid.nodeValue; mid.replaceWith(b);
   }
 }
-return {refsIn,clean,textOf,linkUp};
+// run something with Apocrypha references recognised too
+const withApoc=f=>{ APOC=true; try{ return f(); }finally{ APOC=false; } };
+return {refsIn,clean,textOf,linkUp,withApoc};
 })();
 
 const NAMES='Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalm|Proverbs|Ecclesiastes|Song of Songs|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');

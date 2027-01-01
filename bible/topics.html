@@ -87,7 +87,7 @@ footer.page{margin-top:28px;color:var(--mut);font-size:13px}
   <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
     <header><h3 id="title"></h3><button type="button" id="close">Close</button></header>
     <div id="text"></div>
-    <footer>Berean Literal Bible · <a id="chapter" href="./">Open the chapter ›</a></footer>
+    <footer><span id="from">Berean Literal Bible</span> · <a id="chapter" href="./">Open the chapter ›</a></footer>
   </div>
 </div>
 <script>
@@ -104,7 +104,7 @@ const BOOKS=`Genesis=gen ge gn|Exodus=exod exo ex|Leviticus=lev lv|Numbers=num n
   .split('|').map(x=>x.split('='));
 const squash=s=>s.toLowerCase().replace(/[.\s]/g,'');
 // the books of the Apocrypha (numbered 66 on, so the other books keep their numbers)
-const APOC=false;          // the search and topic pages have no text for them, and turn this off
+let APOC=false;          // the search and topic pages have no text for them, and turn this off
 BOOKS.push(...[['Tobit','tob tb'],['Judith','jdt jth jdth'],['Additions to Esther',''],['Wisdom of Solomon','wisdom wisd wis'],
   ['Sirach','sir sira ecclesiasticus ecclus wisdomofbensira'],['Baruch','bar'],['1 Maccabees','1macc 1mac 1mc 1ma'],['2 Maccabees','2macc 2mac 2mc 2ma']]);
 // where each one stands among the other books in a Catholic Bible
@@ -248,7 +248,9 @@ function linkUp(p){
     b.textContent=mid.nodeValue; mid.replaceWith(b);
   }
 }
-return {refsIn,clean,textOf,linkUp};
+// run something with Apocrypha references recognised too
+const withApoc=f=>{ APOC=true; try{ return f(); }finally{ APOC=false; } };
+return {refsIn,clean,textOf,linkUp,withApoc};
 })();
 
 const NAMES='Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalm|Proverbs|Ecclesiastes|Song of Songs|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|');
@@ -417,6 +419,15 @@ return {L,NAMES,SHORT,ONE_CHAPTER,place,full,referencesOnly,plain,load,readMine,
   ob:()=>ob, mine:()=>mine};
 })();
 const {L,NAMES,ONE_CHAPTER,place,full,capital,fold}=TF;
+// the books of the Apocrypha, numbered 66 on as the lists read them, and the reader's files for them
+NAMES.push('Tobit','Judith','Additions to Esther','Wisdom of Solomon','Sirach','Baruch','1 Maccabees','2 Maccabees');
+TF.SHORT.push('Tob','Jdt','Esth','Wis','Sir','Bar','1 Macc','2 Macc');
+const AP_FILE={66:4,67:5,68:6,69:2,70:3,71:7,72:0,73:1};
+// the file a reference is read from, if it is not in the Berean Literal Bible (parts of Daniel are only there)
+const apOf=(book,ch,v)=>book===26&&(ch>=13||ch===3&&v>30)?8:AP_FILE[book];
+const chapterName=(book,c)=>book===68?String.fromCharCode(64+c):String(c);   // Esther's additions are A to F
+const chapterLink=(book,ch,v)=>{ const ap=apOf(book,ch,v); return ap===undefined?`./#e${book}-${ch}`:`./#a${ap}.${chapterName(book,ch)}`; };
+const written=p=>p[0]===68?`Esth ${chapterName(68,p[1])}${p[2]?':'+p[2]+(p[4]&&p[4]!==p[2]?'-'+p[4]:''):''}`:full(p);
 let ob=[], mine=[], byOb=new Map(), ready=false;
 function refresh(){ ob=TF.ob(); mine=TF.mine(); byOb=new Map(ob.map((x,i)=>[x[0],i])); }
 
@@ -461,10 +472,10 @@ function drawMine(e){
   const box=$('lines'); box.textContent='';
   for(const html of e.lines){
     const p=document.createElement('p'); p.dir='auto'; p.className='line'; p.innerHTML=html;
-    L.linkUp(p);
+    L.withApoc(()=>L.linkUp(p));
     for(const b of p.querySelectorAll('button.ref')){
       const d=b.dataset, a=document.createElement('a');
-      a.className='ref'; a.href=`./#e${d.book}-${d.ch}`; a.textContent=b.textContent;
+      a.className='ref'; a.href=chapterLink(+d.book,+d.ch,+d.v); a.textContent=b.textContent;
       a.dataset.r=[d.book,d.ch,d.v,d.c2,d.v2].join(',');
       b.replaceWith(a);
     }
@@ -472,9 +483,9 @@ function drawMine(e){
   }
 }
 function references(){
-  const seen=new Set(), add=p=>seen.add(full(p));
+  const seen=new Set(), add=p=>seen.add(written(p));
   if(open.kind==='o') ob[open.i][1].forEach(add);
-  if(open.kind==='m') for(const text of mine[open.i].texts) for(const r of L.refsIn(text)) add([r.book,r.ch,r.v,r.c2,r.v2]);
+  if(open.kind==='m') for(const text of mine[open.i].texts) for(const r of L.withApoc(()=>L.refsIn(text))) add([r.book,r.ch,r.v,r.c2,r.v2]);
   return [...seen];
 }
 // which topic the address names
@@ -532,34 +543,39 @@ async function copyRefs(){
   catch(e){ const box=$('refs'); box.value=list.join('; '); box.hidden=false; box.focus(); box.select(); }
 }
 
-// ---- the pop-up, in the Berean Literal Bible
+// ---- the pop-up, in the Berean Literal Bible, or Brenton's Septuagint for the Apocrypha
 const texts={};
 const bookText=i=>texts[i]||(texts[i]=fetch(`data/e${i}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
   .catch(e=>{ delete texts[i]; throw e; }));
+const apText=i=>texts['a'+i]||(texts['a'+i]=fetch(`data/ap${i}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+  .catch(e=>{ delete texts['a'+i]; throw e; }));
 const parsed=h=>new DOMParser().parseFromString(h,'text/html').body;
 let asked=0, opener=null;
 async function popUp(b){
   const [book,ch,v,c2,v2]=b.dataset.r.split(',').map(Number), mine=++asked;
   const where=place([book,ch,v,c2,v2]);
-  $('title').textContent=`${NAMES[book]} ${where}`.trim();
+  const ap=apOf(book,ch,v);
+  $('title').textContent=book===68?`Esther, Addition ${written([book,ch,v,c2,v2]).slice(5)}`:`${NAMES[book]} ${where}`.trim();
+  $('from').textContent=ap===undefined?'Berean Literal Bible':'Brenton’s Septuagint, updated';
   $('text').innerHTML='<p class="note">Loading…</p>';
-  $('chapter').href=`./#e${book}-${ch}`;
+  $('chapter').href=chapterLink(book,ch,v);
   opener=b; $('pop').hidden=false; document.body.style.overflow='hidden';
   $('close').focus();
   let data;
-  try{ data=await bookText(book); }
+  try{ data=await (ap===undefined?bookText(book):apText(ap)); }
   catch(e){ if(mine===asked) $('text').innerHTML='<p class="note">The text could not be loaded. Check your connection and try again.</p>'; return; }
   if(mine!==asked) return;
   let html='';
   for(let c=ch;c<=Math.min(c2,ch+4);c++){
-    for(const [n,line] of data.ch[c]||[]){
+    for(const [num,line] of (ap===undefined?data.ch[c]:data.ch[chapterName(book,c)]?.v)||[]){
+      const n=+num;
       if(c===ch&&v&&n<v) continue;
       if(c===c2&&v2&&n>v2) continue;
       html+=`<p><sup>${c2!==ch?c+':':''}${n}</sup>${esc(parsed(line).textContent)}</p>`;
     }
   }
   if(c2>ch+4) html+='<p class="note">Open the chapter to read further.</p>';
-  $('text').innerHTML=html;
+  $('text').innerHTML=html||'<p class="note">There is no such chapter or verse. Check the reference.</p>';
   $('text').scrollTop=0;
 }
 function close(){
