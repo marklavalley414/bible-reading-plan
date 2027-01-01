@@ -37,6 +37,12 @@ header.inlex .navr a.lexl{display:none}
 header.inlex #where{color:var(--acc);padding:10px 8px;cursor:pointer}
 #lexback{display:flex;justify-content:center;padding:0 12px 6px}
 #lexback[hidden]{display:none}
+#srch{display:flex;justify-content:center;gap:8px;padding:0 12px 6px}
+#srch[hidden]{display:none}
+#srch button{min-height:36px;margin:0;border:1px solid var(--acc);border-radius:6px;background:var(--acc);color:var(--bg);font:400 16px/1.2 'Greek Text',Cardo,serif;cursor:pointer}
+#srchback{min-width:0;padding:4px 20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#srch #srchx{flex:none;min-width:38px;padding:0;background:var(--bg);color:var(--acc)}
+@media(max-height:500px){#srch{padding-bottom:4px}#srch button{min-height:30px}}
 #lexback button{max-width:100%;min-height:36px;margin:0;padding:4px 20px;border:1px solid var(--acc);border-radius:6px;background:var(--acc);color:var(--bg);font:400 16px/1.2 'Greek Text',Cardo,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 @media(max-height:500px){#lexback{padding-bottom:4px}#lexback button{min-height:30px}}
 #vers{display:flex;justify-content:center;padding:0 12px 6px}
@@ -414,7 +420,7 @@ h2.cn.en{font:400 27px/1.2 var(--serif);color:var(--acc)}
 <div class="navr"><a href="../" aria-label="Back to the reading plan">‹ Plan</a></div>
 <div class="mid"><button id="prev" aria-label="Previous chapter">‹</button><div id="where">Hebrew &amp; Greek Bible</div><button id="next" aria-label="Next chapter">›</button></div>
 <div class="navr"><a href="#lex-ot" class="lexl" id="lexl">Lexicon</a></div>
-</nav><div id="vers" role="group" aria-label="Version" hidden></div><div id="lexback" hidden><button type="button"></button></div></header>
+</nav><div id="vers" role="group" aria-label="Version" hidden></div><div id="lexback" hidden><button type="button"></button></div><div id="srch" hidden><button type="button" id="srchback"></button><button type="button" id="srchx" aria-label="Hide Back to results">×</button></div></header>
 <main id="view"><p style="text-align:center;color:var(--mut);margin-top:40vh" id="loading">Loading…</p></main>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Word study"><div id="card"></div></div>
 
@@ -1894,6 +1900,30 @@ async function otherVersion(to){
   location.hash=start&&t.top&&/^[ves]/.test(t.hash)?t.hash.replace(/^v/,'b').replace(/-\d+$/,''):t.hash;
 }
 $('vers').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&&!b.hasAttribute('aria-current')) otherVersion(b.dataset.ver); });
+// Opened from a search: a button back to the same place in the results
+const searchRec=()=>{ try{ return JSON.parse(sessionStorage.getItem('searchback')); }catch(e){ return null; } };
+const keepSearch=r=>{ try{ sessionStorage.setItem('searchback',JSON.stringify(r)); }catch(e){} };
+const dropSearch=()=>{ try{ sessionStorage.removeItem('searchback'); }catch(e){} };
+{
+  const r=searchRec(), nav=performance.getEntriesByType('navigation')[0], from=document.referrer.split(/[?#]/)[0];
+  if(r&&r.left){
+    if(/search\.html$/.test(from)) history.replaceState({fromSearch:1},'');
+    r.left=0; keepSearch(r);
+  }else if(r&&!(nav&&(nav.type==='reload'||nav.type==='back_forward'))&&!/topics\.html$/.test(from)) dropSearch();
+}
+function paintSearch(){
+  const r=searchRec();
+  $('srch').hidden=!r||!$('lexback').hidden;
+  if(r) $('srchback').textContent=r.q?`\u2039 Back to results \u00b7 ${r.q}`:'\u2039 Back to results';
+}
+$('srchback').addEventListener('click',()=>{
+  const r=searchRec(); if(!r) return paintSearch();
+  r.go=1; keepSearch(r);
+  if(history.state&&history.state.fromSearch) history.back(); else location.replace('search.html'+r.hash);
+});
+$('srchx').addEventListener('click',()=>{ dropSearch(); paintSearch(); });
+paintSearch();
+
 // From a chapter into a lexicon and back to the same verse
 let readAt=null, returning=null;
 const isLex=h=>/^(lex-|lt\d)/.test(h), isCard=h=>/^(rd|lx)\d/.test(h);
@@ -1914,6 +1944,7 @@ function paintBack(){
   $('lexback').hidden=!on;
   if(on) $('lexback').firstChild.textContent=`‹ Back to ${readAt.name}`;
   document.documentElement.style.scrollPaddingTop=on?`${document.querySelector('header').offsetHeight+8}px`:'';
+  paintSearch();
 }
 // the page fills in bit by bit, so set the place again until it settles or is touched
 function backToPlace(p){

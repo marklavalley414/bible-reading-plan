@@ -86,6 +86,7 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 #more{display:block;margin:14px auto;padding:0 18px;border:1px solid var(--acc);border-radius:6px;color:var(--acc)}
 .tries button{display:block;padding:2px 0;color:var(--acc);text-align:left}
 footer{margin-top:28px;color:var(--mut);font-size:13px}
+.was{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 14%,transparent);border-radius:4px}
 </style>
 </head>
 <body>
@@ -1160,11 +1161,43 @@ async function runPassages(mine,refs){
   if(mine===turn) box.innerHTML='<p class="note">Berean Literal Bible</p>'+html;
 }
 
-function fromHash(){
+// ---- coming back: remember the place in the list when a result is opened
+const backRec=()=>{ try{ return JSON.parse(sessionStorage.getItem('searchback')); }catch(e){ return null; } };
+const keepBack=r=>{ try{ sessionStorage.setItem('searchback',JSON.stringify(r)); }catch(e){} };
+const RESULTS='#minefound a,#passages a,#topicsfound a,#list a';
+// lightly mark the result that was opened
+function markWas(href){
+  const a=[...document.querySelectorAll(RESULTS)].find(a=>a.getAttribute('href')===href);
+  for(const x of document.querySelectorAll('.was')) x.classList.remove('was');
+  if(a) (a.closest('li,section')||a).classList.add('was');
+  return a;
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest(RESULTS); if(!a) return;
+  const href=a.getAttribute('href');
+  keepBack({left:1,hash:location.hash,q:state.q,shown,mine:mineShown,topics:topicsShown,href,off:a.getBoundingClientRect().top});
+  markWas(href);
+},true);
+addEventListener('pageshow',()=>{ const r=backRec(); if(r&&(r.left||r.go)){ r.left=r.go=0; keepBack(r); } });
+
+async function fromHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   for(const k in state) if(p.get(k)!==null) state[k]=p.get(k);
   if(!PARTS[state.t]) state.t='nt';
-  $('q').value=state.q; run();
+  $('q').value=state.q;
+  const r=backRec(), nav=performance.getEntriesByType('navigation')[0];
+  if(!(r&&r.hash===location.hash&&(r.go||nav&&nav.type==='back_forward'))) return run();
+  history.scrollRestoration='manual';
+  let touched=false;
+  ['touchstart','wheel','mousedown','keydown'].forEach(n=>addEventListener(n,()=>touched=true,{once:true,passive:true}));
+  const done=run();
+  mineShown=r.mine||{}; topicsShown=r.topics||{};
+  if($('minefound').innerHTML) $('minefound').innerHTML=mineRows();
+  await done;
+  if($('list').innerHTML&&r.shown>PAGE){ shown=r.shown; list(); }
+  // the page fills in bit by bit, so set the place again until it settles or is touched
+  const put=()=>{ if(touched) return; const a=markWas(r.href); if(a) scrollBy(0,a.getBoundingClientRect().top-r.off); };
+  put(); [80,300,800,1600,3000].forEach(t=>setTimeout(put,t));
 }
 fromHash();
 drawSaved(); syncSaves();
