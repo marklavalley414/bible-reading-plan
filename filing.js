@@ -1,5 +1,6 @@
 // Files a note such as  Ex 3:2 “Angels”  (or  Ex 3:2 > Angels) into the topic lists, 45 minutes after
-// the note was last changed, or when the day's last reading is ticked. A topic that does not exist is asked about. A reference followed by
+// the note was last changed, or when the day's last reading is ticked. While a day's readings are not all ticked it
+// files without saying anything, and keeps any question until they are. A topic that does not exist is asked about. A reference followed by
 // “Question” or “?” goes into the list called Questions, with whatever is typed after it. (page_build.py writes the
 // site's filing.js, putting in the Lists page's own way of reading references.)
 (()=>{
@@ -709,6 +710,9 @@ const SPECIAL={question:['Questions','text'],vocab:['Greek Vocab',''],grammar:['
 const special=x=>SPECIAL[Object.keys(SPECIAL).find(k=>x[k])];
 const dayName=d=>PLAN[d]?formatDate(PLAN[d].date):'';
 
+// ---- what was filed quietly and still waits for Claude, so the answer arrives quietly too (kept on this device)
+const quietRefs=()=>{ try{ return JSON.parse(localStorage.getItem('filing_quiet'))||[]; }catch(e){ return []; } };
+
 // ---- every grammar or background entry still waiting is put to Claude, one at a time
 let asking=false, notBefore={};
 async function answerWaiting(){
@@ -735,7 +739,9 @@ async function answerWaiting(){
       const lines=y.lines.slice(); lines[at]=now; all[id]={...y,lines,t:Date.now()}; put_=true;
     });
     if(!ok||!put_){ later_(10); return; }
-    if(r.answer&&card.hidden) show(`<p>Claude answered ${esc(grammarParts(line).ref)}. It is in <b>${esc(MADE[kind][2])}</b>.</p>`,
+    const hush=quietRefs(), at_=hush.indexOf(grammarParts(line).ref);
+    if(at_>=0){ hush.splice(at_,1); localStorage.setItem('filing_quiet',JSON.stringify(hush)); }
+    if(r.answer&&at_<0&&card.hidden) show(`<p>Claude answered ${esc(grammarParts(line).ref)}. It is in <b>${esc(MADE[kind][2])}</b>.</p>`,
       [{text:'Read it',go:true,value:'read'},{text:'OK'}]).then(a=>{ if(a==='read') location.href='bible/lists.html#'+id; });
     setTimeout(answerWaiting,1000);
   }finally{ asking=false; }
@@ -752,23 +758,32 @@ async function run(day){
     const wanted=todo.length; todo=await need(todo);
     if(todo.length<wanted&&day!==undefined) await show('<p>The Greek words could not be loaded just now. They will be filed later.</p>',[{text:'OK'}]);
     const filed=[], there=[], lost=[], asks=new Map(), undo={};
-    let none=false;
+    let none=false, sent=false;
+    // on the timer, a day with readings still unticked is filed without a word
+    const quiet=x=>day===undefined&&!isDayComplete(x.d), hush=quietRefs();
+    todo.sort((a,b)=>quiet(b)-quiet(a));   // quiet ones first, so Undo on the card leaves them alone
     const ok=await withLists(all=>{
       for(const x of todo){
         if(done(x.d)[x.key]) continue;
-        const r=put(all,x,undo);
+        const r=put(all,x,quiet(x)?{}:undo);
+        // anything that needs an answer waits until the day's last tick
+        if(quiet(x)&&(r.what==='ask'||r.what==='lost')){ later.add(x.d+x.key); continue; }
         if(r.what==='ask'){
           if(!r.topics.length){ none=true; continue; }
           gather(asks,x,r.found); continue;
         }
-        ({filed,there,lost})[r.what].push({x,title:r.title}); mark(x.d,x.key,r.what);
+        if(x.grammar||x.background) sent=true;
+        mark(x.d,x.key,r.what);
+        if(!quiet(x)) ({filed,there,lost})[r.what].push({x,title:r.title});
+        else if(x.grammar||x.background) hush.push(listing(x.refs));
       }
     });
     if(!ok){
       if(day!==undefined) await show('<p>The lists could not be reached just now. Your note is saved, and it will be filed later.</p>',[{text:'OK'}]);
       return;
     }
-    if(filed.some(f=>f.x.grammar||f.x.background)){ notBefore={}; answerWaiting(); }
+    localStorage.setItem('filing_quiet',JSON.stringify(hush.slice(-50)));
+    if(sent){ notBefore={}; answerWaiting(); }
     const lines=(list,between)=>list.map(f=>`<p>${esc(named(f.x))} ${between} <b>${esc(f.title)}</b></p>`).join('');
     if(filed.length){
       const a=await show('<small>Filed from your notes</small>'+lines(filed,'→')+(day!==undefined?lines(there,'is already under'):''),
@@ -914,20 +929,6 @@ if(menu){
   b.onclick=check; menu.insertBefore(b,menu.querySelector('.sg-open'));
 }
 
-// after the note window is closed, say what will be filed
-async function noted(d){
-  const todo=waiting(d); if(!todo.length||busy) return;
-  const topics=book(stored()), all=stored();
-  const rows=todo.map(x=>{
-    const sp=special(x);
-    if(sp) return `<p>${esc(named(x))} → <b>${sp[0]}</b>${x[sp[1]]?`<small>${esc(x[sp[1]])}</small>`:''}</p>`;
-    const {one,sub}=resolve(x.topic,topics,all);
-    return `<p>${esc(written(x.ref))} → <b>${esc(one?one.title+(sub?' › '+sub:''):x.topic)}</b>${one||!topics.length?'':'<small>no topic by that name yet</small>'}</p>`; }).join('');
-  const a=await show(`<small>To be filed in 45 minutes</small>${rows}`,[{text:'File now',go:true,value:'now'},{text:'OK'}]);
-  if(a==='now') run(d);
-}
-const close_=window.closeNote;
-window.closeNote=function(){ const d=editingDay; close_(); if(d!==null) noted(d); };
 const open_=window.openNote;
 window.openNote=function(d){ if(!busy) card.hidden=true; open_(d); };
 
