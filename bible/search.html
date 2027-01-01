@@ -87,6 +87,9 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 .tries button{display:block;padding:2px 0;color:var(--acc);text-align:left}
 footer{margin-top:28px;color:var(--mut);font-size:13px}
 .was{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 14%,transparent);border-radius:4px}
+form #reset{padding:0 12px;background:none;border:1px solid var(--line);color:var(--acc)}
+#q{min-width:0}
+@media(max-width:430px){form{gap:6px}form button,form #reset{padding:0 10px}#q{padding:6px 9px}#q::placeholder{font-size:16px}}
 </style>
 </head>
 <body>
@@ -95,6 +98,7 @@ footer{margin-top:28px;color:var(--mut);font-size:13px}
 <form id="f" role="search">
   <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Word, topic or verse" aria-label="A word, topic or reference">
   <button>Search</button>
+  <button type="button" id="reset">Reset</button>
 </form>
 <div class="seg" data-k="t" role="group" aria-label="Which text">
   <button type="button" data-v="nt">Greek NT</button><button type="button" data-v="lxx">LXX</button><button type="button" data-v="he">Hebrew</button><button type="button" data-v="en">English</button>
@@ -1002,6 +1006,12 @@ document.addEventListener('keydown',e=>{ if(e.target.id==='gword'&&e.key==='Ente
 // ---- saved searches: kept 30 days from when last saved or opened, and shared by the plan's sync
 const SYNC_URL='https://bible-progress-sync.marklavalley.workers.dev/', SKEEP=30*24*3600*1000;
 const BLANK=Object.assign({},state);
+// Reset: back to an empty search, still on the same text; saved searches are left alone
+$('reset').addEventListener('click',()=>{
+  Object.assign(state,BLANK,{t:state.t}); $('q').value='';
+  setPicker(false); setGram(false); $('saved').hidden=true; drawSaved();
+  run(); scrollTo(0,0); $('q').focus();
+});
 let syncTimer=0, syncing=false, syncNote='';
 const saves=()=>{ try{ return JSON.parse(localStorage.getItem('searches'))||{}; }catch(e){ return {}; } };
 const keepSaves=all=>{ try{ localStorage.setItem('searches',JSON.stringify(all)); return true; }catch(e){ return false; } };
