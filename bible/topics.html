@@ -581,6 +581,10 @@ function typed(){
   history.replaceState(null,'',q?'#'+new URLSearchParams({q}):location.pathname); find();
 }
 $('q').addEventListener('input',typed);
+// Safari empties the search box when you come back to the page: put the words back
+let leftIn='';
+addEventListener('pagehide',()=>leftIn=$('q').value);
+addEventListener('pageshow',e=>{ if(e.persisted) [0,100,500].forEach(t=>setTimeout(()=>{ if(!$('q').value) $('q').value=leftIn; },t)); });
 $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') $('q').blur(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
 addEventListener('hashchange',()=>show());

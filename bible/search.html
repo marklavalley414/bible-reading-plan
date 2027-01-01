@@ -783,7 +783,7 @@ async function copyRefs(){
 
 const times=(n,v)=>`${n.toLocaleString()} ${n===1?'time':'times'}, in ${v.toLocaleString()} ${v===1?'verse':'verses'}`;
 async function run(){
-  const mine=++turn; paint(); save();
+  const mine=++turn; cleared=false; paint(); save();
   const refs=gramOn()?null:TF.referencesOnly(state.q);
   const asked=state.t==='en'&&!gramOn()&&!refs?TF.plain(state.q):state.q;
   const qs=parse(asked);
@@ -948,7 +948,7 @@ function gramButton(b){
   }
   else if(b.dataset.act==='gadd'&&count()<MOST){
     // a word already in the search box becomes the first word
-    if(!multi()){ state.w1=$('q').value.trim(); state.q=''; $('q').value=''; }
+    if(!multi()){ state.w1=boxed(); state.q=''; $('q').value=''; }
     state.nw=String(count()+1); state.gon=''; tab=count()-1;
   }
   else if(b.dataset.act==='gremove'&&multi()){
@@ -964,13 +964,23 @@ function gramButton(b){
   drawGram(); paint(); save();
 }
 function gramSearch(){
-  state.q=$('q').value.trim();
+  state.q=boxed();
   if(multi()){
     if(!gramReady()){ $('gmsg').textContent='Give each word a part of speech or type a particular word.'; $('gmsg').scrollIntoView({block:'center'}); return; }
     state.q=''; $('q').value='';
   } else fitText();
   state.gon=gramReady()?'1':''; state.bk=''; setGram(false); $('q').blur(); run(); scrollTo(0,0);
 }
+
+// Safari empties the search box when you come back to the page, though the results are still showing.
+// A box emptied that way (not by you) still means the search on show.
+let cleared=false;
+$('q').addEventListener('input',()=>cleared=!$('q').value);
+function boxed(){ if(!$('q').value&&!cleared) $('q').value=state.q; return $('q').value.trim(); }
+// and put the words back where they can be seen (Safari empties the box a moment after the page returns)
+let leftIn='';
+addEventListener('pagehide',()=>leftIn=$('q').value);
+addEventListener('pageshow',e=>{ if(e.persisted) [0,100,500].forEach(t=>setTimeout(()=>{ if(!$('q').value&&!cleared) $('q').value=leftIn; },t)); });
 
 // Greek, Hebrew or English letters decide which text is searched
 function fitText(){
@@ -979,19 +989,19 @@ function fitText(){
   else if(/\p{Script=Latin}/u.test(state.q)) state.t='en';
 }
 
-$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=$('q').value.trim(); state.bk=''; state.lim=''; state.gon=''; if(!TF.referencesOnly(state.q)) fitText(); $('q').blur(); setPicker(false); setGram(false); $('saved').hidden=true; drawSaved(); run(); });
+$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=boxed(); state.bk=''; state.lim=''; state.gon=''; if(!TF.referencesOnly(state.q)) fitText(); $('q').blur(); setPicker(false); setGram(false); $('saved').hidden=true; drawSaved(); run(); });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||b.closest('form')) return;
   const seg=b.closest('.seg');
-  if(seg){ const k=seg.dataset.k, v=b.dataset.v; state[k]=k==='t'?tapText(state.t,v):v; state.bk=''; state.q=$('q').value.trim(); if(!$('gram').hidden) setGram(false); if($('picker').hidden) run(); else { paint(); save(); drawPicker(); } }
-  else if(b.id==='pick'){ const open=$('picker').hidden; state.q=$('q').value.trim(); setPicker(open); if(open) drawPicker(); else run(); }
-  else if(b.id==='gbtn'){ const open=$('gram').hidden; state.q=$('q').value.trim(); if(open) setPicker(false); setGram(open); if(open) drawGram(); else run(); }
+  if(seg){ const k=seg.dataset.k, v=b.dataset.v; state[k]=k==='t'?tapText(state.t,v):v; state.bk=''; state.q=boxed(); if(!$('gram').hidden) setGram(false); if($('picker').hidden) run(); else { paint(); save(); drawPicker(); } }
+  else if(b.id==='pick'){ const open=$('picker').hidden; state.q=boxed(); setPicker(open); if(open) drawPicker(); else run(); }
+  else if(b.id==='gbtn'){ const open=$('gram').hidden; state.q=boxed(); if(open) setPicker(false); setGram(open); if(open) drawGram(); else run(); }
   else if(b.dataset.gk) chooseGram(b);
   else if(b.dataset.gtab!==undefined||b.dataset.grel||['gclear','gadd','gremove'].includes(b.dataset.act)) gramButton(b);
   else if(b.dataset.act==='gsearch') gramSearch();
-  else if(b.id==='gon'){ const q=$('q').value.trim(), off=gramOn()&&q===state.q; state.q=q; fitText(); state.gon=off?'':'1'; state.bk=''; $('q').blur(); run(); }
-  else if(b.id==='only'){ const q=$('q').value.trim(), off=anyChosen()&&q===state.q; state.q=q; fitText(); state.lim=off?'':'1'; state.bk=''; $('q').blur(); run(); }
-  else if(b.dataset.act==='done'){ state.q=$('q').value.trim(); setPicker(false); if(!anyTicked()) state.lim=''; run(); scrollTo(0,0); }
+  else if(b.id==='gon'){ const q=boxed(), off=gramOn()&&q===state.q; state.q=q; fitText(); state.gon=off?'':'1'; state.bk=''; $('q').blur(); run(); }
+  else if(b.id==='only'){ const q=boxed(), off=anyChosen()&&q===state.q; state.q=q; fitText(); state.lim=off?'':'1'; state.bk=''; $('q').blur(); run(); }
+  else if(b.dataset.act==='done'){ state.q=boxed(); setPicker(false); if(!anyTicked()) state.lim=''; run(); scrollTo(0,0); }
   else if(b.dataset.bk!==undefined||b.dataset.all) choose(b);
   else if(b.dataset.q){ Object.assign(state,{q:b.dataset.q,t:b.dataset.t,f:b.dataset.f||'exact',a:'side',bks:'',lbks:'',lim:'',gon:'',bk:''}); $('q').value=state.q; run(); }
   else if(b.dataset.f){ state.f=b.dataset.f; state.bk=''; run(); }
