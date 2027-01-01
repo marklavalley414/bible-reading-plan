@@ -146,7 +146,7 @@ form #reset{padding:0 12px;background:none;border:1px solid var(--line);color:va
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">Type a word, a topic such as worry, or a reference such as John 3:16; an English word shows matching topics first, then verses. Turn on both Greek NT and LXX to search them together. You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek and Hebrew texts, Grammar finds words by part of speech, tense or stem, case and so on: every word of that kind, or one word you type; Add another word looks for up to four together. Changing between Greek and Hebrew clears the grammar choices. Copy references puts the list of verses found on your clipboard.</p>
+  <p class="note">Type a word, a topic such as worry, or a reference such as John 3:16; an English word shows matching topics first, then verses. Turn on both Greek NT and LXX to search them together. Put OR in capitals between words to find either one (grace OR mercy). You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek and Hebrew texts, Grammar finds words by part of speech, tense or stem, case and so on: every word of that kind, or one word you type; Add another word looks for up to four together. Changing between Greek and Hebrew clears the grammar choices. Copy references puts the list of verses found on your clipboard.</p>
 </div>
 <footer>Dictionary forms and grammar: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0). Topics and votes from OpenBible.info (CC BY 4.0).</footer>
 </main>
@@ -447,8 +447,10 @@ function meet(a,b){
 }
 // Your own entries that have what was searched for, list by list in the order they matter.
 // The search is {q: English words}, {refs: references} or {groups: for each Greek or Hebrew word, its forms}.
-function yours(query){
+function yours(asked){
   const hits=[];
+  // {any: [searches]} is several at once: the two sides of an OR
+  for(const query of asked.any||[asked]){
   if(query.q!==undefined){
     const words=fold(query.q).split(' ').filter(w=>!SMALL.has(w));
     for(const [,i,line] of match(query.q).own) hits.push([i,around(line||mine[i].texts[0],words)]);
@@ -466,10 +468,12 @@ function yours(query){
       if(groups.every(g=>g.some(w=>words.has(w)))) hits.push([i,around(e.texts.join('\n'),groups.flat())]);
     });
   }
+  }
   const lists=new Map();
   for(const [i,small] of hits){
     const e=mine[i]; if(!lists.has(e.id)) lists.set(e.id,{name:e.list,rows:[]});
-    lists.get(e.id).rows.push({i,small:small===e.title?'':small});
+    const rows=lists.get(e.id).rows;
+    if(!rows.some(r=>r.i===i)) rows.push({i,small:small===e.title?'':small});
   }
   return [...lists.values()].sort((a,b)=>weight(a.name)-weight(b.name)||a.name.localeCompare(b.name));
 }
@@ -654,6 +658,9 @@ function parse(text){
   return text.replace(/["“”„«»]/g,'').split(SPLIT).filter(x=>x==='*'||LETTER.test(x)).map(x=>({k:letters(x),b:breath(x),any:x==='*',star:x.endsWith('*'),typed:x}));
 }
 const real=qs=>qs.filter(q=>!q.any);
+// "word OR powerful": OR in capitals (a plain "or" is just a word); each side is a search of its own
+const OR=/(?:^|\s)OR(?=\s|$)/;
+const sidesOf=text=>text.split(OR).map(x=>x.trim()).filter(x=>real(parse(x)).length);
 // which dictionary words could this typed word be?
 function lemmasFor(d,q){
   const ids=new Set();
@@ -702,6 +709,21 @@ function search(parts,qs,form,where){
   return {hits,total,sets};
 }
 
+// each side of an OR is searched by itself, and the verses found are put together in order
+function either(parts,alts,form,where){
+  const each=alts.map(qs=>search(parts,qs,form,where));
+  if(each.length===1) return {hits:each[0].hits,total:each[0].total,each};
+  const found=new Map();
+  for(const res of each) for(const h of res.hits){
+    const k=h.p*1e6+h.n, x=found.get(k);
+    if(!x){ found.set(k,{...h,marked:new Set(h.marked),filled:new Set(h.filled)}); continue; }
+    h.marked.forEach(i=>x.marked.add(i)); h.filled.forEach(i=>x.filled.add(i)); x.count+=h.count;
+  }
+  const hits=[...found].sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+  if(alts.every(a=>a.length===1)) hits.forEach(h=>h.count=h.marked.size);
+  return {hits,total:hits.reduce((n,h)=>n+h.count,0),each};
+}
+
 const bookName=(d,b)=>d.books[b][1];
 function refOf(d,v){ let name=bookName(d,v[0]); if(name==='Psalms') name='Psalm'; return `${name} ${v[1]}:${v[2]}`; }
 function markUp(text,marked,filled){
@@ -728,7 +750,7 @@ function paint(){
   $('gon').setAttribute('aria-pressed',gramOn());
   $('gon').textContent=(gramOn()?'✓ ':'Search for: ')+(gramReady()?summary():'');
   document.querySelector('[data-k=f]').hidden=state.t==='en'||gramOn()||!!TF.referencesOnly(state.q);
-  document.querySelector('[data-k=a]').hidden=real(parse(state.q)).length<2||gramOn()||!!TF.referencesOnly(state.q);
+  document.querySelector('[data-k=a]').hidden=!sidesOf(state.q).some(x=>real(parse(x)).length>1)||gramOn()||!!TF.referencesOnly(state.q);
   // a grammar search for several words: change how they sit without leaving the results
   document.querySelector('[data-k=grel]').hidden=!(gramOn()&&multi())||!$('gram').hidden;
 }
@@ -786,17 +808,17 @@ async function run(){
   const mine=++turn; cleared=false; paint(); save();
   const refs=gramOn()?null:TF.referencesOnly(state.q);
   const asked=state.t==='en'&&!gramOn()&&!refs?TF.plain(state.q):state.q;
-  const qs=parse(asked);
+  const qs=parse(asked), sides=sidesOf(asked), alts=sides.map(parse);
   $('help').hidden=qs.length>0||gramOn()||!$('picker').hidden||!$('gram').hidden;
   for(const id of ['lemmas','other','books','list','minefound','passages','topicsfound']) $(id).textContent='';
   $('more').hidden=$('export').hidden=$('refs').hidden=true;
   if(gramOn()) return runGrammar(mine,real(qs));
   // your own lists come first, whatever is searched for
   if(refs) showMine(mine,{refs});
-  else if(real(qs).length) showMine(mine,state.t==='en'?{q:asked}:{groups:real(qs).map(q=>[q.typed])});
+  else if(sides.length) showMine(mine,{any:state.t==='en'?sides.map(q=>({q})):alts.map(a=>({groups:real(a).map(q=>[q.typed])}))});
   if(refs){ $('count').textContent=''; return runPassages(mine,refs); }
   if(state.t==='en'&&asked.trim()) showTopics(mine,asked);
-  if(!real(qs).length){ $('count').textContent=qs.length?'Type at least one word along with the *.':''; return; }
+  if(!sides.length){ $('count').textContent=!qs.length?'':OR.test(asked)?'Type a word before and after OR.':'Type at least one word along with the *.'; return; }
   $('count').textContent='Loading the text…';
   let parts;
   try{ parts=await corpus(state.t); }
@@ -804,37 +826,40 @@ async function run(){
   if(mine!==turn) return;
   await new Promise(r=>setTimeout(r));
   const form=state.t==='en'?'exact':state.f;
-  const res=search(parts,qs,form,state.a);
+  const res=either(parts,alts,form,state.a);
+  const wide=state.a==='verse'&&alts.some(a=>real(a).length>1);
   if(mine!==turn) return;
   last={parts,hits:res.hits}; shown=PAGE;
-  $('count').textContent=res.total?(state.a==='verse'&&real(qs).length>1?`${res.total.toLocaleString()} ${res.total===1?'verse':'verses'}`:times(res.total,res.hits.length)):anyChosen()?'Nothing found in the books chosen.':state.t==='en'?'No verse has those words.':'Nothing found.';
+  $('count').textContent=res.total?(wide?`${res.hits.length.toLocaleString()} ${res.hits.length===1?'verse':'verses'}`:times(res.total,res.hits.length)):anyChosen()?'Nothing found in the books chosen.':state.t==='en'?'No verse has those words.':'Nothing found.';
   if(state.t==='en'&&res.total) $('count').insertAdjacentHTML('afterbegin','<span class="note" style="display:block">Verses with these words</span>');
+  if(!res.total&&alts.length===1&&/(?:^|\s)[Oo]r(?=\s|$)/.test(asked))
+    $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">To find either word, type OR in capitals.</span>');
   paint();
   if(state.t==='both'&&anyChosen()) for(const t of PARTS.both) if(!chosen(t).length)
     $('count').insertAdjacentHTML('beforeend',`<span class="note" style="display:block">All of the ${TEXT_NAME[t]} is searched, since no books are chosen there.</span>`);
-  if(state.a==='verse'&&real(qs).length>1&&real(qs).length<qs.length){
+  if(state.a==='verse'&&alts.some(a=>real(a).length>1&&real(a).length<a.length)){
     $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The * is ignored with Same verse.</span>');
   }
-  if(res.sets){
-    const typed=state.a==='verse'&&real(qs).length>1?real(qs):qs;
+  if(res.each[0].sets){
+    const typed=alts.map(a=>state.a==='verse'&&real(a).length>1?real(a):a);
     // now that the dictionary words are known, your lists can be searched for those as well
-    if(state.t!=='en') showMine(mine,{groups:typed.map((q,j)=>q.any?[]:[...new Set([q.typed,
-      ...parts.flatMap((d,p)=>[...res.sets[p][j]].map(i=>d.lem[i]))])].slice(0,12)).filter(g=>g.length)});
-    $('lemmas').textContent=typed.map((q,j)=>{
+    if(state.t!=='en') showMine(mine,{any:typed.map((words,k)=>({groups:words.map((q,j)=>q.any?[]:[...new Set([q.typed,
+      ...parts.flatMap((d,p)=>[...res.each[k].sets[p][j]].map(i=>d.lem[i]))])].slice(0,12)).filter(g=>g.length)}))});
+    $('lemmas').textContent=typed.map((words,k)=>words.map((q,j)=>{
       if(q.any) return '*';
       const found=new Map();
-      parts.forEach((d,p)=>res.sets[p][j].forEach(i=>{
-        const k=d.lem[i].normalize('NFC'), g=d.gloss&&d.gloss[i];
-        if(!found.has(k)||g) found.set(k,d.lem[i]+(g?` (${g})`:''));
+      parts.forEach((d,p)=>res.each[k].sets[p][j].forEach(i=>{
+        const key=d.lem[i].normalize('NFC'), g=d.gloss&&d.gloss[i];
+        if(!found.has(key)||g) found.set(key,d.lem[i]+(g?` (${g})`:''));
       }));
       if(!found.size) return `No word “${q.typed}” in this text.`;
       return [...found.values()].slice(0,6).join(', ')+(found.size>6?` and ${found.size-6} more`:'');
-    }).join(' + ');
+    }).join(' + ')).join('  or  ');
   }
   if(state.t!=='en'){
-    const alt=search(parts,qs,form==='any'?'exact':'any',state.a);
+    const alt=either(parts,alts,form==='any'?'exact':'any',state.a);
     if(alt.total!==res.total){
-      const label=form==='any'?'Exactly as typed':'Any form of '+(real(qs).length>1?'these words':'this word');
+      const label=form==='any'?'Exactly as typed':'Any form of '+(alts.flatMap(real).length>1?'these words':'this word');
       $('other').innerHTML=`${label}: ${alt.total.toLocaleString()} <button type="button" data-f="${form==='any'?'exact':'any'}">show</button>`;
     }
   }
@@ -1043,7 +1068,7 @@ function called(){
   const gram=gramOn(), title=gram?[summary(),state.q].filter(Boolean).join(': '):state.q;
   const bits=[{nt:'Greek NT',lxx:'Septuagint',both:'Greek NT and Septuagint',he:'Hebrew Bible',en:'English'}[state.t]];
   if(!gram&&state.f==='any'&&state.t!=='en') bits.push('any form');
-  if(!gram&&state.a==='verse'&&state.q.trim().split(/\s+/).length>1) bits.push('same verse');
+  if(!gram&&state.a==='verse'&&sidesOf(state.q).some(x=>x.split(/\s+/).length>1)) bits.push('same verse');
   if(state.lim&&anyChosen()){
     const names=PARTS[state.t].flatMap(t=>ticked(t).sort((x,y)=>x-y).map(n=>NAMES[t]&&NAMES[t].get(n)));
     bits.push(names.length<=3&&names.every(Boolean)?`only ${names.join(', ')}`:`only ${names.length} chosen books`);
@@ -1140,7 +1165,9 @@ async function showMine(mine,query){
 // ---- topics, above the verses
 let topicsShown={}, topicsAsked='';
 function topicRows(){
-  const {open}=TF.match(topicsAsked), ob=TF.ob();
+  const seen=new Map(), ob=TF.ob();
+  for(const side of sidesOf(topicsAsked)) for(const m of TF.match(side).open) if(!seen.has(m[1])||m[0]<seen.get(m[1])[0]) seen.set(m[1],m);
+  const open=[...seen.values()].sort((a,b)=>a[0]-b[0]||b[2]-a[2]);
   const link=(kind,i,label,small)=>`<a class="topic" href="topics.html#${esc(TF.address(kind,i))}&back=1">${esc(label)}${small?`<small>${esc(small)}</small>`:''}</a>`;
   const group=(key,title,rows)=>{
     if(!rows.length) return '';

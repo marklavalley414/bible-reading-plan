@@ -380,8 +380,10 @@ function meet(a,b){
 }
 // Your own entries that have what was searched for, list by list in the order they matter.
 // The search is {q: English words}, {refs: references} or {groups: for each Greek or Hebrew word, its forms}.
-function yours(query){
+function yours(asked){
   const hits=[];
+  // {any: [searches]} is several at once: the two sides of an OR
+  for(const query of asked.any||[asked]){
   if(query.q!==undefined){
     const words=fold(query.q).split(' ').filter(w=>!SMALL.has(w));
     for(const [,i,line] of match(query.q).own) hits.push([i,around(line||mine[i].texts[0],words)]);
@@ -399,10 +401,12 @@ function yours(query){
       if(groups.every(g=>g.some(w=>words.has(w)))) hits.push([i,around(e.texts.join('\n'),groups.flat())]);
     });
   }
+  }
   const lists=new Map();
   for(const [i,small] of hits){
     const e=mine[i]; if(!lists.has(e.id)) lists.set(e.id,{name:e.list,rows:[]});
-    lists.get(e.id).rows.push({i,small:small===e.title?'':small});
+    const rows=lists.get(e.id).rows;
+    if(!rows.some(r=>r.i===i)) rows.push({i,small:small===e.title?'':small});
   }
   return [...lists.values()].sort((a,b)=>weight(a.name)-weight(b.name)||a.name.localeCompare(b.name));
 }
