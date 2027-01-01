@@ -118,6 +118,9 @@ form #reset{padding:0 12px;background:none;border:1px solid var(--line);color:va
   <div class="seg" data-k="a" role="group" aria-label="Where the words are">
     <button type="button" data-v="side">Side by side</button><button type="button" data-v="verse">Same verse</button>
   </div>
+  <div class="seg" data-k="grel" role="group" aria-label="How the words sit" hidden>
+    <button type="button" data-v="side">Side by side</button><button type="button" data-v="order">In order</button><button type="button" data-v="verse">Any order</button>
+  </div>
 </div>
 <div id="out" aria-live="polite">
   <div id="minefound"></div>
@@ -726,6 +729,8 @@ function paint(){
   $('gon').textContent=(gramOn()?'✓ ':'Search for: ')+(gramReady()?summary():'');
   document.querySelector('[data-k=f]').hidden=state.t==='en'||gramOn()||!!TF.referencesOnly(state.q);
   document.querySelector('[data-k=a]').hidden=real(parse(state.q)).length<2||gramOn()||!!TF.referencesOnly(state.q);
+  // a grammar search for several words: change how they sit without leaving the results
+  document.querySelector('[data-k=grel]').hidden=!(gramOn()&&multi())||!$('gram').hidden;
 }
 function save(){ history.replaceState(null,'',state.q||gramOn()?'#'+new URLSearchParams(state):location.pathname); }
 
