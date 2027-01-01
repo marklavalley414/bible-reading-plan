@@ -109,6 +109,7 @@ h2.cn{font:700 32px/1 'Greek Text',Cardo,serif;text-align:center;margin:22px 0 1
 .vr.en .vt{font:400 20px/1.6 'Greek Text',Cardo,serif}
 h2.cn.en{font-size:24px}
 .apsub{text-align:center;color:var(--mut);font-style:italic;margin:2px 0 14px}
+.apt{text-align:center;margin:26px 0 8px}
 .apgk{text-align:center;margin:16px 0 0;font-size:15px}
 #card .apg{margin:4px 0 12px}
 .apg .gw{cursor:pointer}
@@ -491,8 +492,10 @@ async function showEng(i,c,vhi){
   save('bible-last',`e${i}-${c}`);
   let pv='<span></span>', nx='<span></span>';
   if(c>1) pv=`<a href="#e${i}-${c-1}">‹ ${sing(info.en)} ${c-1}</a>`;
+  else if(i===39) pv=`<a href="#${apLast()}">‹ ${AP_ENG[AP_ENG.length-1][1]}</a>`;
   else if(i>0){ const p=a.books[i-1]; pv=`<a href="#e${i-1}-${p.n}">‹ ${p.en}</a>`; }
   if(c<info.n) nx=`<a href="#e${i}-${c+1}">${sing(info.en)} ${c+1} ›</a>`;
+  else if(i===38) nx=`<a href="#${apFirst()}">${AP_ENG[0][1]} ›</a>`;
   else if(i<LAST){ nx=`<a href="#e${i+1}-1">${a.books[i+1].en} ›</a>`; }
   const chs=`<div class="chs">${engChips(i,info.n,c)}</div>`;
   view.innerHTML=`${c===1?`<div class="title"><h1>${info.en}</h1><p>Berean Literal Bible</p></div>`:''}${info.n>30?`<details class="allch"><summary>All ${info.n} chapters</summary>${chs}</details>`:chs}<h2 class="cn">${c}</h2>${(b.ch[c]||[]).map(x=>engRow(i,c,x,x[0]===vhi)).join('')}<div class="pn">${pv}${nx}</div>`;
@@ -501,6 +504,22 @@ async function showEng(i,c,vhi){
   const el=vhi?$(`e${i}-${c}-${vhi}`):null;
   if(el) el.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
 }
+// The Apocrypha in the English Bible, standing between Malachi and Matthew: [ap file, name, chapters]
+const upTo=n=>Array.from({length:n},(_,k)=>String(k+1));
+const AP_ENG=[[4,'Tobit',upTo(14)],[5,'Judith',upTo(16)],[6,'Additions to Esther',[...'ABCDEF']],[2,'Wisdom of Solomon',upTo(19)],
+  [3,'Sirach',upTo(51)],[7,'Baruch',upTo(6)],[8,'Additions to Daniel',['3','13','14']],[0,'1 Maccabees',upTo(16)],[1,'2 Maccabees',upTo(15)]];
+const apName=(i,k)=>i===6?`Esther, Addition ${k}`:i===8?`Daniel ${k==='3'?'3:24–90':k}`:`${AP_ENG.find(x=>x[0]===i)[1]} ${k}`;
+const apChips=(i,on)=>AP_ENG.find(x=>x[0]===i)[2].map(k=>`<a href="#a${i}.${k}"${k===on?' class="on" aria-current="page"':''}>${k}</a>`).join('');
+// the chapter before (d=-1) or after (d=1) one of these; off either end is Malachi or Matthew
+function apStep(i,k,d){
+  const n=AP_ENG.findIndex(x=>x[0]===i), keys=AP_ENG[n][2], j=keys.indexOf(k)+d;
+  if(keys[j]) return {hash:`a${i}.${keys[j]}`,label:apName(i,keys[j])};
+  const m=AP_ENG[n+d];
+  if(m) return {hash:`a${m[0]}.${d>0?m[2][0]:m[2][m[2].length-1]}`,label:m[1]};
+  return d<0?{hash:'e38-4',label:'Malachi'}:{hash:'e39-1',label:'Matthew'};
+}
+const apFirst=()=>`a${AP_ENG[0][0]}.${AP_ENG[0][2][0]}`;
+const apLast=()=>{ const m=AP_ENG[AP_ENG.length-1]; return `a${m[0]}.${m[2][m[2].length-1]}`; };
 // One day's reading: each part is book.chapter.verse-book.chapter.verse, parts joined by _
 async function showEngPassage(spec){
   const a=await getEngAux();
@@ -531,6 +550,7 @@ async function showEngPassage(spec){
   const [li,lc,lv]=last;
   const on=lv<lastN?`<a href="#e${li}-${lc}-${lv+1}">Keep reading ›</a>`
     :lc<a.books[li].n?`<a href="#e${li}-${lc+1}">${sing(a.books[li].en)} ${lc+1} ›</a>`
+    :li===38?`<a href="#${apFirst()}">${AP_ENG[0][1]} ›</a>`
     :li<LAST?`<a href="#e${li+1}-1">${a.books[li+1].en} ›</a>`:'<span></span>';
   view.innerHTML=`<div class="title psg"><h1>${names.join('; ')}</h1><p>Today’s reading · Berean Literal Bible</p></div>${html}<div class="pn"><a href="../">‹ Reading plan</a>${on}</div>`;
   view.querySelectorAll('h2.cn').forEach((h,k)=>listenFor(h,[heard[k]]));
@@ -558,9 +578,11 @@ async function showApoc(spec){
     return `<span class="vn ap" data-ap="${apShown.length-1}">${v}</span> `; };
   const body=parts.map(x=>`${one?sub(x):`<h2 class="cn en">${x.ch.t}</h2>${sub(x)}`}${x.ch.v.map(([v,t,refs])=>
     `<div class="vr en"><div class="vt">${num(x,v,refs||[])}${esc(t)}</div></div>`).join('')}<p class="apgk"><a href="#${x.ch.g[0]}">Read it in Greek ›</a></p>`).join('');
-  const link=(x,d)=>{ const keys=Object.keys(x.book.ch), c=keys[keys.indexOf(x.c)+d];
-    return c?`<a href="#a${x.i}.${c}">${d<0?'‹ ':''}${x.book.ch[c].t}${d>0?' ›':''}</a>`:'<span></span>'; };
-  view.innerHTML=`<div class="title psg"><h1>${name}</h1><p>Brenton’s Septuagint, updated (English)</p></div>${body}<div class="pn">${link(parts[0],-1)}<a href="../">Reading plan</a>${link(parts[parts.length-1],1)}</div>`;
+  const link=(x,d)=>{ const t=apStep(x.i,x.c,d); return `<a href="#${t.hash}">${d<0?'‹ ':''}${t.label}${d>0?' ›':''}</a>`; };
+  let chs='';
+  if(one){ const x=parts[0], n=Object.keys(x.book.ch).length; chs=`<div class="chs">${apChips(x.i,x.c)}</div>`;
+    if(n>30) chs=`<details class="allch"><summary>All ${n} chapters</summary>${chs}</details>`; }
+  view.innerHTML=`<div class="title psg"><h1>${name}</h1><p>Brenton’s Septuagint, updated (English)</p></div>${chs}${body}<div class="pn">${link(parts[0],-1)}<a href="../">Reading plan</a>${link(parts[parts.length-1],1)}</div>`;
   window.scrollTo(0,0);
 }
 // a verse number on that page: the Greek in a card, each word tappable for its meaning
@@ -638,6 +660,7 @@ async function showToc(){
   const [ot,nt,lx7,en]=await Promise.all([getAux('ot'),getAux('nt'),getLxxAux(),getEngAux()]); curB=null; septuagintPage(null);
   $('where').innerHTML='Contents'; document.title='Hebrew & Greek Bible';
   const last=load('bible-last');
+  const engList=(from,to)=>en.books.slice(from,to).map((b,k)=>`<div class="bk"><div><b>${b.en}</b></div><div class="chs">${engChips(from+k,b.n,0)}</div></div>`).join('');
   const list=(a,cls)=>a.books.map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span></div><div class="chs">${chips(b.i,b.n,0)}</div></div>`).join('');
   view.innerHTML=`<div class="toc"><h1 class="gk">תָּנָ״ךְ · Ἡ Καινὴ Διαθήκη</h1><p>Hebrew Old Testament and Greek New Testament with reader's helps</p>
   <div class="links">${last?`<a class="u-cont" href="#${esc(last)}">Continue reading</a>`:''}
@@ -645,7 +668,9 @@ async function showToc(){
   <section class="u-group"><h3>Study</h3><a href="#prep" data-sub="New Testament words">Word prep for tomorrow</a><a href="#hard" data-sub="All 260 chapters">Chapter Difficulty</a><a href="#lex-nt" data-sub="New Testament">Greek NT Lexicon</a><a href="#lex-ot" data-sub="Old Testament">Hebrew OT Lexicon</a><a href="#lex-lxx" data-sub="Septuagint">Greek LXX Lexicon</a><a href="#" data-key data-sub="What the codes mean">Parsing codes</a></section></div>
   <h2 class="part" id="part-ot">Hebrew OT</h2>${list(ot)}
   <h2 class="part" id="part-nt">Greek NT</h2><p class="vnote"><a href="#prep">Word prep for tomorrow</a> · <a href="#hard">Chapter Difficulty</a></p>${list(nt)}
-  <h2 class="part" id="part-eng">English Bible (Berean Literal)</h2>${en.books.map((b,i)=>`<div class="bk"><div><b>${b.en}</b></div><div class="chs">${engChips(i,b.n,0)}</div></div>`).join('')}
+  <h2 class="part" id="part-eng">English Bible (Berean Literal)</h2><p class="vnote"><a href="#engap">Apocrypha</a> · <a href="#engnt">New Testament</a></p>${engList(0,39)}
+  <h3 class="apt" id="part-engap">Apocrypha</h3><p class="vnote">Brenton’s Septuagint, updated</p>${AP_ENG.map(([i,name])=>`<div class="bk"><div><b>${name}</b></div><div class="chs">${apChips(i,'')}</div></div>`).join('')}
+  <h3 class="apt" id="part-engnt">New Testament</h3>${engList(39,en.books.length)}
   <h2 class="part" id="part-lxx">Greek LXX</h2>${lxxOrder(lx7).map(b=>`<div class="bk"><div><b>${b.en}</b><span class="gk">${esc(b.t)}</span>${b.note?`<div class="parse">${esc(b.note)}</div>`:''}</div><div class="chs">${lxxChips(b)}</div></div>`).join('')}
   <div class="note"><p><b>How to use it.</b> The buttons under the top bar show the same place in another version. In the Septuagint section, tap any Greek word for its meaning. There, words used one to five times are red and named beside the verse with the other places they occur, and with their meaning unless the New Testament has them two to five times. Words used six to twenty times carry a small letter; under the verse are the word and two or three places in the Septuagint or New Testament where you can work it out, chosen so the other words are ones you have met wherever possible (used more than twenty times in the Septuagint or more than ten in the New Testament). Tap any word of up to fifty uses for its meaning; the Septuagint lexicon lists them all. Names of people and places are in a lighter gray. In the Old Testament, words used one to nine times are red, with the meaning and the other places they occur beside the verse. Words used ten to fifty times carry a small letter; under the verse are the word and two passages where you can work it out, chosen so the other words are ones used more than fifty times wherever possible (where it is not, the page says how many more new words there are). Tap a passage to read it, or tap the word for its meaning. The Hebrew lexicon lists the words used ten to fifty times. In the New Testament, words found only once are red and glossed beside the verse; words used two to five times carry a small letter, and the note under the verse gives the word and its other references (tap the word to see it in one other reading). In the Old Testament you can also tap any word for its dictionary form, meaning and parsing. In the Old Testament, ° marks a word that is written one way and read another, and verse numbers follow the Hebrew Bible, with the English number noted where it differs. In the New Testament, ◆ marks a place where NA28 differs from the SBLGNT, and Old Testament quotations are in italics with their source beside the verse (“cf.” marks an allusion).</p>
   <p>Old Testament: Westminster Leningrad Codex (public domain). Morphology: Open Scriptures Hebrew Bible (CC BY 4.0). Glosses: STEPBible.org, Translators Brief lexicon of Extended Strongs for Hebrew (CC BY 4.0). English: Berean Literal Bible, early draft (public domain), LiteralBible.com. Septuagint: H. B. Swete’s edition, digital text from the Open Greek and Latin Project by way of nathans/lxx-swete (CC BY-SA 4.0), cleaned of page numbers, with some scanning errors corrected, and matched to the Hebrew verses automatically.</p>
@@ -1774,7 +1799,7 @@ async function route(){
     if(m=h.match(/^lex-(ot|nt)$/)){ base='lex'; shown=h; return await showLex(m[1]); }
     if(m=h.match(/^hard(?:-(\d+)-(\d+))?$/)){ base=shown=h; return await showHard(m[1]&&+m[1],m[2]&&+m[2]); }
     if(m=h.match(/^prep(?:-(\d{4})(\d{2})(\d{2}))?$/)){ base=shown=h; return await showPrep(m[1]&&dayNum(+m[1],+m[2],+m[3])); }
-    if(h==='ot'||h==='nt'||h==='lxx'||h==='eng'){ if(base!=='toc'){ await showToc(); base='toc'; } shown=h; $('part-'+h).scrollIntoView(); return; }
+    if(h==='ot'||h==='nt'||h==='lxx'||h==='eng'||h==='engap'||h==='engnt'){ if(base!=='toc'){ await showToc(); base='toc'; } shown=h; $('part-'+h).scrollIntoView(); return; }
     base='toc'; shown=h; return await showToc();
   }catch(err){ shown=null; view.innerHTML='<p style="text-align:center;margin-top:30vh">Could not load the text. Please check your connection and reload the page.</p>'; }
 }
@@ -1784,14 +1809,15 @@ async function step(d){
   if(en||part){
     const a=await getEngAux(), ends=part?part[1].split(/[_-]/).map(x=>x.split('.').map(Number)):[[+en[1],+en[2]]];
     let [i,c]=ends[d<0?0:ends.length-1]; c+=d;
+    if(d>0&&i===38&&c>a.books[i].n){ location.hash=apFirst(); return; }
+    if(d<0&&i===39&&c<1){ location.hash=apLast(); return; }
     if(c<1){ if(--i<0) return; c=a.books[i].n; } else if(c>a.books[i].n){ if(++i>LAST) return; c=1; }
     location.hash=`e${i}-${c}`; return;
   }
   const ap=h.match(/^a(\d+)\./);
   if(ap){
-    const book=await getApoc(+ap[1]), keys=Object.keys(book.ch), here=h.slice(1).split('_').map(p=>p.split('.')[1]);
-    const c=keys[keys.indexOf(here[d<0?0:here.length-1])+d];
-    if(c) location.hash=`a${ap[1]}.${c}`;
+    const here=h.slice(1).split('_').map(p=>p.split('.')[1]);
+    location.hash=apStep(+ap[1],here[d<0?0:here.length-1],d).hash;
     return;
   }
   if(curS!=null){
