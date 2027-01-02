@@ -420,6 +420,12 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   #backup[hidden]{display:none}
   #offline{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(0,0,0,.6);padding:calc(10px + env(safe-area-inset-top)) 10px 24px}
   #offline[hidden],#offline [hidden]{display:none}
+  #findbox{position:fixed;inset:0;z-index:200;overflow-y:auto;background:rgba(0,0,0,.6);padding:calc(10px + env(safe-area-inset-top)) 10px 24px}
+  #findbox[hidden]{display:none}
+  .fd-form{display:flex;gap:8px;margin:12px 0 8px}
+  .fd-form input{flex:1;min-width:0;min-height:48px;padding:6px 12px;font:19px var(--serif);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+  .fd-form button{min-height:48px;padding:0 18px;font:17px var(--serif);border:0;border-radius:6px;background:var(--fill);color:var(--on-fill);cursor:pointer}
+  .fd-more a{color:var(--acc)}
   .of-pick{align-items:center}
   .of-pick span{flex-basis:100%;font-size:15px}
   .bk-row button[aria-pressed=true]{background:var(--acc);color:var(--panel);border-color:var(--acc)}
@@ -548,6 +554,14 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
       <h2>Start over</h2>
       <div class="bk-row"><button type="button" class="bk-erase">Reset All checkmarks…</button></div>
     </div>
+  </div>
+</div>
+
+<div id="findbox" hidden>
+  <div class="speed-panel" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="speed-bar"><span>Search</span><button type="button" class="fd-close">Close</button></div>
+    <form class="fd-form"><input type="search" placeholder="Word, topic or verse" aria-label="A word, topic or reference" enterkeyhint="search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"><button type="submit">Search</button></form>
+    <p class="speed-note fd-more"><a href="bible/search.html">Open the full search page ›</a></p>
   </div>
 </div>
 
@@ -1769,6 +1783,23 @@ document.addEventListener('visibilitychange',()=>{
   const parts=[['nt','NT','Greek New Testament'],['ot','OT','Hebrew Old Testament'],['lxx','LXX','Greek Septuagint'],['eng','English','English Bible']].map(([h,t,full])=>{
     const a=el('a','u-part',t); a.href='bible/#'+h; a.title=full; a.setAttribute('aria-label',full); return a; });
   const find=el('a','ch-link u-words u-find','Search'); find.href='bible/search.html';
+  // Search opens a box right here: an iPad only brings up its keyboard for a box opened by a tap
+  const box=$('#findbox'), typed=box.querySelector('input');
+  const shutFind=()=>{ box.hidden=true; typed.blur(); };
+  find.addEventListener('click',e=>{
+    if(e.metaKey||e.ctrlKey||e.shiftKey) return;
+    e.preventDefault(); typed.value=''; box.hidden=false; typed.focus();
+  });
+  box.addEventListener('click',e=>{ if(e.target===box||e.target.closest('.fd-close')) shutFind(); });
+  box.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); shutFind(); } });
+  box.querySelector('form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const q=typed.value.trim();
+    // the letters typed say which text is searched, as on the search page itself
+    const t=/\p{Script=Greek}/u.test(q)?'nt':/\p{Script=Hebrew}/u.test(q)?'he':'en';
+    location.href='bible/search.html'+(q?'#'+new URLSearchParams({q,t}):'');
+  });
+  addEventListener('pageshow',shutFind);
   const own=el('a','ch-link u-words u-lists','Lists'); own.href='bible/lists.html';
   const actions=el('nav','u-actions'); actions.append(today,...parts,words,find,own,more);
   const study=el('div','u-study','<b>Study</b>');

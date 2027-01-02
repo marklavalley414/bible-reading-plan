@@ -1503,6 +1503,8 @@ addEventListener('hashchange',()=>{
   Object.assign(state,BLANK); setPicker(false); setGram(false); $('saved').hidden=true;
   fromHash(); drawSaved();
 });
+// opened empty on a computer, the cursor is ready in the box (an iPad or iPhone will not raise its keyboard unasked)
+if(!location.hash&&matchMedia('(hover:hover) and (pointer:fine)').matches) $('q').focus();
 fromHash();
 drawSaved(); syncSaves();
 // a long list of results: one tap back up to the search box (the search itself is left as it is)
