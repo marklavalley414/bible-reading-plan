@@ -285,7 +285,7 @@ const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
 const PER_LINE=/grammar|background|question/i;
 // your lists in the order they matter to you, then any others
 const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i,/dictionary/i];
-const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?FIRST_LISTS.length:i; };
+const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?FIRST_LISTS.length+(/highlights/i.test(name)?1:0):i; };
 function entriesIn(lists){
   const out=[];
   for(const [id,x] of Object.entries(lists)){
@@ -393,12 +393,16 @@ function yours(asked){
     const words=fold(query.q).split(' ').filter(w=>!SMALL.has(w));
     for(const [,i,line] of match(query.q).own) hits.push([i,around(line||mine[i].texts[0],words)]);
   }else if(query.refs){
+    // an entry on that verse itself comes before one that only mentions it
+    const on=a=>query.refs.some(b=>meet(a,b)), found=[];
     mine.forEach((e,i)=>{
-      const has=s=>L.refsIn(s).some(a=>query.refs.some(b=>meet(a,b)));
+      const has=s=>L.refsIn(s).some(on);
       const text=e.texts.find(has); if(text===undefined) return;
       const line=text.split('\n').find(has)||text.split('\n')[0];
-      hits.push([i,line.length>90?line.slice(0,90)+'…':line]);
+      const first=L.refsIn(e.texts[0])[0];
+      found.push([first&&!first.at&&on(first)?0:1,i,line.length>90?line.slice(0,90)+'…':line]);
     });
+    for(const [,i,line] of found.sort((a,b)=>a[0]-b[0])) hits.push([i,line]);
   }else{
     const groups=query.groups.map(g=>g.map(fold).filter(Boolean)).filter(g=>g.length);
     if(groups.length) mine.forEach((e,i)=>{
@@ -411,7 +415,7 @@ function yours(asked){
   for(const [i,small] of hits){
     const e=mine[i]; if(!lists.has(e.id)) lists.set(e.id,{name:e.list,rows:[]});
     const rows=lists.get(e.id).rows;
-    if(!rows.some(r=>r.i===i)) rows.push({i,small:small===e.title?'':small});
+    if(!rows.some(r=>r.i===i)) rows.push({i,small:small.startsWith(e.title)?'':small});
   }
   return [...lists.values()].sort((a,b)=>weight(a.name)-weight(b.name)||a.name.localeCompare(b.name));
 }

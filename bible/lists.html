@@ -86,6 +86,9 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
   <ul id="all"></ul>
   <p class="note" id="none" hidden>No lists yet.</p>
   <button type="button" class="wide" data-act="new">+ New list</button>
+  <button type="button" class="wide" data-act="olive">Import from Olive Tree</button>
+  <input type="file" id="olivefile" accept=".csv,text/csv" hidden>
+  <p class="note" id="olivesaid" role="status" hidden></p>
   <p class="note">Each line is one entry. In Edit you can paste entries in, with bold and italics. When you tap Done, the entries that begin with a reference are put in Bible order (Genesis to Revelation). A line without a reference is a heading: it stays put, and the entries under it are ordered beneath it. To keep a second line with an entry, press Shift and Return. Tap any reference to read it in the Berean Literal (books of the Apocrypha in Brenton’s English).</p>
 </section>
 <section id="one" hidden>
@@ -317,7 +320,8 @@ function linkUp(p){
 function drawView(){
   const x=store()[openId];
   $('name').textContent=x.name; drawSwitch();
-  $('how').innerHTML=howTo(openId,x); $('how').hidden=/\(other copy\)$/.test(x.name);
+  // (the Olive Tree lists are replaced by a new export, so nothing is to be filed into them)
+  $('how').innerHTML=howTo(openId,x); $('how').hidden=/\(other copy\)$/.test(x.name)||openId==='olivenotes'||openId==='olivemarks';
   const box=$('view'); box.textContent='';
   const lines=clean(x.lines);
   if(!lines.some(Boolean)) box.innerHTML='<p class="note">This list is empty. Tap Edit to type or paste entries.</p>';
@@ -581,6 +585,78 @@ function close(){
   if(opener) opener.focus({preventScroll:true});
 }
 
+// ---- Olive Tree: the .csv it exports becomes two lists, which a later export replaces.
+// The file is read on this device; what is in it goes only where your other lists go.
+function csvRows(text){
+  const rows=[]; let row=[], cell='', quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){ if(c!=='"') cell+=c; else if(text[i+1]==='"'){ cell+='"'; i++; } else quoted=false; }
+    else if(c==='"') quoted=true;
+    else if(c===','){ row.push(cell); cell=''; }
+    else if(c==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; }
+    else if(c!=='\r') cell+=c;
+  }
+  if(cell||row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+// "Matthew:5:48" to "Matthew:6:1" is Matthew 5:48-6:1; "Jude 3" is already as it should be
+function oliveRef(start,end){
+  const split=s=>/^(.+?):(\d+):(\d+)$/.exec(s||''), a=split(start), b=split(end);
+  if(!a) return String(start||'').replace(/:/,' ').trim();
+  const from=`${a[1]} ${a[2]}:${a[3]}`;
+  if(!b||b[1]!==a[1]||(b[2]===a[2]&&b[3]===a[3])) return from;
+  return from+'-'+(b[2]===a[2]?b[3]:`${b[2]}:${b[3]}`);
+}
+function oliveLists(text){
+  const [head,...rows]=csvRows(text.replace(/^\ufeff/,''));
+  const at=name=>(head||[]).indexOf(name);
+  if(['type','title','content','reference_start','reference_end'].some(n=>at(n)<0)) return null;
+  const get=(row,name)=>(row[at(name)]||'').trim();
+  const notes=new Map(), marks=new Map(), loose=[]; let skipped=0;
+  for(const row of rows){
+    const type=get(row,'type'), content=get(row,'content').replace(/\r/g,''), start=get(row,'reference_start');
+    if(!content) continue;
+    const ref=start?oliveRef(start,get(row,'reference_end')):'';
+    // underlining is not brought in; the colour highlighting is
+    if(type==='Highlight'&&/underline/i.test(get(row,'highlighter_name'))) continue;
+    if(type==='Highlight'&&ref){
+      const colour=get(row,'highlighter_name').replace(/\s*highlighter\s*/i,'').toLowerCase();
+      if(!marks.has(ref)) marks.set(ref,new Set());
+      marks.get(ref).add(content.replace(/\s+/g,' ')+(colour?` (${colour})`:''));
+    }else if(type==='Note'){
+      // the long index of topics is a list of its own already, not a note on a verse
+      if(!ref&&get(row,'title')==='Bible Topics'){ skipped++; continue; }
+      const tags=get(row,'tags'), body=content.replace(/\n{3,}/g,'\n\n')+(tags?`\nTag: ${tags}`:'');
+      if(ref) notes.set(ref+'\n'+body,`${ref} — ${body}`);
+      else loose.push(get(row,'title')==='New Note'?body:`${get(row,'title')}\n${body}`);
+    }
+  }
+  // Bible order, then a blank line between entries
+  const order=entry=>{ const r=leading(entry); return r?[r.book,r.ch,r.v]:[999,0,0]; };
+  const lines=entries=>clean(entries.map(t=>[order(t),t]).sort(([a],[b])=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2])
+    .flatMap(([,t])=>[esc(t).replace(/\n/g,'<br>'),'']).slice(0,-1));
+  return {notes:lines([...notes.values(),...loose]),noteCount:notes.size+loose.length,
+    marks:lines([...marks].map(([ref,words])=>`${ref} — ${[...words].join('; ')}`)),markCount:marks.size,skipped};
+}
+async function importOlive(file){
+  const said=$('olivesaid'), say=text=>{ said.textContent=text; said.hidden=false; };
+  say('Reading the file…');
+  let made;
+  try{ made=oliveLists(await file.text()); }catch(e){ made=null; }
+  if(!made||!(made.noteCount+made.markCount)) return say('That does not look like an Olive Tree export. Choose the .csv file it sent you.');
+  const all=store(), there=id=>all[id]&&!all[id].gone;
+  if((there('olivenotes')||there('olivemarks'))&&!confirm('Replace the Olive Tree lists with what is in this file? Anything you changed in those two lists will be lost.'))
+    return say('Nothing was changed.');
+  for(const [id,name,lines] of [['olivenotes','Olive Tree Notes',made.notes],['olivemarks','Olive Tree Highlights',made.marks]])
+    if(lines.length) all[id]={name,lines,t:Date.now(),sent:all[id]?.sent||0};
+  if(!keep(all)) return say('There is no room left on this device for these lists.');
+  queueSync(); drawHome();
+  say(`Brought in ${made.noteCount.toLocaleString()} notes, and highlights on ${made.markCount.toLocaleString()} passages.`
+    +(made.skipped?' The long “Bible Topics” note was left out.':''));
+}
+$('olivefile').addEventListener('change',e=>{ const file=e.target.files[0]; e.target.value=''; if(file) importOlive(file); });
+
 document.addEventListener('click',e=>{
   if(e.target===$('pop')) return close();
   const b=e.target.closest('button'); if(!b) return;
@@ -589,6 +665,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.search!==undefined){ const id=b.dataset.search; setSearched(id,!searched(id)); b.setAttribute('aria-checked',searched(id)); }
   else if(b.dataset.cmd){ document.execCommand(b.dataset.cmd); b.setAttribute('aria-pressed',document.queryCommandState(b.dataset.cmd)); saveTyping(); }
   else if(act==='close') close();
+  else if(act==='olive') $('olivefile').click();
   else if(act==='new'){
     const name=(prompt('A name for the new list:')||'').trim(); if(!name) return;
     const id=newId(); change(id,{name,lines:[]});
