@@ -87,6 +87,7 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 #list p{margin:0;font-size:19px}
 #list p[dir=rtl]{font-size:23px;line-height:1.8;text-align:right}
 #list p[lang=en]{font-size:17px}
+#list p.under{color:var(--mut);margin-top:2px}
 /* underlined as well as bold, so matches show on a black-and-white screen */
 .gap{background:var(--hi)}
 .hit{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;background:var(--hi)}
@@ -841,13 +842,33 @@ function list(){
   const picked=hits.filter(inChoice);
   $('export').hidden=!picked.length; $('share').hidden=!navigator.share; $('refs').hidden=true; $('copy').textContent='Copy references'; $('save').textContent=savedId()?'Saved ✓':'Save search';
   const row=h=>{ const d=parts[h.p], v=d.v[h.n], he=d.name==='he';
-    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))}${parts.length>1&&d.name==='lxx'?' LXX':''} ›</a><p lang="${{nt:'el',lxx:'el',he:'he',en:'en'}[d.name]}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p></li>`; };
+    return `<li><a class="ref" href="./#${v[3]}">${esc(refOf(d,v))}${parts.length>1&&d.name==='lxx'?' LXX':''} ›</a><p lang="${{nt:'el',lxx:'el',he:'he',en:'en'}[d.name]}"${he?' dir="rtl"':''}>${markUp(v[4],h.marked,h.filled)}</p>${he?`<p lang="en" class="under" data-en="${v[0]}.${v[1]}.${v[2]}"></p>`:''}</li>`; };
   // a search in two languages lists each under its own heading, and shows the first of each
   const runs=last.sections?last.sections.map((title,k)=>({title,hits:picked.filter(h=>h.s===k)})):[{hits:picked}];
   $('list').innerHTML=runs.filter(r=>r.hits.length).map(r=>(r.title?`<li class="part"><h2>${r.title}</h2></li>`:'')+r.hits.slice(0,shown).map(row).join('')).join('');
   const left=runs.reduce((n,r)=>n+Math.max(0,r.hits.length-shown),0);
   $('more').hidden=!left;
   $('more').textContent=`Show more (${left} verses left)`;
+  englishUnder();
+}
+// The Berean Literal Bible under each Hebrew verse. Hebrew and English number some verses differently:
+// search/he-en.json lists those, and the English reference is then shown before the words
+let enNumbers=null;
+async function englishUnder(){
+  const lines=[...document.querySelectorAll('#list p[data-en]')];
+  if(!lines.length) return;
+  try{
+    enNumbers=enNumbers||await fetch('search/he-en.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); });
+    await Promise.all(lines.map(async p=>{
+      const [book,ch,v]=p.dataset.en.split('.'), refs=enNumbers[p.dataset.en];
+      const data=await bookText(+book);
+      const words=(refs||[`${ch}:${v}`]).map(ref=>{
+        const [c,n]=ref.split(':'), line=(data.ch[c]||[]).find(x=>String(x[0])===n);
+        return line?new DOMParser().parseFromString(line[1],'text/html').body.textContent:'';
+      }).join(' ');
+      p.textContent=(refs?`(English ${refs.join(', ')}) `:'')+words;
+    }));
+  }catch(e){ lines.filter(p=>!p.textContent).forEach(p=>p.textContent='The English could not be loaded. Check your connection and search again.'); }
 }
 
 // every reference in the results (not only those shown so far), book names shortened
