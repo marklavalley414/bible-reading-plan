@@ -39,6 +39,11 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 #minefound a.topic,#dictfound a.topic,#topicsfound a.topic,#wordsfound a.topic{display:block;padding:7px 0;border-bottom:1px solid var(--line)}
 #minefound a.topic small,#topicsfound a.topic small,#wordsfound a.topic small{display:block;color:var(--mut);font-size:14px;font-style:italic}
 #minefound button,#dictfound button,#topicsfound button,#wordsfound button,#wordback button{padding:4px 0;color:var(--acc);font-style:italic;text-decoration:underline}
+#wordsfound button.topic{display:block;width:100%;padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;font-style:normal;text-decoration:none}
+#wordsfound button.topic small{display:block;color:var(--mut);font-size:14px;font-style:italic}
+#wordsfound button.topic[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
+#wordsfound button.topic[aria-pressed="true"] small{color:var(--on-fill)}
+#wordsfound button.go{display:block;width:100%;min-height:44px;margin:10px 0 4px;border:1px solid var(--acc);border-radius:6px;font-style:normal;text-decoration:none}
 #passages section{margin:0 0 14px;border-bottom:1px solid var(--line)}
 #passages h2{font:700 19px var(--serif);color:var(--ink)}
 #passages p{margin:6px 0;font-size:19px}
@@ -160,7 +165,7 @@ form #reset{padding:0 12px;background:none;border:1px solid var(--line);color:va
 <button type="button" id="totop" hidden>↑ Back to search</button>
 <script>
 const $=id=>document.getElementById(id);
-const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',gf:'',gsel:'',gsel2:'',gsel3:'',gsel4:'',w1:'',w2:'',w3:'',w4:'',nw:'',grel:'side',gon:'',bk:'',lx:'',lw:'',lg:''};
+const state={q:'',t:'nt',f:'exact',a:'side',bks:'',lbks:'',lim:'',gf:'',gsel:'',gsel2:'',gsel3:'',gsel4:'',w1:'',w2:'',w3:'',w4:'',nw:'',grel:'side',gon:'',bk:'',lx:''};
 const corpora={};
 const SPLIT=/([\s\u05be\u2014]+)/, LETTER=/\p{L}/u, PAGE=100;
 let shown=PAGE, turn=0;
@@ -710,21 +715,34 @@ function lemmaSets(parts,qs){
   return sets;
 }
 
-// one exact dictionary word, as tapped in the list of meanings. It holds while the box still has that word
-// and "Any form" is on: lx is h and the reader's number for a Hebrew word, or g and a Greek dictionary word.
-function pinned(){
-  if(!state.lx||state.lw!==state.q||state.f!=='any'||state.t==='en'||gramOn()) return null;
-  const word=state.lx.slice(1);
-  if(state.lx[0]==='h') return state.t==='he'?{h:+word}:null;
-  return state.t==='he'?null:{g:word.normalize('NFC')};
+// Words tapped in the list of meanings are looked for as that exact dictionary word. lx lists them as
+// [word, which, meaning]: which is h and the reader's number for a Hebrew word, or g and a Greek word.
+// One holds for a side of the search that is just that word, while "Any form" is on.
+function held(){
+  if(!state.lx||gramOn()) return [];
+  try{ const x=JSON.parse(state.lx); return Array.isArray(x)?x:[]; }catch(e){ return []; }
+}
+const spelled=qs=>qs.map(q=>q.typed).join(' ').normalize('NFC');
+const pinOf=qs=>held().find(([word])=>spelled(parse(word))===spelled(qs));
+function pinFor(text,qs){
+  const pin=pinOf(qs); if(!pin) return null;
+  const which=pin[1].slice(1);
+  if(pin[1][0]==='h') return text==='he'?{h:+which}:null;
+  return text==='he'?null:{g:which.normalize('NFC')};
+}
+const pinnedAny=(parts,alts,form)=>form==='any'&&alts.some(qs=>parts.some(d=>pinFor(d.name,qs)));
+const pinnedSays=alts=>alts.map(qs=>{ const p=pinOf(qs); return p?`${p[0]} (${p[2]})`:spelled(qs); }).join('  or  ');
+// the Hebrew words' own numbers are only fetched when one is being looked for
+async function readyWords(parts,alts,form){
+  if(parts[0].name==='he'&&pinnedAny(parts,alts,form)) parts[0].ids=await heWords();
 }
 function search(parts,qs,form,where){
-  const one=form==='any'?pinned():null;
+  const one=form==='any'?pinFor(parts[0].name,qs):null;
   if(one) qs=qs.slice(0,1);
   const verseWide=where==='verse'&&real(qs).length>1;
   if(verseWide) qs=real(qs);   // a * means nothing when the words may be anywhere
   const sets=form!=='any'?null:!one?lemmaSets(parts,qs)
-    :parts.map(d=>[new Set(one.g?d.lem.flatMap((w,i)=>w.normalize('NFC')===one.g?[i]:[]):[])]);
+    :one.g?parts.map(d=>[new Set(d.lem.flatMap((w,i)=>w.normalize('NFC')===one.g?[i]:[]))]):null;
   const hits=[]; let total=0;
   parts.forEach((d,p)=>{
     const only=new Set(chosen(d.name));
@@ -873,16 +891,20 @@ async function runMixed(mine){
   if(mine!==turn) return;
   await new Promise(r=>setTimeout(r));
   if(mine!==turn) return;
+  try{ await Promise.all(groups.map((g,k)=>readyWords(loaded[k],g.sides.map(parse),g.l==='e'?'exact':state.f))); }
+  catch(e){ if(mine===turn) $('count').textContent='The text could not be loaded. Check your connection and tap Search again.'; return; }
+  if(mine!==turn) return;
   const parts=loaded.flat(), hits=[], sections=[], counts=[], words=[], forYours=[], notes=[];
   const limited=groups.some(g=>PARTS[g.t].some(t=>chosen(t).length));
-  let exact=0, other=0;
+  let exact=0, other=0, chosenWords=false;
   groups.forEach((g,k)=>{
     const ps=loaded[k], base=parts.indexOf(ps[0]), alts=g.sides.map(parse), form=g.l==='e'?'exact':state.f;
-    const res=either(ps,alts,form,state.a), wide=state.a==='verse'&&alts.some(a=>real(a).length>1);
+    const res=either(ps,alts,form,state.a), one=pinnedAny(ps,alts,form), wide=state.a==='verse'&&alts.some(a=>real(a).length>1);
     sections.push(textLabel(g.t));
     for(const h of res.hits) hits.push({...h,p:h.p+base,s:k});
     counts.push(`${textLabel(g.t)}: `+(!res.total?'nothing found':wide?`${res.hits.length.toLocaleString()} ${res.hits.length===1?'verse':'verses'}`:times(res.total,res.hits.length)));
-    if(res.each[0].sets){
+    if(one){ chosenWords=true; words.push(pinnedSays(alts)); forYours.push(...plainly(g)); }
+    else if(res.each[0].sets){
       const typed=alts.map(a=>state.a==='verse'&&real(a).length>1?real(a):a);
       words.push(dictionaryWords(ps,typed,res));
       // your lists are searched for the dictionary words as well
@@ -897,7 +919,7 @@ async function runMixed(mine){
   const line=(text,cls)=>`<span${cls?' class="note"':''} style="display:block">${esc(text)}</span>`;
   $('count').innerHTML=counts.map(c=>line(c)).join('')+notes.map(n=>line(n,1)).join('');
   $('lemmas').textContent=words.join('  or  ');
-  if(other!==exact){
+  if(other!==exact&&!chosenWords){
     const label=state.f==='any'?'Greek or Hebrew exactly as typed':'Any form of the Greek or Hebrew word';
     $('other').innerHTML=`${label}: ${other.toLocaleString()} <button type="button" data-f="${state.f==='any'?'exact':'any'}">show</button>`;
   }
@@ -927,12 +949,10 @@ async function run(){
   if(mine!==turn) return;
   await new Promise(r=>setTimeout(r));
   const form=state.t==='en'?'exact':state.f;
-  const one=form==='any'?pinned():null;
-  if(one&&one.h!==undefined){
-    try{ parts[0].ids=await heWords(); }
-    catch(e){ if(mine===turn) $('count').textContent='The text could not be loaded. Check your connection and tap Search again.'; return; }
-    if(mine!==turn) return;
-  }
+  try{ await readyWords(parts,alts,form); }
+  catch(e){ if(mine===turn) $('count').textContent='The text could not be loaded. Check your connection and tap Search again.'; return; }
+  if(mine!==turn) return;
+  const one=pinnedAny(parts,alts,form);
   const res=either(parts,alts,form,state.a);
   const wide=state.a==='verse'&&alts.some(a=>real(a).length>1);
   if(mine!==turn) return;
@@ -947,7 +967,7 @@ async function run(){
   if(state.a==='verse'&&alts.some(a=>real(a).length>1&&real(a).length<a.length)){
     $('count').insertAdjacentHTML('beforeend','<span class="note" style="display:block">The * is ignored with Same verse.</span>');
   }
-  if(one) $('lemmas').textContent=`${state.q} (${state.lg})`;
+  if(one) $('lemmas').textContent=pinnedSays(alts);
   else if(res.each[0].sets){
     const typed=alts.map(a=>state.a==='verse'&&real(a).length>1?real(a):a);
     // now that the dictionary words are known, your lists can be searched for those as well
@@ -1113,7 +1133,7 @@ function fitText(){
   else if(/\p{Script=Latin}/u.test(state.q)) state.t='en';
 }
 
-$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=boxed(); state.bk=''; state.lim=''; state.gon=''; if(!TF.referencesOnly(state.q)) fitText(); $('q').blur(); setPicker(false); setGram(false); $('saved').hidden=true; drawSaved(); run(); });
+$('f').addEventListener('submit',e=>{ e.preventDefault(); state.q=boxed(); state.bk=''; state.lim=''; state.gon=''; if(!useChosen()&&!TF.referencesOnly(state.q)) fitText(); $('q').blur(); setPicker(false); setGram(false); $('saved').hidden=true; drawSaved(); run(); });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||b.closest('form')) return;
   const seg=b.closest('.seg');
@@ -1142,7 +1162,9 @@ document.addEventListener('click',e=>{
   else if(b.id==='more'){ shown+=PAGE; list(); }
   else if(b.dataset.mine){ const name=decodeURIComponent(b.dataset.mine); mineShown[name]=(mineShown[name]||3)+20; $('minefound').innerHTML=mineRows(); }
   else if(b.dataset.dict){ dictShown+=20; $('dictfound').innerHTML=dictRows(); }
-  else if(b.dataset.words){ wordsShown[b.dataset.words]=(wordsShown[b.dataset.words]||3)+20; $('wordsfound').innerHTML=wordRows(); }
+  else if(b.dataset.word) pickWord(b);
+  else if(b.dataset.act==='gowords') $('f').requestSubmit();
+  else if(b.dataset.words){ wordsShown[b.dataset.words]=(wordsShown[b.dataset.words]||3)+20; drawWords(); }
   else if(b.id==='backword') history.back();
   else if(b.dataset.topics){ topicsShown[b.dataset.topics]=(topicsShown[b.dataset.topics]||4)+20; $('topicsfound').innerHTML=topicRows(); }
 });
@@ -1153,7 +1175,7 @@ const SYNC_URL='https://bible-progress-sync.marklavalley.workers.dev/', SKEEP=30
 const BLANK=Object.assign({},state);
 // Reset: back to an empty search, still on the same text; saved searches are left alone
 $('reset').addEventListener('click',()=>{
-  Object.assign(state,BLANK,{t:state.t}); $('q').value='';
+  Object.assign(state,BLANK,{t:state.t}); $('q').value=''; picks=[]; wordsAsked='';
   setPicker(false); setGram(false); $('saved').hidden=true; drawSaved();
   run(); scrollTo(0,0); $('q').focus();
 });
@@ -1165,7 +1187,7 @@ const kept=()=>Object.entries(saves()).filter(([,x])=>current(x)).sort((a,b)=>b[
 // two searches are the same if the parts that change the results are the same
 function sig(s){
   const g=s.gon&&s.t!=='en';
-  return [s.q,s.lx&&s.lw===s.q?s.lx:'',s.t,s.f,s.a,s.lim,s.lim?s.bks:'',s.lim?s.lbks:'',g?[s.gf,s.gsel,s.gsel2,s.gsel3,s.gsel4,s.w1,s.w2,s.w3,s.w4,s.nw,s.grel].join('|'):''].join('\u0001');
+  return [s.q,s.lx||'',s.t,s.f,s.a,s.lim,s.lim?s.bks:'',s.lim?s.lbks:'',g?[s.gf,s.gsel,s.gsel2,s.gsel3,s.gsel4,s.w1,s.w2,s.w3,s.w4,s.nw,s.grel].join('|'):''].join('\u0001');
 }
 const savedId=()=>{ const now=sig(state), hit=kept().find(([,x])=>sig(x.s)===now); return hit?hit[0]:''; };
 // what to call the search on screen, and the line under it
@@ -1290,7 +1312,7 @@ async function showTopics(mine,asked){
 }
 
 // ---- an English word is also answered with the Hebrew and Greek words that mean it
-let meanings=null, heIds=null, wordsFound={he:[],gr:[]}, wordsShown={}, wordsAsked='', wordsFrom=null;
+let meanings=null, heIds=null, wordsFound={he:[],gr:[]}, wordsShown={}, wordsAsked='', wordsFrom=null, picks=[], toWords=false;
 const getJSON=url=>fetch(url).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); });
 const meaningsLoad=()=>meanings||(meanings=getJSON('search/meanings.json').catch(e=>{ meanings=null; throw e; }));
 const heWords=()=>heIds||(heIds=getJSON('search/he-words.json').catch(e=>{ heIds=null; throw e; }));
@@ -1310,10 +1332,10 @@ function meant(rows,asked,often){
   }
   return [...found].sort((a,b)=>a[1]-b[1]||often(b[0])-often(a[0])).map(x=>x[0]);
 }
-function wordLink(word,t,lx,gloss,label){
-  const to=new URLSearchParams({...BLANK,q:word,t,f:'any',bks:state.bks,lbks:state.lbks,lx,lw:word,lg:gloss});
-  const verses=n=>`${n.toLocaleString()} ${n===1?'verse':'verses'}`;
-  return `<a class="topic" href="#${esc(to.toString())}" data-word="${esc(word)}"><bdi>${esc(word)}</bdi><small>${esc(gloss)} · ${label(verses)}</small></a>`;
+function wordButton(word,t,lx,gloss,label){
+  const verses=n=>`${n.toLocaleString()} ${n===1?'verse':'verses'}`, on=picks.some(p=>p.lx===lx);
+  const data=[['word',word],['t',t],['lx',lx],['gloss',gloss]].map(([k,v])=>`data-${k}="${esc(v).replace(/"/g,'&quot;')}"`).join(' ');
+  return `<button type="button" class="topic" ${data} aria-pressed="${on}"><bdi>${esc(word)}</bdi><small>${esc(gloss)} · ${label(verses)}</small></button>`;
 }
 function wordRows(){
   const group=(key,title,rows,link)=>{
@@ -1322,17 +1344,47 @@ function wordRows(){
     return `<h2>${title} (${rows.length.toLocaleString()})</h2>`+rows.slice(0,n).map(link).join('')
       +(rows.length>n?`<button type="button" data-words="${key}">More words</button>`:'');
   };
-  return group('he','Hebrew words',wordsFound.he,([word,gloss,n,id])=>wordLink(word,'he','h'+id,gloss,v=>v(n)))
-    +group('gr','Greek words',wordsFound.gr,([word,gloss,nt,lxx])=>wordLink(word,nt&&lxx?'both':nt?'nt':'lxx','g'+word,gloss,
-      v=>nt&&lxx?`New Testament ${v(nt)} · Septuagint ${v(lxx)}`:nt?`New Testament ${v(nt)}`:`Septuagint ${v(lxx)}`));
+  return group('he','Hebrew words',wordsFound.he,([word,gloss,n,id])=>wordButton(word,'he','h'+id,gloss,v=>v(n)))
+    +group('gr','Greek words',wordsFound.gr,([word,gloss,nt,lxx])=>wordButton(word,nt&&lxx?'both':nt?'nt':'lxx','g'+word,gloss,
+      v=>nt&&lxx?`New Testament ${v(nt)} · Septuagint ${v(lxx)}`:nt?`New Testament ${v(nt)}`:`Septuagint ${v(lxx)}`))
+    +goButton();
+}
+const goButton=()=>picks.length?`<button type="button" class="go" data-act="gowords">Search for ${picks.length===1?'this word':`these ${picks.length} words`}</button>`:'';
+const drawWords=()=>{ $('wordsfound').innerHTML=wordRows(); };
+const picked=()=>picks.map(p=>p.word).join(' OR ');
+// a tap puts the word in the box, with OR after any already there; a second tap takes it out again
+function pickWord(b){
+  const {word,t,lx,gloss}=b.dataset, had=picks.findIndex(p=>p.lx===lx);
+  if(had<0) picks.push({word,t,lx,gloss}); else picks.splice(had,1);
+  $('q').value=picked()||wordsAsked; cleared=false;
+  for(const x of $('wordsfound').querySelectorAll('button.topic')) x.setAttribute('aria-pressed',picks.some(p=>p.lx===x.dataset.lx));
+  const go=$('wordsfound').querySelector('.go'); if(go) go.remove();
+  $('wordsfound').insertAdjacentHTML('beforeend',goButton());
+}
+// Search was pressed: if the box holds words chosen from the list, search the texts they belong to
+function useChosen(){
+  const sides=new Set(sidesOf(state.q).map(x=>spelled(parse(x))));
+  const mine=picks.filter(p=>sides.has(spelled(parse(p.word))));
+  if(!mine.length){ state.lx=''; return false; }
+  const greek=new Set(mine.filter(p=>p.t!=='he').map(p=>p.t));
+  // the results are a new page, so Back returns to the English word and its list
+  if($('wordsfound').innerHTML){
+    keepBack({left:1,hash:location.hash,q:wordsAsked,shown,mine:mineShown,topics:topicsShown,dict:dictShown,href:'',off:0});
+    history.pushState(null,'',location.href);
+    wordsFrom={word:state.q,from:wordsAsked};
+  }
+  Object.assign(state,{lx:JSON.stringify(mine.map(p=>[p.word,p.lx,p.gloss])),f:'any',a:'side',t:!greek.size?'he':greek.size===1?[...greek][0]:'both'});
+  return true;
 }
 async function showWords(mine,asked){
-  if(asked!==wordsAsked){ wordsAsked=asked; wordsShown={}; }
+  if(asked!==wordsAsked){ wordsAsked=asked; wordsShown={}; picks=[]; }
   let all;
   try{ all=await meaningsLoad(); }catch(e){ return; }
   if(mine!==turn) return;
   wordsFound={he:meant(all.he,asked,x=>x[2]),gr:meant(all.gr,asked,x=>x[2]+x[3])};
-  $('wordsfound').innerHTML=wordRows();
+  drawWords();
+  // back from the Hebrew or Greek results: the choices are as they were
+  if(toWords){ toWords=false; if(picks.length){ $('q').value=picked(); $('wordsfound').scrollIntoView({block:'nearest'}); } }
 }
 // after tapping one of those words, a way back to the English results
 function drawWordBack(){
@@ -1408,7 +1460,7 @@ async function runPassages(mine,refs){
 // ---- coming back: remember the place in the list when a result is opened
 const backRec=()=>{ try{ return JSON.parse(sessionStorage.getItem('searchback')); }catch(e){ return null; } };
 const keepBack=r=>{ try{ sessionStorage.setItem('searchback',JSON.stringify(r)); }catch(e){} };
-const RESULTS='#minefound a,#passages a,#dictfound a,#topicsfound a,#wordsfound a,#list a';
+const RESULTS='#minefound a,#passages a,#dictfound a,#topicsfound a,#list a';
 // lightly mark the result that was opened
 function markWas(href){
   const a=[...document.querySelectorAll(RESULTS)].find(a=>a.getAttribute('href')===href);
@@ -1444,10 +1496,9 @@ async function fromHash(){
   const put=()=>{ if(touched) return; const a=markWas(r.href); if(a) scrollBy(0,a.getBoundingClientRect().top-r.off); };
   put(); [80,300,800,1600,3000].forEach(t=>setTimeout(put,t));
 }
-// a tapped Hebrew or Greek word is a new search on this same page; Back returns to the one before it
-document.addEventListener('click',e=>{ const a=e.target.closest('#wordsfound a'); if(a) wordsFrom={word:a.dataset.word,from:state.q}; });
+// searching for chosen words makes a new page of history; Back returns to the search before it
 addEventListener('hashchange',()=>{
-  const r=backRec(); if(r&&r.hash===location.hash){ r.go=1; keepBack(r); }
+  const r=backRec(); if(r&&r.hash===location.hash){ r.go=1; keepBack(r); toWords=true; }
   else scrollTo(0,0);
   Object.assign(state,BLANK); setPicker(false); setGram(false); $('saved').hidden=true;
   fromHash(); drawSaved();
