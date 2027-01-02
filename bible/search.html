@@ -163,7 +163,7 @@ const corpora={};
 const SPLIT=/([\s\u05be\u2014]+)/, LETTER=/\p{L}/u, PAGE=100;
 let shown=PAGE, turn=0;
 
-const letters=s=>s.normalize('NFD').toLowerCase().replace(/ς/g,'σ').replace(/[^\p{L}]/gu,'');
+const letters=s=>s.normalize('NFD').toLowerCase().replace(/ς/g,'σ').replace(/[^\p{L}]/gu,'').replace(/[\u05da\u05dd\u05df\u05e3\u05e5]/g,c=>String.fromCharCode(c.charCodeAt(0)+1));
 // rough or smooth breathing, so that a typed εἷς does not also find εἰς
 const breath=s=>{ const d=s.normalize('NFD'); return d.includes('\u0314')?'r':d.includes('\u0313')?'s':''; };
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -416,7 +416,7 @@ async function fetchMine(){
 }
 
 // capitals, accents and vowel points are all the same to a search
-const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase().replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase().replace(/[\u05da\u05dd\u05df\u05e3\u05e5]/g,c=>String.fromCharCode(c.charCodeAt(0)+1)).replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 const SMALL=new Set('A AN THE OF ON ABOUT AND OR TO IN FOR WITH MY'.split(' '));
 // topics whose name (or, for your own entries, wording) has what was typed
