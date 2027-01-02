@@ -1,5 +1,5 @@
 // Files a note such as  Ex 3:2 “Angels”  (or  Ex 3:2 > Angels) into the topic lists, 45 minutes after
-// the note was last changed, or when the day's last reading is ticked. While a day's readings are not all ticked it
+// the note was last changed, or when the day's last reading is ticked (after that, at once on Done). While a day's readings are not all ticked it
 // files without saying anything, and keeps any question until they are. A topic that does not exist is asked about. A reference followed by
 // “Question” or “?” goes into the list called Questions, with whatever is typed after it. (page_build.py writes the
 // site's filing.js, putting in the Lists page's own way of reading references.)
@@ -749,9 +749,10 @@ async function answerWaiting(){
 
 let busy=false;
 const later=new Set();
-async function run(day){
+async function run(day,done_){
   if(busy) return;
-  let todo=waiting(day).filter(x=>day!==undefined||!later.has(x.d+x.key));
+  // after Done, what you put off with “Ask me later” is not asked again
+  let todo=waiting(day).filter(x=>(day!==undefined&&!done_)||!later.has(x.d+x.key));
   if(!todo.length) return;
   busy=true;
   try{
@@ -931,6 +932,10 @@ if(menu){
 
 const open_=window.openNote;
 window.openNote=function(d){ if(!busy) card.hidden=true; open_(d); };
+
+// once a day's readings are all ticked, Done files its note at once
+const close_=window.closeNote;
+window.closeNote=function(){ const d=editingDay; close_(); if(d!==null&&isDayComplete(d)) run(d,true); };
 
 // ticking a day's last reading files that day's note at once
 for(const name of ['onCheck','toggleDay']){
