@@ -1058,6 +1058,12 @@ function changeMonth(step){
   const next=localDateStr(new Date(y,m-1+step,1)).slice(0,7);
   if(next<PLAN[0].date.slice(0,7) || next>PLAN[DAYS_COUNT-1].date.slice(0,7)) return;
   viewMonth=next; render(); viewport.scrollTop=0;
+  // looking back, the month opens at its last day
+  const card=step<0&&rowsEl.lastElementChild;
+  if(card){
+    const settle=()=>{ if(card.isConnected) viewport.scrollTop += card.getBoundingClientRect().top - viewport.getBoundingClientRect().top; };
+    settle(); requestAnimationFrame(settle); document.fonts.ready.then(settle);
+  }
 }
 function showDate(date){
   const idx=PLAN.findIndex(d=>d.date===date);
