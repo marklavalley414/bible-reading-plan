@@ -238,13 +238,18 @@ const refsKey=list=>list.map(refKey).join(',');
 // ---- "πιστεύω vocab" and "Rom 5:1 grammar"
 const VOCAB=/(?<![\p{L}])vocab(?:ulary)?(?![\p{L}])/iu, GRAMMAR=/(?<![\p{L}])grammar(?![\p{L}])/iu;
 const GK='[\\p{Script=Greek}\\p{M}]+[’᾽]?', GAP='[\\s,·:.()\\-–—“”"]*';
-// the Greek words just before "vocab", or else just after it
+// for each "vocab", the Greek words just before it, or else just after it
 function wordsAsked(part){
-  const m=VOCAB.exec(part); if(!m) return [];
-  const before=new RegExp(`(?:${GK}${GAP})+$`,'u').exec(part.slice(0,m.index));
-  const after=new RegExp(`^${GAP}(?:${GK}${GAP})+`,'u').exec(part.slice(m.index+m[0].length));
-  const run=before||after;
-  return run?run[0].match(new RegExp(GK,'gu')).filter(w=>/\p{L}/u.test(w)):[];
+  // an English letter left on the end of a Greek word by the keyboard is dropped
+  const text=part.replace(/(\p{Script=Greek}\p{M}*)[a-z]+(?!\p{L})/giu,'$1');
+  const out=[];
+  for(const m of text.matchAll(new RegExp(VOCAB.source,'giu'))){
+    const before=new RegExp(`(?:${GK}${GAP})+$`,'u').exec(text.slice(0,m.index));
+    const after=new RegExp(`^${GAP}(?:${GK}${GAP})+`,'u').exec(text.slice(m.index+m[0].length));
+    const run=before||after;
+    if(run) out.push(...run[0].match(new RegExp(GK,'gu')).filter(w=>/\p{L}/u.test(w)));
+  }
+  return [...new Set(out)];
 }
 function grammarAsked(line,refs){
   let end=refs[0].at+refs[0].len, i=1;
@@ -856,6 +861,7 @@ function reading(){
     const line=raw.replace(/[\u2061-\u2064]/g,'').trim(); if(!line) continue;
     const got=itemsIn(line,known);
     if(got.length){ items.push(...got.map(x=>({...x,d}))); continue; }
+    if(VOCAB.test(line)){ skipped.push({d,line,why:'no Greek word that I can read'}); continue; }
     const cased=line.replace(/\p{L}+/gu,w=>w[0].toUpperCase()+w.slice(1));
     if(refsIn(line).length||refsIn(cased).length) skipped.push({d,line,why:'I could not tell which topic it is for'});
     else if(/[?“”"]|\bquestion\b/i.test(line)) skipped.push({d,line,why:'no Bible reference that I can read'});
