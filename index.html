@@ -263,6 +263,12 @@
   div.notes-input:empty::before{content:attr(data-placeholder);color:var(--ink-light);opacity:0.5;font-style:italic;}
   #editor-input{cursor:text;-webkit-user-select:text;user-select:text;}
   .editor-tools{display:flex;gap:0.4rem;}
+  #restore-list{max-height:170px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;margin-bottom:8px;border:1px solid var(--gold);border-radius:4px;padding:0 8px;}
+  #restore-list[hidden],#restore-btn[hidden]{display:none;}
+  #restore-list p{margin:6px 0;font-size:14px;color:var(--ink-light);}
+  #restore-list button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--gold);border-radius:0;background:none;color:var(--ink);padding:8px 0;font:inherit;font-size:15px;cursor:pointer;}
+  #restore-list small{display:block;color:var(--ink-light);font-size:12px;}
+  #restore-list span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;}
   .fmt-btn{min-width:44px;font-family:'EB Garamond',Georgia,serif;font-size:1.05rem;background:transparent;border:1px solid var(--gold);}
   .fmt-btn.on{background:var(--ink);color:var(--parchment);}
   #editor-title{flex:1;}
@@ -512,10 +518,12 @@ input[type=date]{color:var(--ink);background:var(--bg);border-color:var(--line);
   <div class="editor-panel">
     <div class="editor-bar"><span id="editor-title"></span>
       <span class="editor-tools">
+        <button type="button" id="restore-btn" hidden>Restore</button>
         <button class="fmt-btn" data-cmd="bold" aria-label="Bold"><b>B</b></button>
         <button class="fmt-btn" data-cmd="italic" aria-label="Italic"><i>I</i></button>
       </span>
       <button onclick="closeNote()">Done</button></div>
+    <div id="restore-list" hidden></div>
     <div class="notes-input" id="editor-input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notes" autocapitalize="sentences"></div>
   </div>
 </div>
@@ -685,7 +693,29 @@ function isDayComplete(d){for(let i=0;i<listCount(d);i++)if(!getChecked(d,i))ret
 
 function getNote(d){return localStorage.getItem(`n_${d}`)||'';}
 function getNoteTs(d){const raw=localStorage.getItem(`nt_${d}`);return raw?parseInt(raw,10):0;}
-function setNote(d,v,ts){ts=ts||Date.now();if(v){localStorage.setItem(`n_${d}`,v);localStorage.removeItem(`nx_${d}`);}else{if(localStorage.getItem(`n_${d}`)!==null)localStorage.setItem(`nx_${d}`,'1');localStorage.removeItem(`n_${d}`);}localStorage.setItem(`nt_${d}`,String(ts));queueSync();}
+// ---- text that is about to be lost is kept on this device, so it can be put back
+const plainText=v=>v.replace(/[\u2061-\u2064]/g,'');
+const earlier=d=>{ try{ return JSON.parse(localStorage.getItem(`nb_${d}`))||[]; }catch(e){ return []; } };
+function keepEarlier(d,v){
+  const text=plainText(v).trim(); if(!text) return;
+  let all=earlier(d);
+  if(all.some(x=>plainText(x.v).includes(text))) return;
+  all=all.filter(x=>!text.includes(plainText(x.v).trim()));
+  all.push({t:Date.now(),v});
+  try{ localStorage.setItem(`nb_${d}`,JSON.stringify(all.slice(-8))); }catch(e){}
+}
+let losing=null;
+// while typing: keep the note as it was before anything more than a small correction was removed
+function watchTyping(d,old,v){
+  const a=plainText(old), b=plainText(v);
+  let p=0; while(p<a.length&&p<b.length&&a[p]===b[p]) p++;
+  let s=0; while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s]) s++;
+  const removed=a.length-p-s;
+  if(b.length>=a.length&&removed<15){ if(b.length>a.length) losing=null; return; }
+  if(!losing||losing.d!==d) losing={d,v:old};
+  if(removed>=15||plainText(losing.v).length-b.length>=15||!b.trim()) keepEarlier(d,losing.v);
+}
+function setNote(d,v,ts){if(/^\d+$/.test(d))watchTyping(+d,getNote(d),v||'');ts=ts||Date.now();if(v){localStorage.setItem(`n_${d}`,v);localStorage.removeItem(`nx_${d}`);}else{if(localStorage.getItem(`n_${d}`)!==null)localStorage.setItem(`nx_${d}`,'1');localStorage.removeItem(`n_${d}`);}localStorage.setItem(`nt_${d}`,String(ts));queueSync();}
 function onNoteInput(d,v){setNote(d,v);}
 
 const SYNC_URL = 'https://bible-progress-sync.marklavalley.workers.dev/';
@@ -731,6 +761,9 @@ function applyRemoteState(remote){
       if(day.startsWith('ls_')||day.startsWith('ss_')) continue;
       const entry=remote.notes[day];
       if(entry.t > getNoteTs(day)){
+        const dayNote=/^\d+$/.test(day), old=dayNote?getNote(day):'';
+        if(old&&!plainText(entry.v||'').includes(plainText(old).trim())) keepEarlier(day,old);
+        if(dayNote&&+day===editingDay){ showInEditor(entry.v||''); losing=null; }
         if(entry.v) localStorage.setItem(`n_${day}`, entry.v); else localStorage.removeItem(`n_${day}`);
         localStorage.setItem(`nt_${day}`, String(entry.t));
       }
@@ -1532,8 +1565,42 @@ function placeEditor(){
   editor.style.top=vv.offsetTop+'px';
   editor.style.height=vv.height+'px';
 }
+const restoreBtn=document.getElementById('restore-btn'), restoreList=document.getElementById('restore-list');
+// the button is there only when some kept text is missing from the note as it stands
+function showRestore(now){
+  restoreBtn.hidden=editingDay===null||!earlier(editingDay).some(x=>!plainText(now).includes(plainText(x.v).trim()));
+  if(restoreBtn.hidden) restoreList.hidden=true;
+}
+function showInEditor(v){
+  editorInput.innerHTML=renderNote(v);
+  const range=document.createRange();
+  range.selectNodeContents(editorInput); range.collapse(false);
+  const sel=getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  editorInput.scrollTop=editorInput.scrollHeight;
+  restoreList.hidden=true;
+  setTimeout(()=>showRestore(v));
+}
+[restoreBtn,restoreList].forEach(el=>el.addEventListener('mousedown',e=>e.preventDefault()));  // keeps the keyboard up
+restoreBtn.addEventListener('click',()=>{
+  if(!restoreList.hidden){ restoreList.hidden=true; return; }
+  const all=earlier(editingDay).reverse();
+  restoreList.innerHTML='<p>Tap the one to put back:</p>'+all.map((x,i)=>
+    `<button type="button" data-i="${i}"><small>${bkDate(x.t)}</small><span>${escapeHtml(plainText(x.v))}</span></button>`).join('');
+  restoreList.hidden=false; restoreList.scrollTop=0;
+});
+restoreList.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||editingDay===null) return;
+  const chosen=earlier(editingDay).reverse()[+b.dataset.i]; if(!chosen) return;
+  keepEarlier(editingDay,getNote(editingDay));  // what is there now can be had back too
+  losing=null;
+  setNote(editingDay,chosen.v);
+  showInEditor(chosen.v);
+  const box=document.getElementById(`note-${editingDay}`);
+  if(box) box.innerHTML=renderNote(chosen.v);
+});
 function openNote(d){
   editingDay=d;
+  losing=null; restoreList.hidden=true; showRestore(getNote(d));
   document.getElementById('editor-title').textContent='Notes: '+formatDate(PLAN[d].date);
   editorInput.innerHTML=renderNote(getNote(d));
   editor.hidden=false;
@@ -1559,6 +1626,7 @@ editorInput.addEventListener('input',()=>{
   onNoteInput(editingDay,value);
   const box=document.getElementById(`note-${editingDay}`);
   if(box) box.innerHTML=renderNote(value);
+  restoreList.hidden=true; showRestore(value);
   showFormatState();
 });
 const fmtButtons=document.querySelectorAll('.fmt-btn');
@@ -1575,6 +1643,23 @@ fmtButtons.forEach(btn=>{
   });
 });
 document.addEventListener('selectionchange',showFormatState);
+// Tab closes the note, the same as Done
+editorInput.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||e.metaKey||e.ctrlKey||e.altKey) return;
+  e.preventDefault();
+  closeNote();
+});
+// an on-screen keyboard's tab key can arrive as typed text instead
+editorInput.addEventListener('beforeinput',e=>{
+  if(e.data!=='\t') return;
+  e.preventDefault();
+  closeNote();
+});
+// an iPad may also make words bold or italic by itself for the same key press, which would undo it
+let keyFormatAt=0;
+editorInput.addEventListener('beforeinput',e=>{
+  if((e.inputType==='formatBold'||e.inputType==='formatItalic')&&Date.now()-keyFormatAt<500) e.preventDefault();
+});
 // Command-B and Command-I. e.code is checked too, so they still work with the Greek keyboard selected.
 editorInput.addEventListener('keydown',e=>{
   if(!(e.metaKey||e.ctrlKey&&!/Mac|iPad|iPhone/.test(navigator.userAgent))||e.altKey||e.shiftKey) return;
@@ -1582,6 +1667,7 @@ editorInput.addEventListener('keydown',e=>{
   const cmd=k==='b'||e.code==='KeyB'?'bold':k==='i'||e.code==='KeyI'?'italic':null;
   if(!cmd) return;
   e.preventDefault();  // so the browser does not toggle it a second time
+  keyFormatAt=Date.now();
   document.execCommand(cmd);
   showFormatState();
 });
