@@ -284,7 +284,7 @@ const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
 // in these lists each line that opens with a reference is an entry of its own
 const PER_LINE=/grammar|background|question/i;
 // your lists in the order they matter to you, then any others
-const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i];
+const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i,/dictionary/i];
 const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?FIRST_LISTS.length:i; };
 function entriesIn(lists){
   const out=[];

@@ -35,10 +35,10 @@ form button{padding:0 16px;border-radius:6px;background:var(--fill);color:var(--
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill)}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));column-gap:10px}
-#minefound h2,#topicsfound h2,#passages h2{margin:14px 0 2px;font:italic 400 16px var(--serif);color:var(--mut)}
-#minefound a.topic,#topicsfound a.topic{display:block;padding:7px 0;border-bottom:1px solid var(--line)}
+#minefound h2,#dictfound h2,#topicsfound h2,#passages h2{margin:14px 0 2px;font:italic 400 16px var(--serif);color:var(--mut)}
+#minefound a.topic,#dictfound a.topic,#topicsfound a.topic{display:block;padding:7px 0;border-bottom:1px solid var(--line)}
 #minefound a.topic small,#topicsfound a.topic small{display:block;color:var(--mut);font-size:14px;font-style:italic}
-#minefound button,#topicsfound button{padding:4px 0;color:var(--acc);font-style:italic;text-decoration:underline}
+#minefound button,#dictfound button,#topicsfound button{padding:4px 0;color:var(--acc);font-style:italic;text-decoration:underline}
 #passages section{margin:0 0 14px;border-bottom:1px solid var(--line)}
 #passages h2{font:700 19px var(--serif);color:var(--ink)}
 #passages p{margin:6px 0;font-size:19px}
@@ -129,6 +129,7 @@ form #reset{padding:0 12px;background:none;border:1px solid var(--line);color:va
 <div id="out" aria-live="polite">
   <div id="minefound"></div>
   <div id="passages"></div>
+  <div id="dictfound"></div>
   <div id="topicsfound"></div>
   <p id="count"></p>
   <p class="note" id="lemmas"></p>
@@ -150,9 +151,9 @@ form #reset{padding:0 12px;background:none;border:1px solid var(--line);color:va
     <button type="button" data-q="חסד ואמת" data-t="he">חסד ואמת in the Hebrew Bible</button>
     <button type="button" data-q="loving devotion" data-t="en">“loving devotion” in English</button>
   </div>
-  <p class="note">Type a word, a topic such as worry, or a reference such as John 3:16; an English word shows matching topics first, then verses. Turn on both Greek NT and LXX to search them together. Put OR in capitals between words to find either one (grace OR mercy), even in two languages (χάρις OR grace). You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek and Hebrew texts, Grammar finds words by part of speech, tense or stem, case and so on: every word of that kind, or one word you type; Add another word looks for up to four together. Changing between Greek and Hebrew clears the grammar choices. Copy references puts the list of verses found on your clipboard.</p>
+  <p class="note">Type a word, a topic such as worry, or a reference such as John 3:16; an English word shows matching topics first, then verses, and also any article by that name in the ISBE Bible dictionary. Turn on both Greek NT and LXX to search them together. Put OR in capitals between words to find either one (grace OR mercy), even in two languages (χάρις OR grace). You can leave out accents, breathing marks and vowel points. A * on its own stands for any one word (πιστεύω * εἰς); joined to the end of a word, it matches any ending (πιστ*). A phrase is found only when it falls inside one verse. To search only certain books, tap Choose books, pick them, tap Done, then tap Search only. The Search button always searches every book. In the Greek and Hebrew texts, Grammar finds words by part of speech, tense or stem, case and so on: every word of that kind, or one word you type; Add another word looks for up to four together. Changing between Greek and Hebrew clears the grammar choices. Copy references puts the list of verses found on your clipboard.</p>
 </div>
-<footer>Dictionary forms and grammar: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0). Topics and votes from OpenBible.info (CC BY 4.0).</footer>
+<footer>Dictionary forms and grammar: Greek New Testament from MorphGNT (CC BY-SA 3.0); Septuagint from CCAT/CATSS by way of Eliran Wong’s LXX-Rahlfs-1935 (CC BY-NC-SA 4.0); Hebrew from the Open Scriptures Hebrew Bible (CC BY 4.0). Topics and votes from OpenBible.info (CC BY 4.0). International Standard Bible Encyclopedia (1915), public domain, from CrossWire.</footer>
 </main>
 <button type="button" id="totop" hidden>↑ Back to search</button>
 <script>
@@ -356,7 +357,7 @@ const HEADING=/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u;
 // in these lists each line that opens with a reference is an entry of its own
 const PER_LINE=/grammar|background|question/i;
 // your lists in the order they matter to you, then any others
-const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i];
+const FIRST_LISTS=[/bible\s*topics/i,/grammar/i,/background/i,/dictionary/i];
 const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?FIRST_LISTS.length:i; };
 function entriesIn(lists){
   const out=[];
@@ -844,7 +845,7 @@ async function runMixed(mine){
   const groups=groupsOf(state.q), english=groups.find(g=>g.l==='e');
   const plainly=g=>g.sides.map(side=>g.l==='e'?{q:side}:{groups:real(parse(side)).map(q=>[q.typed])});
   showMine(mine,{any:groups.flatMap(plainly)});
-  if(english) showTopics(mine,english.sides.join(' OR '));
+  if(english){ showDict(mine,english.sides.join(' OR ')); showTopics(mine,english.sides.join(' OR ')); }
   $('count').textContent='Loading the text…';
   let loaded;
   try{ loaded=await Promise.all(groups.map(g=>corpus(g.t))); }
@@ -888,7 +889,7 @@ async function run(){
   const asked=state.t==='en'&&!gramOn()&&!refs?TF.plain(state.q):state.q;
   const qs=parse(asked), sides=sidesOf(asked), alts=sides.map(parse);
   $('help').hidden=qs.length>0||gramOn()||!$('picker').hidden||!$('gram').hidden;
-  for(const id of ['lemmas','other','books','list','minefound','passages','topicsfound']) $(id).textContent='';
+  for(const id of ['lemmas','other','books','list','minefound','passages','dictfound','topicsfound']) $(id).textContent='';
   $('more').hidden=$('export').hidden=$('refs').hidden=true;
   if(gramOn()) return runGrammar(mine,real(qs));
   if(mixed(state.q)) return runMixed(mine);
@@ -896,7 +897,7 @@ async function run(){
   if(refs) showMine(mine,{refs});
   else if(sides.length) showMine(mine,{any:state.t==='en'?sides.map(q=>({q})):alts.map(a=>({groups:real(a).map(q=>[q.typed])}))});
   if(refs){ $('count').textContent=''; return runPassages(mine,refs); }
-  if(state.t==='en'&&asked.trim()) showTopics(mine,asked);
+  if(state.t==='en'&&asked.trim()){ showDict(mine,asked); showTopics(mine,asked); }
   if(!sides.length){ $('count').textContent=!qs.length?'':OR.test(asked)?'Type a word before and after OR.':'Type at least one word along with the *.'; return; }
   $('count').textContent='Loading the text…';
   let parts;
@@ -1112,6 +1113,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='share') navigator.share({text:references().join('; ')}).catch(()=>{});
   else if(b.id==='more'){ shown+=PAGE; list(); }
   else if(b.dataset.mine){ const name=decodeURIComponent(b.dataset.mine); mineShown[name]=(mineShown[name]||3)+20; $('minefound').innerHTML=mineRows(); }
+  else if(b.dataset.dict){ dictShown+=20; $('dictfound').innerHTML=dictRows(); }
   else if(b.dataset.topics){ topicsShown[b.dataset.topics]=(topicsShown[b.dataset.topics]||4)+20; $('topicsfound').innerHTML=topicRows(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id!=='gword') return; state[WORD[tab]]=e.target.value; if(!gramReady()) state.gon=''; sumLine(); save(); });
@@ -1257,6 +1259,43 @@ async function showTopics(mine,asked){
   draw();
 }
 
+// ---- articles in the ISBE Bible dictionary, found by their titles
+let dictTitles=null, dictFound=[], dictShown=4, dictAsked='';
+const dictLoad=()=>dictTitles||(dictTitles=fetch('search/isbe/titles.json').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+  // "ABI (1)" answers to abi; "ABIA; ABIAH" to either spelling
+  .then(list=>list.map(([key])=>({key,names:key.replace(/\s*\(\d+\)/g,'').split(';').map(TF.fold)})))
+  .catch(e=>{ dictTitles=null; throw e; }));
+function dictMatches(all,asked){
+  const found=new Map();
+  for(const side of sidesOf(asked)){
+    const q=TF.fold(side); if(q.length<2) continue;
+    const forms=q.length>3&&q.endsWith('S')?[q,q.slice(0,-1)]:[q];
+    // 0 the whole title, 1 its first words, 2 later words of it, 3 the start of a longer word
+    const rank=name=>Math.min(...forms.map((f,k)=>name===f?k/2:name.startsWith(f+' ')?1:` ${name} `.includes(` ${f} `)?2:!k&&f.length>3&&name.startsWith(f)?3:9));
+    for(const e of all){
+      const r=Math.min(...e.names.map(rank));
+      if(r<9&&!(found.get(e.key)<=r)) found.set(e.key,r);
+    }
+  }
+  return [...found].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+}
+const SMALLWORD=new Set(['of','the','and','in','to','a','on','for']);
+const titled=key=>key.toLowerCase().replace(/[\p{L}’']+/gu,(w,at)=>/^(ii|iii|iv)$/.test(w)?w.toUpperCase():at&&SMALLWORD.has(w)?w:w[0].toUpperCase()+w.slice(1));
+function dictRows(){
+  if(!dictFound.length) return '';
+  return `<h2>ISBE Dictionary (${dictFound.length.toLocaleString()})</h2>`
+    +dictFound.slice(0,dictShown).map(key=>`<a class="topic" href="dictionary.html#${esc(new URLSearchParams({a:key,back:1}).toString())}">${esc(titled(key))}</a>`).join('')
+    +(dictFound.length>dictShown?'<button type="button" data-dict="more">More articles</button>':'');
+}
+async function showDict(mine,asked){
+  if(asked!==dictAsked){ dictAsked=asked; dictShown=4; }
+  let all;
+  try{ all=await dictLoad(); }catch(e){ return; }
+  if(mine!==turn) return;
+  dictFound=dictMatches(all,asked);
+  $('dictfound').innerHTML=dictRows();
+}
+
 // ---- a reference typed in the box: show the passage
 const passageText={};
 const bookText=i=>passageText[i]||(passageText[i]=fetch(`data/e${i}.json`).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
@@ -1289,7 +1328,7 @@ async function runPassages(mine,refs){
 // ---- coming back: remember the place in the list when a result is opened
 const backRec=()=>{ try{ return JSON.parse(sessionStorage.getItem('searchback')); }catch(e){ return null; } };
 const keepBack=r=>{ try{ sessionStorage.setItem('searchback',JSON.stringify(r)); }catch(e){} };
-const RESULTS='#minefound a,#passages a,#topicsfound a,#list a';
+const RESULTS='#minefound a,#passages a,#dictfound a,#topicsfound a,#list a';
 // lightly mark the result that was opened
 function markWas(href){
   const a=[...document.querySelectorAll(RESULTS)].find(a=>a.getAttribute('href')===href);
@@ -1300,7 +1339,7 @@ function markWas(href){
 document.addEventListener('click',e=>{
   const a=e.target.closest(RESULTS); if(!a) return;
   const href=a.getAttribute('href');
-  keepBack({left:1,hash:location.hash,q:state.q,shown,mine:mineShown,topics:topicsShown,href,off:a.getBoundingClientRect().top});
+  keepBack({left:1,hash:location.hash,q:state.q,shown,mine:mineShown,topics:topicsShown,dict:dictShown,href,off:a.getBoundingClientRect().top});
   markWas(href);
 },true);
 addEventListener('pageshow',()=>{ const r=backRec(); if(r&&(r.left||r.go)){ r.left=r.go=0; keepBack(r); } });
@@ -1316,7 +1355,8 @@ async function fromHash(){
   let touched=false;
   ['touchstart','wheel','mousedown','keydown'].forEach(n=>addEventListener(n,()=>touched=true,{once:true,passive:true}));
   const done=run();
-  mineShown=r.mine||{}; topicsShown=r.topics||{};
+  mineShown=r.mine||{}; topicsShown=r.topics||{}; dictShown=r.dict||4;
+  if($('dictfound').innerHTML) $('dictfound').innerHTML=dictRows();
   if($('minefound').innerHTML) $('minefound').innerHTML=mineRows();
   await done;
   if($('list').innerHTML&&r.shown>PAGE){ shown=r.shown; list(); }

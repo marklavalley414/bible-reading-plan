@@ -1935,7 +1935,7 @@ const dropSearch=()=>{ try{ sessionStorage.removeItem('searchback'); }catch(e){}
   if(r&&r.left){
     if(/search\.html$/.test(from)) history.replaceState({fromSearch:1},'');
     r.left=0; keepSearch(r);
-  }else if(r&&!(nav&&(nav.type==='reload'||nav.type==='back_forward'))&&!/topics\.html$/.test(from)) dropSearch();
+  }else if(r&&!(nav&&(nav.type==='reload'||nav.type==='back_forward'))&&!/(topics|dictionary)\.html$/.test(from)) dropSearch();
 }
 function paintSearch(){
   const r=searchRec();
