@@ -65,6 +65,10 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
 #text p{margin:6px 0}
 #text sup{color:var(--acc);font-size:12px;margin-right:4px}
 #card footer{padding:6px 14px 10px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+#how{margin:4px 0 16px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;color:var(--mut);font-size:15px}
+#how[hidden]{display:none}
+#how b{display:block;margin:2px 0;color:var(--ink);font-size:18px;font-weight:400}
+#how small{display:block;font-size:13px;font-style:italic}
 </style>
 </head>
 <body>
@@ -83,6 +87,7 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
     <button type="button" class="main" id="mode" data-act="edit">Edit</button>
   </div>
   <h2 id="name"></h2>
+  <div id="how" hidden></div>
   <p class="note" id="said" hidden></p>
   <div id="view"></div>
   <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="The entries in this list" spellcheck="false" hidden></div>
@@ -298,6 +303,7 @@ function linkUp(p){
 function drawView(){
   const x=store()[openId];
   $('name').textContent=x.name;
+  $('how').innerHTML=howTo(openId,x); $('how').hidden=/\(other copy\)$/.test(x.name);
   const box=$('view'); box.textContent='';
   const lines=clean(x.lines);
   if(!lines.some(Boolean)) box.innerHTML='<p class="note">This list is empty. Tap Edit to type or paste entries.</p>';
@@ -413,6 +419,39 @@ function askWaiting(box){
     if(line&&line.includes(WAITING)&&!tried.has(line)){ ask(row.querySelector('[data-act="ask"]')); return; }
   }
 }
+// ---- how each list is added to from the daily reading notes. The rules are filing.js's: keep the two in step.
+// The headings in capitals that a reference can be filed under.
+function headings(x){
+  const lines=clean(x.lines), texts=lines.map(textOf), out=[];
+  texts.forEach((text,n)=>{
+    if(!/^\s*\p{Lu}[\p{Lu}’'&-]{2,}(?![\p{L}])/u.test(text)||!(n===0||!texts[n-1].trim()||/^\s*<b>/.test(lines[n]))) return;
+    const bold=/^\s*<b>(.*?)<\/b>/.exec(lines[n]), ref=refsIn(text)[0];
+    const title=(bold?textOf(bold[1]):text.slice(0,ref?ref.at:text.length).split(/\s(?:--|—|–)\s/)[0]).replace(/[\s:;,(—–-]+$/,'').trim();
+    if(title) out.push(title);
+  });
+  return out;
+}
+// the list that new topics go into
+function topicList(){
+  const all=Object.entries(store()).filter(([,x])=>!x.gone).map(([id,x])=>({id,likely:/topic/i.test(x.name),n:headings(x).length}));
+  return all.filter(x=>x.n).sort((a,b)=>b.likely-a.likely||b.n-a.n)[0]?.id;
+}
+const lowered=t=>t.toLowerCase().replace(/(^|[\s(,])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+function howTo(id,x){
+  const name=x.name.trim(), say=(what,example,more)=>`In your reading notes, type ${what}:<b>${esc(example)}</b>${more?esc(more):''}`;
+  let text;
+  if(/^questions?$/i.test(name)) text=say('the reference, then ? and your question','Lk 2:1 ? Why was there a census');
+  else if(/^greek\s+vocab(ulary)?$/i.test(name)) text=say('the Greek word, then vocab','πιστεύω vocab','The word must be one used in the Greek New Testament.');
+  else if(/^greek\s+grammar$/i.test(name)) text=say('the reference, then grammar, and your question if you like','Rom 5:1 grammar why the subjunctive?','Claude answers it here.');
+  else if(/^(bible\s+)?backgrounds?$/i.test(name)) text=say('the reference, then bb, and your question if you like','Lk 2:1 bb Who was Quirinius?','Claude answers it here.');
+  else{
+    const heads=headings(x);
+    if(heads.length&&id===topicList()) text=say('the reference, then the topic',`Ex 3:2 ${lowered(heads[0])}`,'For a new topic, write a short name with a capital, such as Ex 3:2 Holy Ground. You are asked before it is started.');
+    else if(heads.length) text=say('the reference, then one of this list’s headings',`Ac 18:12 ${lowered(heads[0])}`,'Only the reference is added. A heading that your topics list also has goes there instead.');
+    else text=say('the reference, then the name of this list',`Ac 18:12 ${name}`,'Only the reference is added.');
+  }
+  return `${text}<small>Filed when the day’s readings are all ticked, or 45 minutes after you last change the note.</small>`;
+}
 function show(){
   if(editing) finish();
   const id=location.hash.slice(1), x=store()[id];
@@ -426,6 +465,7 @@ function show(){
 // ---- editing
 function mode(on){
   editing=on;
+  if(on) $('how').hidden=true;
   $('editor').hidden=!on; $('view').hidden=on; $('shut').hidden=on;   // while editing, Done comes first
   document.querySelectorAll('[data-cmd]').forEach(b=>b.hidden=!on);
   $('mode').textContent=on?'Done':'Edit'; $('mode').dataset.act=on?'done':'edit';
@@ -550,7 +590,7 @@ document.addEventListener('click',e=>{
   else if(act==='undo'&&before){ change(openId,{lines:before}); before=null; $('said').hidden=true; drawView(); }
   else if(act==='rename'){
     const name=(prompt('A new name for this list:',store()[openId].name)||'').trim(); if(!name) return;
-    change(openId,{name}); $('name').textContent=name;
+    change(openId,{name}); if(editing) $('name').textContent=name; else drawView();
   }
   else if(act==='delete'){
     if(!confirm(`Delete the list “${store()[openId].name}”?`)) return;
