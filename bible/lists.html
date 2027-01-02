@@ -32,7 +32,14 @@ header a{padding:8px 0;justify-self:start}
 .note button{min-height:36px;padding:0 4px;color:var(--acc);font-style:italic;text-decoration:underline}
 .wide{display:block;width:100%;margin:14px 0;border:1px dashed var(--acc);border-radius:6px;color:var(--acc)}
 #all{list-style:none;margin:8px 0;padding:0}
-#all li{border-bottom:1px solid var(--line)}
+#all li{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+#all li>a{flex:1}
+.switch{flex:none;display:inline-flex;align-items:center;width:52px;min-height:44px;padding:0;border:0;background:none;cursor:pointer}
+.switch span{position:relative;width:52px;height:30px;border:2px solid var(--mut);border-radius:15px}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:left .15s}
+.switch[aria-checked=true] span{background:var(--fill);border-color:var(--fill)}
+.switch[aria-checked=true] span::after{left:25px;background:var(--on-fill)}
+#insearch{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:15px}
 #all a{display:flex;justify-content:space-between;gap:10px;padding:12px 0;font-size:20px;color:var(--ink)}
 #all small{color:var(--mut);font-size:14px;white-space:nowrap}
 .bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 0;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -75,6 +82,7 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
 <header><a href="../" id="back">‹ Plan</a><h1>Lists</h1><span></span></header>
 <main>
 <section id="home">
+  <p class="note" id="swnote">A switch that is on means Search includes that list.</p>
   <ul id="all"></ul>
   <p class="note" id="none" hidden>No lists yet.</p>
   <button type="button" class="wide" data-act="new">+ New list</button>
@@ -87,6 +95,7 @@ h2{margin:14px 0 6px;font:700 22px var(--serif)}
     <button type="button" class="main" id="mode" data-act="edit">Edit</button>
   </div>
   <h2 id="name"></h2>
+  <div id="insearch"></div>
   <div id="how" hidden></div>
   <p class="note" id="said" hidden></p>
   <div id="view"></div>
@@ -275,12 +284,17 @@ function seed(){
     if(!all[id]&&!Object.values(all).some(x=>!x.gone&&x.name.trim().toLowerCase()===name.toLowerCase())){ all[id]={name,lines:[],t:0,sent:0}; added=true; }
   if(added) keep(all);
 }
+// ---- whether Search includes a list. Kept like a note ("so_<id>"), so the plan page's sync carries it too.
+const searched=id=>localStorage.getItem('n_so_'+id)!=='off';
+function setSearched(id,on){ localStorage.setItem('n_so_'+id,on?'on':'off'); localStorage.setItem('nt_so_'+id,String(Date.now())); queueSync(); }
+const switchFor=(id,name)=>`<button type="button" class="switch" role="switch" aria-checked="${searched(id)}" data-search="${id}" aria-label="Include ${esc(name).replace(/"/g,'&quot;')} in Search"><span></span></button>`;
+const drawSwitch=()=>{ const x=openId&&store()[openId]; if(x) $('insearch').innerHTML=`Include in Search ${switchFor(openId,x.name)}`; };
 function drawHome(){
   const kept=Object.entries(store()).filter(([,x])=>!x.gone);
   // an empty made list steps aside for one of the same name that came from another device
   const all=kept.filter(([,x])=>x.t||!kept.some(([,y])=>y.t&&y.name.toLowerCase()===x.name.toLowerCase())).sort((a,b)=>a[1].name.localeCompare(b[1].name));
-  $('all').innerHTML=all.map(([id,x])=>{ const n=references(x); return `<li><a href="#${id}"><span>${esc(x.name)}</span><small>${n.toLocaleString()} ${n===1?'reference':'references'}</small></a></li>`; }).join('');
-  $('none').hidden=all.length>0;
+  $('all').innerHTML=all.map(([id,x])=>{ const n=references(x); return `<li><a href="#${id}"><span>${esc(x.name)}</span><small>${n.toLocaleString()} ${n===1?'reference':'references'}</small></a>${switchFor(id,x.name)}</li>`; }).join('');
+  $('none').hidden=all.length>0; $('swnote').hidden=!all.length;
 }
 function linkUp(p){
   const walker=document.createTreeWalker(p,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT), nodes=[];
@@ -302,7 +316,7 @@ function linkUp(p){
 }
 function drawView(){
   const x=store()[openId];
-  $('name').textContent=x.name;
+  $('name').textContent=x.name; drawSwitch();
   $('how').innerHTML=howTo(openId,x); $('how').hidden=/\(other copy\)$/.test(x.name);
   const box=$('view'); box.textContent='';
   const lines=clean(x.lines);
@@ -572,6 +586,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   const act=b.dataset.act;
   if(b.classList.contains('ref')) popUp(b);
+  else if(b.dataset.search!==undefined){ const id=b.dataset.search; setSearched(id,!searched(id)); b.setAttribute('aria-checked',searched(id)); }
   else if(b.dataset.cmd){ document.execCommand(b.dataset.cmd); b.setAttribute('aria-pressed',document.queryCommandState(b.dataset.cmd)); saveTyping(); }
   else if(act==='close') close();
   else if(act==='new'){
@@ -636,16 +651,24 @@ async function sync(){
     }
     Object.assign(all,copies);
     if(!keep(all)) return;
+    for(const [key,e] of Object.entries(server)) if(key.startsWith('so_')&&e.t>+(localStorage.getItem('nt_'+key)||0)){
+      localStorage.setItem('n_'+key,e.v); localStorage.setItem('nt_'+key,String(e.t)); }
     const notes={};
+    for(let i=0;i<localStorage.length;i++){
+      const key=/^n_(so_.+)$/.exec(localStorage.key(i))?.[1]; if(!key) continue;
+      const t=+(localStorage.getItem('nt_'+key)||0);
+      if(t>(server[key]?.t||0)) notes[key]={v:localStorage.getItem('n_'+key),t};
+    }
     for(const [id,x] of Object.entries(all)) if(x.t!==x.sent) notes['ls_'+id]={v:x.gone?'':JSON.stringify({name:x.name,lines:x.lines}),t:x.t};
     if(Object.keys(notes).length){
       const put=await fetch(SYNC_URL,{method:'POST',cache:'no-store',headers,body:JSON.stringify({checks:{},notes})});
       if(!put.ok) throw new Error(put.status);
       const now=store();
-      for(const [key,entry] of Object.entries(notes)){ const x=now[key.slice(3)]; if(x&&x.t===entry.t) x.sent=entry.t; }
+      for(const [key,entry] of Object.entries(notes)){ const x=key.startsWith('ls_')&&now[key.slice(3)]; if(x&&x.t===entry.t) x.sent=entry.t; }
       keep(now);
     }
     $('status').textContent='Synced';
+    drawSwitch();
     if(!editing){ if(openId&&store()[openId]&&!store()[openId].gone){ if(!before&&onShow()!==was) drawView(); } else if(!openId) drawHome(); else location.hash=''; }
   }catch(e){ $('status').textContent='Offline, will sync later'; }
   finally{ syncing=false; }

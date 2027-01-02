@@ -262,7 +262,8 @@ const weight=name=>{ const i=FIRST_LISTS.findIndex(x=>x.test(name)); return i<0?
 function entriesIn(lists){
   const out=[];
   for(const [id,x] of Object.entries(lists)){
-    if(!x||x.gone) continue;
+    // a list switched off on the Lists page is not searched
+    if(!x||x.gone||localStorage.getItem('n_so_'+id)==='off') continue;
     const perLine=PER_LINE.test(String(x.name));
     let lines=[];
     const end=()=>{
@@ -303,6 +304,8 @@ async function fetchMine(){
     if(!res.ok) return false;
     const all=stored(); let changed=false;
     for(const [key,e] of Object.entries((await res.json()).notes||{})){
+      if(key.startsWith('so_')&&e.t>+(localStorage.getItem('nt_'+key)||0)){
+        localStorage.setItem('n_'+key,e.v); localStorage.setItem('nt_'+key,String(e.t)); changed=true; }
       if(!key.startsWith('ls_')) continue;
       const id=key.slice(3), here=all[id];
       if(here&&here.t>=e.t) continue;
